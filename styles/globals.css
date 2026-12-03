@@ -2380,7 +2380,7 @@ body { font-size: 14px; }
 .mode-guide-start-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 390px; }
 .mode-guide-start-actions a { text-decoration: none; }
 .adsterra-native-ad { width: 100%; min-height: 340px; margin: 24px 0; padding: 9px 12px 12px; overflow: hidden; color: #8095a4; background: rgba(255, 255, 255, .48); border: 1px solid #d7e7eb; border-radius: 13px; }
-.adsterra-native-ad[data-ad-state="idle"], .adsterra-native-ad[data-ad-state="loading"], .adsterra-standard-ad[data-ad-state="idle"], .adsterra-standard-ad[data-ad-state="loading"] { height: 0; min-height: 0; margin-block: 0; padding: 0; overflow: hidden; visibility: hidden; background: transparent; border-width: 0; }
+.adsterra-native-ad[data-ad-state="idle"], .adsterra-standard-ad[data-ad-state="idle"] { height: 0; min-height: 0; margin-block: 0; padding: 0; overflow: hidden; visibility: hidden; background: transparent; border-width: 0; }
 .adsterra-native-ad[data-ad-state="empty"], .adsterra-standard-ad[data-ad-state="empty"] { height: 0; min-height: 0; margin-block: 0; padding-block: 0; overflow: hidden; visibility: hidden; border-width: 0; }
 .adsterra-native-ad-label { display: block; margin-bottom: 7px; color: #8095a4; font-size: 9px; font-weight: 750; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
 .adsterra-native-ad-frame { display: block; width: 100%; max-width: 100%; border: 0; }

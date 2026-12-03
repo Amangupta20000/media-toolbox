@@ -157,7 +157,8 @@ test("ad widgets collapse until a creative is rendered and expose a responsive m
 
   assert.match(styles, /\.adsterra-native-ad \{[^}]*min-height: 340px/);
   assert.match(styles, /\.adsterra-standard-ad \{[^}]*min-height: 101px/);
-  assert.match(styles, /data-ad-state="idle"[\s\S]*data-ad-state="loading"[\s\S]*height: 0; min-height: 0; margin-block: 0; padding: 0/);
+  assert.match(styles, /\.adsterra-native-ad\[data-ad-state="idle"\], \.adsterra-standard-ad\[data-ad-state="idle"\] \{ height: 0; min-height: 0; margin-block: 0; padding: 0/);
+  assert.doesNotMatch(styles, /data-ad-state="loading"[^}]*height: 0; min-height: 0; margin-block: 0/);
   assert.match(styles, /data-ad-state="empty"\]\s*\{[^}]*height: 0; min-height: 0; margin-block: 0/);
   assert.match(lifecycle, /if \(!rect\.width \|\| !height\) return;/);
   assert.match(styles, /@media \(max-width: 680px\)\s*\{\s*\.adsterra-standard-ad \{ min-height: 91px; \}/);
