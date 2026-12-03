@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Fragment } from "react";
 import { AUTHOR_NAME, lastModifiedForPathname, metadataForPathname, normalizeSitePath } from "../lib/site-metadata.js";
+import { toolSeoAdPlan } from "../lib/ad-placement.js";
 import { TOOL_SEO_CONTENT } from "../lib/tool-seo-content.js";
 import { AdsterraNativeBanner } from "./adsterra-native-banner.jsx";
 import { AdsterraResponsiveBanner } from "./adsterra-responsive-banner.jsx";
 
-export function ToolSeoContent({ pathname }) {
+export function ToolSeoContent({ pathname, showResponsiveAd = true }) {
   const normalizedPath = normalizeSitePath(pathname);
   const content = TOOL_SEO_CONTENT[normalizedPath];
   if (!content) return null;
@@ -100,11 +101,11 @@ export function ToolSeoContent({ pathname }) {
       </nav>,
     },
   ].filter(Boolean);
-  const adAfter = Math.ceil(guideWidgets.length / 2);
   const nativeAdAfter = guideWidgets.some(({ key }) => key === "practical-checks") ? "practical-checks" : "overview";
+  const adPlan = toolSeoAdPlan(normalizedPath, { showResponsiveAd });
 
   return <section id="tool-guide" className="tool-seo-content" aria-labelledby="tool-seo-title">
-    <AdsterraResponsiveBanner />
+    {adPlan.responsive && <AdsterraResponsiveBanner />}
     <div className="tool-seo-intro">
       <div className="section-kicker"><span className="kicker-line" /> Helpful guide</div>
       <h2 id="tool-seo-title">{content.introHeading || `About ${content.name}`}</h2>
@@ -113,8 +114,7 @@ export function ToolSeoContent({ pathname }) {
     </div>
     {guideWidgets.map(({ key, element }, index) => <Fragment key={key}>
       {element}
-      {normalizedPath === "/local-agent" && key === nativeAdAfter && <AdsterraNativeBanner />}
-      {index + 1 === adAfter && <AdsterraResponsiveBanner variant="secondary" />}
+      {adPlan.native && key === nativeAdAfter && <AdsterraNativeBanner />}
     </Fragment>)}
   </section>;
 }

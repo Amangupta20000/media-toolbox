@@ -318,7 +318,7 @@ export function SvgToPngTool() {
       </div>}
       {error && <div className="error-banner"><Info size={17} /><span>{error}</span></div>}
       {!job && <div className="trust-row"><div><CheckCircle2 size={16} /> Source stays untouched</div><div><ShieldCheck size={16} /> Local agent pipeline</div><div><Sparkles size={16} /> Transparent PNG support</div></div>}
-      <ToolSeoContent pathname="/svg-to-png" />
+      <ToolSeoContent pathname="/svg-to-png" showResponsiveAd={!Boolean(job?.status === "completed" && job.result)} />
       <ToolFaqContent pathname="/svg-to-png" />
     </>}
     </div>

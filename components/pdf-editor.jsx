@@ -2008,7 +2008,7 @@ export function PdfEditor() {
       {saveNotice && <DismissibleMessage className={saveNotice.type === "success" ? "success-banner pdf-save-notice" : "error-banner pdf-save-notice"} resetKey={saveNotice.message}>{saveNotice.type === "success" ? <CheckCircle2 size={17} /> : <AlertTriangle size={18} />}<span>{saveNotice.message}</span></DismissibleMessage>}
       {error && <DismissibleMessage className="error-banner" resetKey={error}><AlertTriangle size={18} /><span>{error}</span>{processingMode === "browser" && error.includes("Local agent") && <button className="secondary-button error-banner-action" type="button" onClick={useLocalAgent}>Use Local agent</button>}</DismissibleMessage>}
     </section>}
-      <ToolSeoContent pathname="/pdf-editor" />
+      <ToolSeoContent pathname="/pdf-editor" showResponsiveAd={!Boolean(job?.status === "completed" && job.result)} />
       <ToolFaqContent pathname="/pdf-editor" />
     </>}
     </div>

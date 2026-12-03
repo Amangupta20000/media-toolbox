@@ -634,7 +634,7 @@ export function ToolPage({ tool }) {
     {!job && !isImage && !isPdfCompressor && <VideoRecoverySummary hasMatchingReference={matchingReferenceReady} hasUntrunc={capabilities?.video?.untrunc} />}
     {error && <DismissibleMessage className="error-banner" resetKey={error}><AlertTriangle size={18} /><span>{error}</span></DismissibleMessage>}
     {!job && !batchJobs && <div className="trust-row">{isVideo ? <><div><CheckCircle2 size={16} /> Original stays untouched</div><div><Clock3 size={16} /> Check the recovered result</div><div><ShieldCheck size={16} /> Local recovery pipeline</div></> : <><div><CheckCircle2 size={16} /> No resizing by default</div><div><Clock3 size={16} /> Temporary processing only</div><div><ShieldCheck size={16} /> Private worker pipeline</div></>}</div>}
-    <ToolSeoContent pathname={`/${tool}`} />
+    <ToolSeoContent pathname={`/${tool}`} showResponsiveAd={!Boolean((job?.status === "completed" && job.result) || batchJobs?.some((entry) => entry.status === "completed" && entry.result))} />
     <ToolFaqContent pathname={`/${tool}`} />
     </>}
     </div>

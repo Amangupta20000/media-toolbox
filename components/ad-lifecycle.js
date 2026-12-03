@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export const AD_REFRESH_INTERVAL_MS = 45_000;
+export const AD_REFRESH_INTERVAL_MS = 60_000;
+export const AD_RENDER_TIMEOUT_MS = 15_000;
 
 export function useAdLifecycle(enabled = true) {
   const slotRef = useRef(null);
   const [shouldRender, setShouldRender] = useState(false);
-  const [loadMode, setLoadMode] = useState("lazy");
   const [refreshToken, setRefreshToken] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [status, setStatus] = useState("idle");
+  const markLoaded = useCallback(() => setStatus("loaded"), []);
+  const markLoading = useCallback(() => {
+    setStatus("loading");
+    setLoadAttempt((value) => value + 1);
+  }, []);
+  const markEmpty = useCallback(() => setStatus("empty"), []);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -17,10 +25,10 @@ export function useAdLifecycle(enabled = true) {
     let ready = false;
     let observer;
     const viewportHeight = () => window.innerHeight || document.documentElement.clientHeight || 0;
-    const markReady = (eager) => {
+    const markReady = () => {
       if (ready) return;
       ready = true;
-      setLoadMode(eager ? "eager" : "lazy");
+      setStatus("loading");
       setShouldRender(true);
       observer?.disconnect();
     };
@@ -29,9 +37,9 @@ export function useAdLifecycle(enabled = true) {
       const height = viewportHeight();
       if (!rect.width || !rect.height || !height) return;
       if (rect.top < height && rect.bottom > 0) {
-        markReady(true);
+        markReady();
       } else if (rect.top <= height * 2 && rect.bottom >= 0) {
-        markReady(false);
+        markReady();
       }
     };
 
@@ -40,8 +48,7 @@ export function useAdLifecycle(enabled = true) {
       try {
         observer = new IntersectionObserver((entries) => {
           if (!entries.some((entry) => entry.isIntersecting)) return;
-          const rect = slot.getBoundingClientRect();
-          markReady(rect.top < viewportHeight() && rect.bottom > 0);
+          markReady();
         }, { rootMargin: `${Math.max(1, Math.ceil(viewportHeight()))}px 0px` });
         observer.observe(slot);
       } catch {
@@ -61,6 +68,12 @@ export function useAdLifecycle(enabled = true) {
   }, [enabled]);
 
   useEffect(() => {
+    if (!shouldRender || status !== "loading") return undefined;
+    const timeout = window.setTimeout(() => setStatus((current) => current === "loading" ? "empty" : current), AD_RENDER_TIMEOUT_MS);
+    return () => window.clearTimeout(timeout);
+  }, [loadAttempt, refreshToken, shouldRender, status]);
+
+  useEffect(() => {
     if (!shouldRender) return undefined;
 
     const refreshIfInViewport = () => {
@@ -68,11 +81,25 @@ export function useAdLifecycle(enabled = true) {
       if (!slot) return;
       const rect = slot.getBoundingClientRect();
       const height = window.innerHeight || document.documentElement.clientHeight || 0;
-      if (rect.bottom > 0 && rect.top < height) setRefreshToken((value) => value + 1);
+      if (rect.bottom >= 0 && rect.top <= height) {
+        setStatus("loading");
+        setRefreshToken((value) => value + 1);
+      }
     };
     const timer = window.setInterval(refreshIfInViewport, AD_REFRESH_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [shouldRender]);
 
-  return { slotRef, shouldRender, loading: loadMode, refreshToken };
+  return {
+    slotRef,
+    shouldRender,
+    // The lifecycle only mounts the iframe in or within one viewport of view.
+    // Start it immediately then; native iframe lazy loading would add a second,
+    // browser-dependent delay after our own lazy-load gate.
+    refreshToken,
+    status,
+    markLoading,
+    markLoaded,
+    markEmpty,
+  };
 }

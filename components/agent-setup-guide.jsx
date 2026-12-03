@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, Download, FolderOpen, Globe2, Laptop, Monitor, MousePointerClick, RefreshCw, Settings2, ShieldCheck, Terminal } from "lucide-react";
 import { AppShell } from "./app-shell.jsx";
-import { AdsterraNativeBanner } from "./adsterra-native-banner.jsx";
 import { AdsterraResponsiveBanner } from "./adsterra-responsive-banner.jsx";
 import { ToolFaqContent } from "./tool-seo-content.jsx";
 import { AGENT_DOWNLOAD_PATHS } from "../lib/agent-downloads.js";
@@ -296,6 +295,5 @@ export function AgentSetupGuide() {
 
     <section className="agent-guide-help" aria-labelledby="agent-guide-help-title"><div><div className="section-kicker"><span className="kicker-line" /> Need a hand?</div><h2 id="agent-guide-help-title">Still not connected?</h2><p>Open the Local agent page to see the exact connection status and the next action for this computer.</p></div><Link className="secondary-button" href="/local-agent">Open connection status <ArrowRight size={16} /></Link></section>
     <ToolFaqContent pathname="/how-to-setup-agent" />
-    <AdsterraNativeBanner />
   </AppShell>;
 }

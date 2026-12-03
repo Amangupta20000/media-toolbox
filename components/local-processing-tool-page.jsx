@@ -345,7 +345,7 @@ export function LocalProcessingToolPage({ tool }) {
       </div>}
       {error && <DismissibleMessage className="error-banner" resetKey={error}><AlertTriangle size={18} /><span>{error}</span></DismissibleMessage>}
       {!job && <div className="trust-row"><div><CheckCircle2 size={16} /> Original stays untouched</div><div><Clock3 size={16} /> Review before download</div><div><ShieldCheck size={16} /> Native local pipeline</div></div>}
-      <ToolSeoContent pathname={"/" + tool} />
+      <ToolSeoContent pathname={"/" + tool} showResponsiveAd={!Boolean(job?.status === "completed" && job.result)} />
       <ToolFaqContent pathname={"/" + tool} />
     </>}
     </div>
