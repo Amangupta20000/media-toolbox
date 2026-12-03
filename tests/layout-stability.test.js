@@ -33,6 +33,26 @@ test("mobile layout uses one shared content gutter without nested width subtract
   assert.doesNotMatch(styles, /\.processing-options-panel \{ width: calc\(100% - 28px\); margin-bottom: 20px; \}/);
 });
 
+test("mobile export controls and Mock API hero fit narrow viewports", async () => {
+  const styles = await read("styles/globals.css");
+  const mockApi = await read("components/mock-api-page.jsx");
+
+  assert.match(styles, /\.result-summary \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*overflow: visible/);
+  assert.match(styles, /\.tool-view-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); width: 100%;[^}]*overflow: visible/);
+  assert.match(styles, /@media \(max-width: 360px\) \{\s*\.result-summary \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(styles, /\.mock-api-diagram-mobile \{ display: grid;/);
+  assert.match(mockApi, /className="mock-api-diagram-mobile"/);
+  assert.doesNotMatch(styles, /\.mock-api-diagram \{ min-width: 640px/);
+});
+
+test("mobile history filters stay compact in one row", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /\.history-filters \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); gap: 7px; padding: 9px; \}/);
+  assert.match(styles, /\.history-filters input, \.history-filters select \{ padding: 8px 7px; font-size: 9px; text-overflow: ellipsis; \}/);
+  assert.match(styles, /@media \(max-width: 360px\) \{\s*\.result-summary \{ grid-template-columns: minmax\(0, 1fr\); \}\s*\.history-filters \{ gap: 4px; padding: 7px; \}/);
+});
+
 test("tool pages use a shared widget stack with consistent outer spacing", async () => {
   const styles = await read("styles/globals.css");
   const toolShells = [
