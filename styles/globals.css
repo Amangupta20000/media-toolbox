@@ -1782,7 +1782,9 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .agent-macos-note code { background: #55441f; }
 @media (max-width: 760px) {
   .pdf-retention-row { align-items: stretch; flex-direction: column; gap: 0; padding: 0 20px 12px; }
+  .pdf-retention-name { width: 100%; flex: 0 0 auto; }
   .pdf-retention-row .result-filename-field { margin: 0; }
+  .pdf-retention-row .pdf-save-button { width: 100%; }
   .processing-mode-options, .agent-download-grid { grid-template-columns: 1fr; }
   .history-panel-heading { flex-direction: column; }
   .history-heading-actions { width: 100%; justify-content: stretch; }
