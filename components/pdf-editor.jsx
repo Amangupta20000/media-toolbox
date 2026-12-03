@@ -1936,17 +1936,17 @@ export function PdfEditor() {
         rotateSelectedPage(90);
         return;
       }
-      if (event.key === "+" || event.key === "=") {
+      if (!command && (event.key === "+" || event.key === "=")) {
         event.preventDefault();
         changePreviewZoom(0.1);
         return;
       }
-      if (event.key === "-") {
+      if (!command && event.key === "-") {
         event.preventDefault();
         changePreviewZoom(-0.1);
         return;
       }
-      if (event.key === "0") {
+      if (!command && event.key === "0") {
         event.preventDefault();
         resetPreviewZoom();
       }

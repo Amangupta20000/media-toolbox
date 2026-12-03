@@ -923,53 +923,10 @@ function PdfTextPage({ model, selectedRunId, edits, textOffsets, textTransforms,
   </article>;
 }
 
-const VirtualizedPdfTextPreview = forwardRef(function VirtualizedPdfTextPreview({ pages, selectedRunId, edits, textOffsets, textTransforms, textFormats, pdfLibrary, previewZoom, previewRevision, onSelectRun, onMoveRun, onMoveRunEnd, onAppearanceChange, onInferredTextFormat, onPinchZoom, browserMode = false }, ref) {
+const VirtualizedPdfTextPreview = forwardRef(function VirtualizedPdfTextPreview({ pages, selectedRunId, edits, textOffsets, textTransforms, textFormats, pdfLibrary, previewZoom, previewRevision, onSelectRun, onMoveRun, onMoveRunEnd, onAppearanceChange, onInferredTextFormat, browserMode = false }, ref) {
   const scrollRef = useRef(null);
-  const previewZoomRef = useRef(previewZoom);
   const gap = 17;
   const windowed = useVariablePreviewWindow(scrollRef, pages, previewZoom, gap);
-
-  useEffect(() => { previewZoomRef.current = previewZoom; }, [previewZoom]);
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!element) return undefined;
-    let gestureZoom = previewZoomRef.current;
-    const applyZoom = (value) => {
-      const next = Math.max(0.6, Math.min(3, value));
-      previewZoomRef.current = next;
-      onPinchZoom?.(next);
-    };
-    const handleWheel = (event) => {
-      // Chromium/WebKit report a trackpad two-finger pinch as a ctrl-wheel
-      // event. Prevent the browser from zooming the entire application and
-      // route the gesture to the page preview zoom instead.
-      if (!event.ctrlKey) return;
-      event.preventDefault();
-      const factor = Math.exp(-Number(event.deltaY || 0) * 0.01);
-      if (Number.isFinite(factor) && factor > 0) applyZoom(previewZoomRef.current * factor);
-    };
-    const handleGestureStart = (event) => {
-      event.preventDefault();
-      gestureZoom = previewZoomRef.current;
-    };
-    const handleGestureChange = (event) => {
-      event.preventDefault();
-      const scale = Number(event.scale);
-      if (Number.isFinite(scale) && scale > 0) applyZoom(gestureZoom * scale);
-    };
-    const handleGestureEnd = (event) => event.preventDefault();
-    element.addEventListener("wheel", handleWheel, { passive: false });
-    element.addEventListener("gesturestart", handleGestureStart, { passive: false });
-    element.addEventListener("gesturechange", handleGestureChange, { passive: false });
-    element.addEventListener("gestureend", handleGestureEnd, { passive: false });
-    return () => {
-      element.removeEventListener("wheel", handleWheel);
-      element.removeEventListener("gesturestart", handleGestureStart);
-      element.removeEventListener("gesturechange", handleGestureChange);
-      element.removeEventListener("gestureend", handleGestureEnd);
-    };
-  }, [onPinchZoom]);
 
   useImperativeHandle(ref, () => ({
     scrollToIndex(index) {
@@ -1403,13 +1360,13 @@ export function PdfTextEditor() {
           return;
         }
       }
-      if (event.key === "+" || event.key === "=") {
+      if (!event.metaKey && !event.ctrlKey && (event.key === "+" || event.key === "=")) {
         event.preventDefault();
         setPreviewZoom((current) => stepPreviewZoom(current, 0.1));
-      } else if (event.key === "-") {
+      } else if (!event.metaKey && !event.ctrlKey && event.key === "-") {
         event.preventDefault();
         setPreviewZoom((current) => stepPreviewZoom(current, -0.1));
-      } else if (event.key === "0") {
+      } else if (!event.metaKey && !event.ctrlKey && event.key === "0") {
         event.preventDefault();
         setPreviewZoom(1);
       }
@@ -1934,7 +1891,7 @@ export function PdfTextEditor() {
                     {source && !loading && <TextEditPopover run={selectedRun} value={editorValue} onChange={setEditorValue} onSave={saveEdit} onCancel={() => setSelectedRun(null)} onRestore={restoreEdit} browserMode={processingMode === "browser"} format={selectedRun ? { ...inferredTextFormats[selectedRun.runId], ...textFormats[selectedRun.runId] } : undefined} onFormatChange={(value) => selectedRun && updateTextFormat(selectedRun.runId, value)} appearance={selectedRun ? textTransforms[selectedRun.runId] : undefined} onAppearanceChange={(value) => selectedRun && updateTextTransform(selectedRun.runId, value)} />}
                     {loading && <div className="pdf-text-loading"><LoaderCircle className="spin" size={23} /><strong>{loadingMessage}</strong>{ocrProgress > 0 && <span>OCR progress: {ocrProgress}%</span>}</div>}
                     {!loading && !pages.length && <div className="pdf-text-empty"><UploadCloud size={27} /><strong>Upload a PDF to start editing</strong><span>Click a detected text run in the page preview to replace it.</span></div>}
-                    {pages.length > 0 && <VirtualizedPdfTextPreview ref={previewVirtualizerRef} pages={pages} selectedRunId={selectedRun?.runId} edits={edits} textOffsets={textOffsets} textTransforms={textTransforms} textFormats={textFormats} pdfLibrary={pdfLibrary} previewZoom={previewZoom} previewRevision={previewRevision} onSelectRun={chooseRun} onMoveRun={moveRun} onMoveRunEnd={finishMovingRun} onAppearanceChange={updateTextTransform} onInferredTextFormat={updateInferredTextFormat} onPinchZoom={setPreviewZoom} browserMode={processingMode === "browser"} />}
+                    {pages.length > 0 && <VirtualizedPdfTextPreview ref={previewVirtualizerRef} pages={pages} selectedRunId={selectedRun?.runId} edits={edits} textOffsets={textOffsets} textTransforms={textTransforms} textFormats={textFormats} pdfLibrary={pdfLibrary} previewZoom={previewZoom} previewRevision={previewRevision} onSelectRun={chooseRun} onMoveRun={moveRun} onMoveRunEnd={finishMovingRun} onAppearanceChange={updateTextTransform} onInferredTextFormat={updateInferredTextFormat} browserMode={processingMode === "browser"} />}
                   </section>
                 </div>
               </div>
