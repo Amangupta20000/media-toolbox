@@ -38,6 +38,7 @@ test("mobile export controls and Mock API hero fit narrow viewports", async () =
   const mockApi = await read("components/mock-api-page.jsx");
 
   assert.match(styles, /\.result-summary \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*overflow: visible/);
+  assert.match(styles, /\.job-actions \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 9px; align-items: stretch; \}/);
   assert.match(styles, /\.tool-view-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); width: 100%;[^}]*overflow: visible/);
   assert.match(styles, /@media \(max-width: 360px\) \{\s*\.result-summary \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(styles, /\.mock-api-diagram-mobile \{ display: grid;/);
