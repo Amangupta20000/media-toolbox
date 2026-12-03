@@ -1624,6 +1624,8 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .history-source-note a { color: #8fe0d8; }
 [data-theme="dark"] .history-delete-button { color: #f0abab; background: #3b252c; border-color: #70434b; }
 [data-theme="dark"] .history-preview-dialog { background: #132b3a; border-color: #2f5663; }
+[data-theme="dark"] .history-preview-header > .icon-button { color: #a5b6c4; background: #102230; border-color: #385566; }
+[data-theme="dark"] .history-preview-header > .icon-button:hover { color: #dcebf2; background: #1d3d4b; border-color: #5c829c; }
 [data-theme="dark"] .history-preview-header strong { color: #dcebf2; }
 [data-theme="dark"] .history-preview-header small { color: #9aafbd; }
 [data-theme="dark"] .history-preview-body { background: #203847; }
