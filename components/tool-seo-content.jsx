@@ -101,6 +101,7 @@ export function ToolSeoContent({ pathname, showResponsiveAd = true }) {
       </nav>,
     },
   ].filter(Boolean);
+  const secondaryAdAfter = Math.ceil(guideWidgets.length / 2);
   const nativeAdAfter = guideWidgets.some(({ key }) => key === "practical-checks") ? "practical-checks" : "overview";
   const adPlan = toolSeoAdPlan(normalizedPath, { showResponsiveAd });
 
@@ -115,6 +116,7 @@ export function ToolSeoContent({ pathname, showResponsiveAd = true }) {
     {guideWidgets.map(({ key, element }, index) => <Fragment key={key}>
       {element}
       {adPlan.native && key === nativeAdAfter && <AdsterraNativeBanner />}
+      {adPlan.secondary && index + 1 === secondaryAdAfter && <AdsterraResponsiveBanner variant="secondary" />}
     </Fragment>)}
   </section>;
 }

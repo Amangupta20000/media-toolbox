@@ -66,7 +66,8 @@ test("each ad widget keeps exactly one provider iframe inside its own labeled wr
   assert.match(responsive, /return <aside[\s\S]*className="adsterra-standard-ad" data-ad-type="responsive" data-ad-state=\{status\}[\s\S]*<iframe[\s\S]*srcDoc=\{adDocument\}/);
   assert.match(responsive, /https:\/\/bauval\.org\/22\/4dded9c08ff44c0a1065bbfc746caf0c/);
   assert.match(responsive, /https:\/\/bauval\.org\/22\/294fa97b1cd4086e19b0d065698254cb/);
-  assert.doesNotMatch(responsive, /764e8a37d547c9836174b45a9aa6392c|02cdbbb30585ac335349d4b678e1a9ec/);
+  assert.match(responsive, /https:\/\/bauval\.org\/22\/764e8a37d547c9836174b45a9aa6392c/);
+  assert.match(responsive, /https:\/\/bauval\.org\/22\/02cdbbb30585ac335349d4b678e1a9ec/);
   assert.match(responsive, /responsive-ad-status/);
   assert.match(responsive, /name="referrer" content="origin"/);
   assert.match(responsive, /referrerpolicy="origin"/);
@@ -117,24 +118,26 @@ test("each page state has no more than one widget of either ad type", async () =
   }
 });
 
-test("guide pages render one eligible ad slot and result pages switch to the result ad", async () => {
+test("guide pages render the primary and secondary ad slots and result pages switch to the result ad", async () => {
   const toolSeo = await read("components/tool-seo-content.jsx");
-  assert.equal(count(toolSeo, /<AdsterraResponsiveBanner\s*\/>/g), 1, "one responsive slot is available to a guide");
+  assert.equal(count(toolSeo, /<AdsterraResponsiveBanner\s*\/>/g), 1, "the primary responsive slot is available to a guide");
+  assert.equal(count(toolSeo, /<AdsterraResponsiveBanner variant="secondary"\s*\/>/g), 1, "the secondary responsive slot is available to a guide");
   assert.equal(count(toolSeo, /<AdsterraNativeBanner\s*\/>/g), 1, "one native slot is available to the Local agent guide");
   assert.match(toolSeo, /const adPlan = toolSeoAdPlan\(normalizedPath, \{ showResponsiveAd \}\)/);
   assert.match(toolSeo, /adPlan\.responsive && <AdsterraResponsiveBanner \/>/);
   assert.match(toolSeo, /adPlan\.native && key === nativeAdAfter && <AdsterraNativeBanner \/>/);
-  assert.doesNotMatch(toolSeo, /variant="secondary"/);
+  assert.match(toolSeo, /const secondaryAdAfter = Math\.ceil\(guideWidgets\.length \/ 2\)/);
+  assert.match(toolSeo, /adPlan\.secondary && index \+ 1 === secondaryAdAfter && <AdsterraResponsiveBanner variant="secondary" \/>/);
 
   const routeAdPlans = [
-    ["/local-agent", {}, { native: true, responsive: false }],
-    ["/image-converter", {}, { native: false, responsive: true }],
-    ["/pdf-editor", { showResponsiveAd: false }, { native: false, responsive: false }],
+    ["/local-agent", {}, { native: true, responsive: false, secondary: false }],
+    ["/image-converter", {}, { native: false, responsive: true, secondary: true }],
+    ["/pdf-editor", { showResponsiveAd: false }, { native: false, responsive: false, secondary: false }],
   ];
   for (const [route, options, expected] of routeAdPlans) {
     const plan = toolSeoAdPlan(route, options);
     assert.deepEqual(plan, expected, `${route} ad plan`);
-    assert.ok(Number(plan.native) + Number(plan.responsive) <= 1, `${route} must select at most one ad type`);
+    assert.ok(Number(plan.native) + Number(plan.responsive) + Number(plan.secondary) <= 2, `${route} must select at most two guide ad slots`);
   }
 
   const toolPage = await read("components/tool-page.jsx");

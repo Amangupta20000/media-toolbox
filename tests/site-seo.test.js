@@ -202,8 +202,8 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(approvalGuidePage, /faqs\.map\(\(\[question, answer\], index\) => <details key=\{question\} open=\{index === 0\}/);
   assert.match(toolSeo, /const guideWidgets = \[/);
   assert.match(toolSeo, /const adPlan = toolSeoAdPlan\(normalizedPath, \{ showResponsiveAd \}\)/);
-  assert.match(adPlacement, /native: isLocalAgentPage,[\s\S]*responsive: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
-  assert.doesNotMatch(toolSeo, /AdsterraResponsiveBanner variant="secondary"/);
+  assert.match(adPlacement, /native: isLocalAgentPage,[\s\S]*responsive: Boolean\(showResponsiveAd && !isLocalAgentPage\),[\s\S]*secondary: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
+  assert.match(toolSeo, /AdsterraResponsiveBanner variant="secondary"/);
   assert.doesNotMatch(toolSeo, /FaqSection content=\{content\} insertAd/);
   assert.match(toolSeo, /Related tools and guides/);
   assert.match(toolSeo, /tool-seo-comparison-table/);
@@ -227,6 +227,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(toolSeo, /adPlan\.responsive && <AdsterraResponsiveBanner \/>[\s\S]*<div className="tool-seo-intro"/);
   assert.match(toolSeo, /const nativeAdAfter = guideWidgets\.some\(\(\{ key \}\) => key === "practical-checks"\) \? "practical-checks" : "overview"/);
   assert.match(toolSeo, /adPlan\.native && key === nativeAdAfter && <AdsterraNativeBanner \/>/);
+  assert.match(toolSeo, /const secondaryAdAfter = Math\.ceil\(guideWidgets\.length \/ 2\)/);
   assert.match(toolPage, /import \{ AdsterraNativeBanner \} from "\.\/adsterra-native-banner\.jsx"/);
   assert.match(toolPage, /done && job\.result && <AdsterraNativeBanner \/>/);
   assert.doesNotMatch(pdfEditor, /AdsterraResponsiveBanner/);

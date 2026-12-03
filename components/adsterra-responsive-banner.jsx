@@ -16,13 +16,25 @@ const BANNER_PLACEMENTS = {
       options: { key: "294fa97b1cd4086e19b0d065698254cb", format: "iframe", height: 50, width: 320, params: {} },
     },
   },
+  secondary: {
+    desktop: {
+      id: "764e8a37d547c9836174b45a9aa6392c",
+      src: "https://bauval.org/22/764e8a37d547c9836174b45a9aa6392c",
+      options: { key: "764e8a37d547c9836174b45a9aa6392c", format: "iframe", height: 60, width: 468, params: {} },
+    },
+    mobile: {
+      id: "02cdbbb30585ac335349d4b678e1a9ec",
+      src: "https://bauval.org/22/02cdbbb30585ac335349d4b678e1a9ec",
+      options: { key: "02cdbbb30585ac335349d4b678e1a9ec", format: "iframe", height: 50, width: 320, params: {} },
+    },
+  },
 };
 
-export function AdsterraResponsiveBanner() {
+export function AdsterraResponsiveBanner({ variant = "primary" } = {}) {
   const [placement, setPlacement] = useState(null);
   const frameRef = useRef(null);
   const { slotRef, shouldRender, refreshToken, status, markLoading, markLoaded, markEmpty } = useAdLifecycle(true);
-  const banners = BANNER_PLACEMENTS.primary;
+  const banners = BANNER_PLACEMENTS[variant] || BANNER_PLACEMENTS.primary;
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 680px)");
