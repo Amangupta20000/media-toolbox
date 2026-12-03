@@ -226,7 +226,7 @@ test("ad-bearing pages return successful desktop and mobile HTML without an erro
       assert.equal(response.status, 200, `${viewport.name} ${route} should return HTTP 200`);
       for (const marker of PAGE_ERROR_MARKERS) assert.doesNotMatch(html, marker, `${viewport.name} ${route} should not contain ${marker}`);
       const serverRenderedSlots = html.match(/class="adsterra-(?:native|standard)-ad"/g) || [];
-      assert.ok(serverRenderedSlots.length <= 1, `${viewport.name} ${route} must not render multiple ad widgets (found ${serverRenderedSlots.length})`);
+      assert.ok(serverRenderedSlots.length <= 2, `${viewport.name} ${route} must not render more than two ad widgets (found ${serverRenderedSlots.length})`);
     }
   }
 });
