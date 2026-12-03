@@ -1435,7 +1435,9 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   .pdf-editor-toolbar-heading { align-items: flex-start; flex-direction: column; gap: 4px; padding-top: 0; }
   .pdf-retention-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
   .pdf-editor-actions { grid-column: 1; justify-content: flex-start; }
-  .pdf-editor-actions > button, .pdf-editor-actions > .pdf-more-tools { flex: 1 1 auto; }
+  .pdf-editor-actions > .secondary-button { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .pdf-editor-actions > .primary-button { flex: 1 0 100%; width: 100%; }
+  .pdf-editor-actions > .pdf-more-tools { display: flex; flex: 0 0 40px; }
   .pdf-editor-layout { display: flex; flex-direction: column; }
   .pdf-editor-shell { overflow: hidden; }
   .pdf-page-rail { position: static; align-self: stretch; width: 100%; height: auto; min-height: 0; max-height: none; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -1781,7 +1783,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .agent-macos-note strong, [data-theme="dark"] .agent-macos-note code { color: #ffe7a6; }
 [data-theme="dark"] .agent-macos-note code { background: #55441f; }
 @media (max-width: 760px) {
-  .pdf-retention-row { align-items: stretch; flex-direction: column; gap: 0; padding: 0 20px 12px; }
+  .pdf-retention-row { align-items: stretch; flex-direction: column; gap: 0; padding: 14px 20px 12px; }
   .pdf-retention-heading { width: 100%; flex: 0 0 auto; }
   .pdf-retention-name { width: 100%; flex: 0 0 auto; }
   .pdf-retention-row .result-filename-field { margin: 0; }
@@ -2378,7 +2380,7 @@ body { font-size: 14px; }
 .mode-guide-start-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 390px; }
 .mode-guide-start-actions a { text-decoration: none; }
 .adsterra-native-ad { width: 100%; min-height: 340px; margin: 24px 0; padding: 9px 12px 12px; overflow: hidden; color: #8095a4; background: rgba(255, 255, 255, .48); border: 1px solid #d7e7eb; border-radius: 13px; }
-.adsterra-native-ad[data-ad-state="idle"], .adsterra-native-ad[data-ad-state="loading"], .adsterra-standard-ad[data-ad-state="idle"], .adsterra-standard-ad[data-ad-state="loading"] { visibility: hidden; background: transparent; border-color: transparent; }
+.adsterra-native-ad[data-ad-state="idle"], .adsterra-native-ad[data-ad-state="loading"], .adsterra-standard-ad[data-ad-state="idle"], .adsterra-standard-ad[data-ad-state="loading"] { height: 0; min-height: 0; margin-block: 0; padding: 0; overflow: hidden; visibility: hidden; background: transparent; border-width: 0; }
 .adsterra-native-ad[data-ad-state="empty"], .adsterra-standard-ad[data-ad-state="empty"] { height: 0; min-height: 0; margin-block: 0; padding-block: 0; overflow: hidden; visibility: hidden; border-width: 0; }
 .adsterra-native-ad-label { display: block; margin-bottom: 7px; color: #8095a4; font-size: 9px; font-weight: 750; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
 .adsterra-native-ad-frame { display: block; width: 100%; max-width: 100%; border: 0; }

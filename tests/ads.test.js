@@ -150,14 +150,16 @@ test("guide pages render the primary and secondary ad slots and result pages swi
   }
 });
 
-test("ad widgets reserve layout space and expose a responsive mobile placement", async () => {
+test("ad widgets collapse until a creative is rendered and expose a responsive mobile placement", async () => {
   const styles = await read("styles/globals.css");
   const shell = await read("components/app-shell.jsx");
+  const lifecycle = await read("components/ad-lifecycle.js");
 
   assert.match(styles, /\.adsterra-native-ad \{[^}]*min-height: 340px/);
   assert.match(styles, /\.adsterra-standard-ad \{[^}]*min-height: 101px/);
-  assert.match(styles, /data-ad-state="idle"[\s\S]*data-ad-state="loading"/);
+  assert.match(styles, /data-ad-state="idle"[\s\S]*data-ad-state="loading"[\s\S]*height: 0; min-height: 0; margin-block: 0; padding: 0/);
   assert.match(styles, /data-ad-state="empty"\]\s*\{[^}]*height: 0; min-height: 0; margin-block: 0/);
+  assert.match(lifecycle, /if \(!rect\.width \|\| !height\) return;/);
   assert.match(styles, /@media \(max-width: 680px\)\s*\{\s*\.adsterra-standard-ad \{ min-height: 91px; \}/);
   assert.match(shell, /id="mobile-native-ad-dock"[\s\S]*<AppFooter \/>/);
   assert.match(styles, /\.mobile-native-ad-dock \{[^}]*display: none/);

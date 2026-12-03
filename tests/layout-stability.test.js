@@ -39,6 +39,9 @@ test("mobile export controls and Mock API hero fit narrow viewports", async () =
 
   assert.match(styles, /\.result-summary \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*overflow: visible/);
   assert.match(styles, /\.job-actions \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 9px; align-items: stretch; \}/);
+  assert.match(styles, /\.pdf-editor-actions > \.secondary-button \{ flex: 1 1 calc\(50% - 4px\); min-width: 0; \}/);
+  assert.match(styles, /\.pdf-editor-actions > \.primary-button \{ flex: 1 0 100%; width: 100%; \}/);
+  assert.match(styles, /\.pdf-editor-actions > \.pdf-more-tools \{ display: flex; flex: 0 0 40px; \}/);
   assert.match(styles, /\.tool-view-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); width: 100%;[^}]*overflow: visible/);
   assert.match(styles, /@media \(max-width: 360px\) \{\s*\.result-summary \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(styles, /\.mock-api-diagram-mobile \{ display: grid;/);
@@ -69,6 +72,7 @@ test("mobile PDF retention controls do not keep desktop flex sizing", async () =
   const styles = await read("styles/globals.css");
 
   assert.match(styles, /@media \(max-width: 760px\) \{[\s\S]*?\.pdf-retention-heading \{ width: 100%; flex: 0 0 auto; \}/);
+  assert.match(styles, /@media \(max-width: 760px\) \{[\s\S]*?\.pdf-retention-row \{[^}]*padding: 14px 20px 12px/);
   assert.match(styles, /\.pdf-retention-name \{ width: 100%; flex: 0 0 auto; \}/);
   assert.match(styles, /\.pdf-retention-row \.pdf-save-button \{ width: 100%; \}/);
 });

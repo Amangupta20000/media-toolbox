@@ -35,7 +35,10 @@ export function useAdLifecycle(enabled = true) {
     const checkPosition = () => {
       const rect = slot.getBoundingClientRect();
       const height = viewportHeight();
-      if (!rect.width || !rect.height || !height) return;
+      // Pending/empty ad slots intentionally collapse to zero height. Their
+      // position is still enough to decide whether they are within the lazy
+      // loading window, so do not require a non-zero height here.
+      if (!rect.width || !height) return;
       if (rect.top < height && rect.bottom > 0) {
         markReady();
       } else if (rect.top <= height * 2 && rect.bottom >= 0) {
