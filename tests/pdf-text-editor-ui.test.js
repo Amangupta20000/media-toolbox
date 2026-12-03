@@ -281,8 +281,9 @@ test("PDF text editor supports constrained browser replacement and identity-chec
   assert.doesNotMatch(await read("styles/globals.css"), /\.pdf-text-selection-reset/);
   assert.match(await read("styles/globals.css"), /\.pdf-text-rotation-handle \{[^}]*touch-action: none/);
   assert.match(await read("styles/globals.css"), /\.pdf-text-resize-handle \{[^}]*touch-action: none/);
-  assert.match(shell, /gesturechange/);
-  assert.match(shell, /event\.preventDefault\(\)/);
+  assert.doesNotMatch(shell, /gesturestart|gesturechange|gestureend/);
+  assert.match(shell, /if \(!event\.metaKey && !event\.ctrlKey && \(event\.key === "\+" \|\| event\.key === "="\)\)/);
+  assert.match(shell, /if \(!event\.metaKey && !event\.ctrlKey && event\.key === "-"\)/);
   assert.doesNotMatch(shell, /pages\.map\(\(model\) => <PdfTextPage/);
   assert.doesNotMatch(shell, /pages\.map\(\(model\) => <PdfTextThumbnail/);
   const styles = await read("styles/globals.css");
