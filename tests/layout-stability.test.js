@@ -53,6 +53,17 @@ test("mobile history filters stay compact in one row", async () => {
   assert.match(styles, /@media \(max-width: 360px\) \{\s*\.result-summary \{ grid-template-columns: minmax\(0, 1fr\); \}\s*\.history-filters \{ gap: 4px; padding: 7px; \}/);
 });
 
+test("mobile PDF export scrolls to the result widget", async () => {
+  const shell = await read("components/pdf-editor.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.match(shell, /const jobCardRef = useRef\(null\)/);
+  assert.match(shell, /window\.matchMedia\("\(max-width: 680px\)"\)\.matches/);
+  assert.match(shell, /jobCardRef\.current\?\.scrollIntoView\(\{[\s\S]*block: "start"/);
+  assert.match(shell, /className="pdf-job-result-anchor"/);
+  assert.match(styles, /\.pdf-job-result-anchor \{ scroll-margin-top: calc\(var\(--topbar-height\) \+ 16px\); \}/);
+});
+
 test("tool pages use a shared widget stack with consistent outer spacing", async () => {
   const styles = await read("styles/globals.css");
   const toolShells = [

@@ -694,6 +694,7 @@ export function PdfEditor() {
   const pageElementRefs = useRef(new Map());
   const previewScrollRef = useRef(null);
   const previewElementRefs = useRef(new Map());
+  const jobCardRef = useRef(null);
   const keyboardThumbnailTargetRef = useRef(null);
   const dropAnimationTimerRef = useRef(null);
   const dragScrollFrameRef = useRef(null);
@@ -770,6 +771,18 @@ export function PdfEditor() {
   }, []);
 
   useEffect(() => { probeProcessingLocations({ tool: "pdf-editor" }).then((value) => { setLocations(value); setProcessingMode(preferredProcessingMode(value)); }).catch(() => undefined); }, []);
+
+  useEffect(() => {
+    if (!job?.id || typeof window === "undefined" || !window.matchMedia("(max-width: 680px)").matches) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      jobCardRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+        inline: "nearest",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [job?.id]);
 
   // Saving to the device is a background persistence action. It still uses
   // the local worker to produce the PDF, but it must not replace the editor
@@ -1962,7 +1975,7 @@ export function PdfEditor() {
     <ProcessingOptionsPanel tool="pdf-editor" locations={locations} value={processingMode} hidden={activeView !== "processing"} onSelect={selectProcessingMode} />
     {activeView === "history" ? <ToolHistory tool="pdf-editor" /> : activeView === "processing" ? null : <>
     {!job && <ProcessingMode value={processingMode} onChange={selectProcessingMode} onChangeView={() => setActiveView("processing")} locations={locations} tool="pdf-editor" />}
-    {job ? <PdfJobCard job={job} mode={jobMode} keepResult={jobKeepResult} replacementJobId={jobReplacementId} onReset={reset} onContinue={continueEditing} /> : <section className={`pdf-editor-shell ${pdfDragActive ? "pdf-drop-active" : ""}`} onDragOver={handlePdfDragOver} onDragLeave={handlePdfDragLeave} onDrop={handlePdfDrop}>
+    {job ? <div ref={jobCardRef} className="pdf-job-result-anchor"><PdfJobCard job={job} mode={jobMode} keepResult={jobKeepResult} replacementJobId={jobReplacementId} onReset={reset} onContinue={continueEditing} /></div> : <section className={`pdf-editor-shell ${pdfDragActive ? "pdf-drop-active" : ""}`} onDragOver={handlePdfDragOver} onDragLeave={handlePdfDragLeave} onDrop={handlePdfDrop}>
       {processingMode === "local" && <div className="pdf-retention-row">
         <div className="pdf-editor-toolbar-heading pdf-retention-heading"><strong>Build your document</strong><span>{pdfProgressLabel} · {pages.length} pages</span></div>
         <div className="pdf-retention-name"><ResultFilenameField originalFilename={defaultResultFilename} value={resultFilenameStem} label="Saved PDF name" description="This name is used for the export and, when retained, for PDF editor History in the Results folder." onChange={(value) => { resultFilenameTouchedRef.current = true; setResultFilenameStem(value ? filenameStem(value) : ""); }} /></div>
