@@ -189,6 +189,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(toolSeo, /Frequently asked questions/);
   assert.match(toolSeo, /export function ToolFaqContent/);
   assert.match(toolSeo, /<details className="tool-seo-faq-item"/);
+  assert.match(toolSeo, /content\.faqs\.map\(\(\[question, answer\], index\) => <details className="tool-seo-faq-item" key=\{question\} open=\{index === 0\}/);
   assert.match(toolSeo, /<summary className="tool-seo-faq-question"/);
   assert.match(toolSeo, /tool-guide/);
   assert.match(toolSeo, /Written by <strong>\{AUTHOR_NAME\}/);
@@ -198,6 +199,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(toolSeo, /First-party example/);
   assert.match(toolSeo, /Export verification checklist/);
   assert.match(toolSeo, /content.faqs.map\(\(\[question, answer\], index\) =>/);
+  assert.match(approvalGuidePage, /faqs\.map\(\(\[question, answer\], index\) => <details key=\{question\} open=\{index === 0\}/);
   assert.match(toolSeo, /const guideWidgets = \[/);
   assert.match(toolSeo, /const adPlan = toolSeoAdPlan\(normalizedPath, \{ showResponsiveAd \}\)/);
   assert.match(adPlacement, /native: isLocalAgentPage,[\s\S]*responsive: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);

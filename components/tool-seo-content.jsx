@@ -123,7 +123,7 @@ function FaqSection({ content }) {
   return <article className="tool-seo-faq" aria-labelledby="tool-seo-faq-title">
     <h2 id="tool-seo-faq-title">Frequently asked questions</h2>
     <div className="tool-seo-faq-list">
-      {content.faqs.map(([question, answer], index) => <details className="tool-seo-faq-item" key={question} open>
+      {content.faqs.map(([question, answer], index) => <details className="tool-seo-faq-item" key={question} open={index === 0}>
         <summary className="tool-seo-faq-question">
           <span>{question}</span>
           <ChevronDown size={17} aria-hidden="true" />
