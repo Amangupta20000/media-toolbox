@@ -68,7 +68,8 @@ test("mobile PDF export scrolls to the result widget", async () => {
 test("mobile PDF retention controls do not keep desktop flex sizing", async () => {
   const styles = await read("styles/globals.css");
 
-  assert.match(styles, /@media \(max-width: 760px\) \{[\s\S]*?\.pdf-retention-name \{ width: 100%; flex: 0 0 auto; \}/);
+  assert.match(styles, /@media \(max-width: 760px\) \{[\s\S]*?\.pdf-retention-heading \{ width: 100%; flex: 0 0 auto; \}/);
+  assert.match(styles, /\.pdf-retention-name \{ width: 100%; flex: 0 0 auto; \}/);
   assert.match(styles, /\.pdf-retention-row \.pdf-save-button \{ width: 100%; \}/);
 });
 
