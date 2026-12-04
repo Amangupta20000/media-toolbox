@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileImage, FileText, FileVideo, UploadCloud, X } from "lucide-react";
+import { pastedImageName } from "../lib/image-paste.js";
 
-export function FileDropzone({ file, files, onFile, onFiles, onClear, onRemoveFile, accept, label, hint, variant = "image", disabled = false, required = false, multiple = false }) {
+export function FileDropzone({ file, files, onFile, onFiles, onClear, onRemoveFile, accept, label, hint, variant = "image", disabled = false, required = false, multiple = false, pasteImage = false }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const Icon = variant === "image" ? FileImage : variant === "pdf" ? FileText : FileVideo;
   const selectedFiles = Array.isArray(files) ? files : file ? [file] : [];
   const choose = (candidate) => {
@@ -13,8 +15,23 @@ export function FileDropzone({ file, files, onFile, onFiles, onClear, onRemoveFi
     if (multiple) onFiles?.(Array.from(candidate));
     else onFile?.(candidate);
   };
+  useEffect(() => {
+    if (!pasteImage || !hovered || disabled || typeof window === "undefined") return undefined;
+    const handlePaste = (event) => {
+      const item = Array.from(event.clipboardData?.items || []).find((candidate) => /^image\//i.test(candidate.type || ""));
+      const image = item?.getAsFile?.();
+      if (!image) return;
+      event.preventDefault();
+      const pasted = new File([image], pastedImageName(image.type), { type: image.type || "image/png", lastModified: Date.now() });
+      choose(multiple ? [pasted] : pasted);
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [choose, disabled, hovered, multiple, pasteImage]);
   return <div
-    className={`dropzone ${dragging ? "dragging" : ""} ${selectedFiles.length ? "has-file" : ""} ${disabled ? "disabled" : ""}`}
+    className={`dropzone ${dragging ? "dragging" : ""} ${hovered && pasteImage ? "paste-ready" : ""} ${selectedFiles.length ? "has-file" : ""} ${disabled ? "disabled" : ""}`}
+    onMouseEnter={() => setHovered(true)}
+    onMouseLeave={() => { setHovered(false); setDragging(false); }}
     onDragEnter={(event) => { event.preventDefault(); setDragging(true); }}
     onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
     onDragLeave={(event) => { if (event.currentTarget === event.target) setDragging(false); }}

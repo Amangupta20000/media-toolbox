@@ -19,6 +19,7 @@ const toolNames = {
   "pdf-editor": "PDF editing",
   "pdf-text-editor": "PDF text editing",
   "pdf-compressor": "PDF compression",
+  "sign-images-pdfs": "Signed images and PDFs",
 };
 
 const toolIcons = {
@@ -31,6 +32,7 @@ const toolIcons = {
   "pdf-editor": FileText,
   "pdf-text-editor": FileText,
   "pdf-compressor": Archive,
+  "sign-images-pdfs": FileText,
 };
 
 export function ToolViewTabs({ value, onChange, disabledTabs = [] }) {
@@ -210,7 +212,7 @@ export function ToolHistory({ tool }) {
       return;
     }
     rememberHistoryEdit({ tool, downloadUrl: result.downloadUrl, filename: result.filename, mime: result.mime, retainedJobId: item.id, reopenMode: historyReopenMode(tool, result) });
-    window.location.assign(tool === "pdf-editor" ? "/pdf-editor" : tool === "pdf-text-editor" ? "/pdf-text-editor" : tool === "pdf-compressor" ? "/pdf-compressor" : tool === "video-repair" ? "/video-repair" : tool === "svg-to-png" ? "/svg-to-png" : "/image-converter");
+    window.location.assign(tool === "pdf-editor" ? "/pdf-editor" : tool === "pdf-text-editor" ? "/pdf-text-editor" : tool === "pdf-compressor" ? "/pdf-compressor" : tool === "sign-images-pdfs" ? "/sign-pdf-online" : tool === "video-repair" ? "/video-repair" : tool === "svg-to-png" ? "/svg-to-png" : "/image-converter");
   };
 
   return <>
@@ -274,11 +276,11 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
       <div className="history-preview-header"><div><span>Saved result preview</span><strong id="history-preview-title" title={result.filename}>{result.filename || "Saved result"}</strong><small>{item.storage === "local" ? "Local agent result" : "Saved result"} · {formatBytes(result.bytes || 0)}</small></div><button className="icon-button" type="button" onClick={onClose} aria-label="Close preview" title="Close preview"><X size={20} /></button></div>
       <div className="history-preview-body">
         {!previewUrl && <DismissibleMessage className="preview-unavailable" resetKey="missing-preview"><AlertTriangle size={18} /><span>This saved result is no longer available for preview.</span></DismissibleMessage>}
-        {previewUrl && (tool === "image-converter" || tool === "svg-to-png") && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-image-preview`}><AlertTriangle size={18} /><span>This image cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <img className="history-preview-image" src={previewUrl} alt={`Preview of ${result.filename || "saved image"}`} onError={() => setPreviewError(true)} />)}
+        {previewUrl && (tool === "image-converter" || tool === "svg-to-png" || (tool === "sign-images-pdfs" && !/\.pdf$/i.test(result.filename || ""))) && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-image-preview`}><AlertTriangle size={18} /><span>This image cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <img className="history-preview-image" src={previewUrl} alt={`Preview of ${result.filename || "saved image"}`} onError={() => setPreviewError(true)} />)}
         {previewUrl && (tool === "video-repair" || tool === "video-compressor") && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-video-preview`}><AlertTriangle size={18} /><span>This video cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <video className="history-preview-video" controls autoPlay={false} preload="metadata" playsInline onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved video"}`}><source src={previewUrl} /></video>)}
         {previewUrl && tool === "audio-extractor" && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-audio-preview`}><AlertTriangle size={18} /><span>This audio cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <audio className="history-preview-audio" controls preload="metadata" onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved audio"}`}><source src={previewUrl} /></audio>)}
         {tool === "pdf-to-images" && <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-archive-preview`}><FileImage size={18} /><span>This result is a ZIP archive containing {result.pageCount || "the"} numbered page images. Download it to view the images.</span></DismissibleMessage>}
-        {(previewUrl && (tool === "pdf-editor" || tool === "pdf-text-editor" || tool === "pdf-compressor")) && <iframe className="history-preview-pdf" src={previewUrl} title={`Preview of ${result.filename || "saved PDF"}`} />}
+        {(previewUrl && (tool === "pdf-editor" || tool === "pdf-text-editor" || tool === "pdf-compressor" || (tool === "sign-images-pdfs" && /\.pdf$/i.test(result.filename || "")))) && <iframe className="history-preview-pdf" src={previewUrl} title={`Preview of ${result.filename || "saved PDF"}`} />}
       </div>
       <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
     </div>

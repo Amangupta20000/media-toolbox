@@ -40,6 +40,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   const terms = await read("pages/terms.jsx");
   const contact = await read("pages/contact.jsx");
   const home = await read("pages/index.jsx");
+  const homeCarousel = await read("components/home-recommended-carousel.jsx");
   const offersPage = await read("pages/offers.jsx");
   const offersComponent = await read("components/offers-page.jsx");
   const adsterra = await read("components/adsterra-native-banner.jsx");
@@ -78,11 +79,14 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(styles, /\.topbar-status\.agent-setup-cta/);
   assert.match(styles, /@keyframes topbar-setup-pulse/);
   assert.match(shell, /<img className="brand-logo" src="\/media-toolbox-logo-64\.png" srcSet="\/media-toolbox-logo-64\.png 64w, \/media-toolbox-logo-128\.png 128w" sizes="\(max-width: 680px\) 34px, 58px" width="58" height="58" decoding="async" alt="NativeMedia Agent logo" title="NativeMedia Agent" \/>/);
-  assert.match(home, /<Link className="home-tool-card" href=\{href\} prefetch=\{false\} key=\{href\}>/);
+  assert.match(home, /className="home-category-card"/);
+  assert.match(home, /className="home-process-grid"/);
+  assert.match(home, /className="home-guide-banner"/);
   assert.match(home, /href="\/pdf-editor" prefetch=\{false\}/);
   assert.doesNotMatch(home, /href="\/coming-soon"/);
-  assert.match(shell, /<header className="topbar">[\s\S]*<button className="topbar-menu-button"/);
-  assert.match(shell, /<header className="topbar">[\s\S]*<\/header>\n    <div className="app-body">/);
+  assert.match(shell, /<header className="topbar"[^>]*>[\s\S]*<button className="topbar-menu-button"/);
+  assert.match(shell, /<header className="topbar"[^>]*>[\s\S]*<\/header>\n    <div className="app-body">/);
+  assert.match(styles, /\.home-page-shell \.topbar \{ position: relative; z-index: 30;/);
   assert.match(shell, /<div className="brand-copy"><span>NativeMedia<\/span><strong>Agent<\/strong><\/div>/);
   assert.match(shell, /PRODUCT_TAGLINE/);
   assert.match(shell, /useState\("dark"\)/);
@@ -265,16 +269,50 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.doesNotMatch(processingOptions, /Server mode/);
   assert.match(toolSeoData, /the licensing service does not receive media files/);
   assert.doesNotMatch(toolSeoData, /The editor supports up to five PDFs with a combined 200 MB limit/);
-  assert.match(home, /Understand retention/);
   assert.match(home, /Free private PDF and media tools/);
+  assert.match(home, /<h1 id="home-title">Free private PDF and media tools<\/h1>/);
+  assert.match(home, /Convert images, repair videos, edit PDFs, and reduce document size with \{PRODUCT_NAME\}/);
+  assert.match(styles, /\.home-page-shell \{[\s\S]*--home-bg: #1b1c18/);
+  assert.match(styles, /\.home-page-shell::before \{[\s\S]*#443f36/);
+  assert.match(home, /Your media · your way/);
+  assert.match(home, /NativeMedia workspace/);
+  assert.match(home, /What are you working on\?/);
+  assert.match(styles, /\.home-page-shell \.home-hero h1 \{[\s\S]*font-size: clamp\(40px/);
+  for (const fontAsset of [
+    "public/fonts/dm-sans-regular.ttf",
+    "public/fonts/dm-sans-medium.ttf",
+    "public/fonts/dm-sans-semibold.ttf",
+    "public/fonts/dm-sans-bold.ttf",
+    "public/fonts/dm-mono-regular.ttf",
+    "public/fonts/dm-mono-medium.ttf",
+    "public/fonts/instrument-serif-regular.ttf",
+    "public/fonts/instrument-serif-italic.ttf",
+  ]) await fs.access(path.join(projectDirectory, fontAsset));
+  assert.match(styles, /@font-face\{font-family:'DM Sans';src:url\('\/fonts\/dm-sans-regular\.ttf'\)/);
+  assert.match(styles, /@font-face\{font-family:'Instrument Serif';src:url\('\/fonts\/instrument-serif-regular\.ttf'\)/);
+  assert.match(styles, /--home-font-sans: "DM Sans"/);
+  assert.match(styles, /--home-font-mono: "DM Mono"/);
+  assert.match(styles, /--home-font-display: "Instrument Serif"/);
+  assert.match(styles, /\.home-page-shell \.home-hero h1 \{[\s\S]*font-family: var\(--home-font-display\) !important;[\s\S]*font-size: clamp\(48px, 5\.2vw, 78px\) !important/);
+  assert.match(styles, /\.home-page-shell \.home-announcement,[\s\S]*\.home-page-shell \.app-footer \{[\s\S]*font-family: var\(--home-font-mono\) !important/);
+  assert.match(styles, /\.home-page-shell \.home-hero-panel > \.home-hero-panel-inner > strong \{[\s\S]*font-size: 30px !important/);
+  assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*\.home-page-shell \.home-hero h1 \{[\s\S]*font-size: 55px !important/);
   assert.match(home, /href="\/pdf-editor"/);
   assert.match(home, /href="\/image-converter"/);
-  assert.match(home, /href: "\/svg-to-png", label: "Free SVG to PNG converter"/);
+  assert.match(home, /href: "\/svg-to-png", label: "SVG to PNG"/);
   assert.match(home, /Rasterize SVG artwork with transparent, solid, or gradient backgrounds/);
+  assert.match(home, /HomeRecommendedCarousel/);
+  assert.match(home, /href: "\/sign-pdf-online", label: "Sign PDFs and images"/);
+  assert.match(home, /href: "\/mock-api", label: "Mock API"/);
+  assert.match(homeCarousel, /"use client"/);
+  assert.match(homeCarousel, /setInterval/);
+  assert.match(homeCarousel, /const CAROUSEL_RADIUS = 5/);
+  assert.match(homeCarousel, /data-virtual-card/);
+  assert.match(homeCarousel, /teleportedIds/);
+  assert.match(homeCarousel, /aria-label="Previous recommended tool"/);
+  assert.match(homeCarousel, /aria-label="Next recommended tool"/);
   assert.doesNotMatch(home, /category: "Private processing"/);
   assert.doesNotMatch(home, /label: "Local agent"/);
-  assert.match(home, /Process files on your computer/);
-  assert.match(home, /processes files locally on your Mac, Windows, or Linux computer/);
   assert.doesNotMatch(home, /browser where supported/);
   assert.match(home, /Choose the tool for your file/);
   assert.match(offersPage, /OffersPage/);

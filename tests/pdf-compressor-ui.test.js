@@ -19,7 +19,7 @@ test("PDF compressor is available and is not listed as coming soon", async () =>
   assert.doesNotMatch(comingSoon, /\["PDF compressor"/);
   const signPosition = comingSoon.indexOf('["Sign images & PDFs"');
   assert.ok(signPosition >= 0, "Sign images & PDFs should remain in Coming soon");
-  assert.match(comingSoon, /\["Sign images & PDFs"[^\n]+PenLine\]/);
+  assert.match(comingSoon, /\["Sign images & PDFs"[^\n]+PenLine[^\n]+"Beta"[^\n]+"\/sign-pdf-online"\]/);
   assert.match(route, /ToolPage tool="pdf-compressor"/);
   assert.match(toolPage, /pdf-custom-quality/);
   assert.match(toolPage, /pdf-custom-target/);

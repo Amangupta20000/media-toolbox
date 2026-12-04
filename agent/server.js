@@ -15,6 +15,7 @@ import { firstAvailable, runCommand } from "../lib/command.js";
 import { processJob, writeCapabilities } from "../worker/index.js";
 import { applyMockRequest, MOCK_API_LIMITS, MockApiError } from "../lib/mock-api.js";
 import { deleteMockProject, getMockProject, listMockProjects, saveMockProject } from "../lib/mock-api-storage.js";
+import { deleteSignature, getSignature, listSignatures, saveSignature } from "../lib/signature-library.js";
 import { acceptLegalConsent as acceptLegalConsentAgent, activate as activateAgent, activateFreeAccess, activateOnline, activateTester, authorizeProcessing, ensureAgentAuth, getActivationRequestStatus as getActivationRequestStatusAgent, getAuthorizationState as getAuthorizationStateAgent, getDeviceId as getDeviceIdFromAuth, getLicenseAdminAudit as getLicenseAdminAuditAgent, getLicenseAdminRequests as getLicenseAdminRequestsAgent, getLicenseAdminState as getLicenseAdminStateAgent, getLicenseRequestConfig as getLicenseRequestConfigAgent, hasOnlineLicenseServer, isLicenseAdminTokenValid, loginActivation as loginActivationAgent, loginAdmin as loginAdminAgent, loginLicenseAdmin as loginLicenseAdminAgent, logoutActivation as logoutActivationAgent, logoutAdmin as logoutAdminAgent, logoutLicenseAdmin as logoutLicenseAdminAgent, requestActivationCode as requestActivationCodeAgent, approveLicenseRequest as approveLicenseRequestAgent, declineLicenseRequest as declineLicenseRequestAgent, startTrial as startTrialAgent, TESTER_ACTIVATION_CODE } from "./auth.js";
 import { isFreeAccessCode } from "./free-access.js";
 
@@ -23,7 +24,7 @@ const PROTOCOL_VERSION = 1;
 const DEFAULT_PORT = 4789;
 const DEFAULT_NATIVE_HTTP_PORT = 4788;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-const HISTORY_TOOLS = new Set(["image-converter", "svg-to-png", "video-repair", "video-compressor", "audio-extractor", "pdf-to-images", "pdf-editor", "pdf-text-editor", "pdf-compressor"]);
+const HISTORY_TOOLS = new Set(["image-converter", "svg-to-png", "video-repair", "video-compressor", "audio-extractor", "pdf-to-images", "pdf-editor", "pdf-text-editor", "pdf-compressor", "sign-images-pdfs"]);
 const state = {
   server: null,
   nativeHttpServer: null,
@@ -939,8 +940,29 @@ async function handle(request, response) {
       const value = JSON.parse(await fsp.readFile(paths.capabilities, "utf8"));
       return json(response, 200, { ...value, agentVersion: AGENT_VERSION, protocolVersion: PROTOCOL_VERSION, mockApi: { hosting: "localhost", nativeHttpPort: state.nativeHttpPort, postActions: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }, request, origin);
     } catch {
-      return json(response, 200, { status: "starting", agentVersion: AGENT_VERSION, protocolVersion: PROTOCOL_VERSION, pdf: {}, image: {}, video: {}, mockApi: { hosting: "localhost", nativeHttpPort: state.nativeHttpPort, postActions: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }, request, origin);
+      return json(response, 200, { status: "starting", agentVersion: AGENT_VERSION, protocolVersion: PROTOCOL_VERSION, pdf: { signing: true }, image: {}, video: {}, mockApi: { hosting: "localhost", nativeHttpPort: state.nativeHttpPort, postActions: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }, request, origin);
     }
+  }
+
+  if (url.pathname === "/v1/signatures" && request.method === "GET") {
+    return json(response, 200, { items: await listSignatures() }, request, origin);
+  }
+  if (url.pathname === "/v1/signatures" && request.method === "POST") {
+    try {
+      const signature = await saveSignature(await readJson(request, 8 * 1024 * 1024));
+      return json(response, 201, { signature }, request, origin);
+    } catch (error) {
+      return json(response, 400, { error: error instanceof Error ? error.message : "The signature could not be saved." }, request, origin);
+    }
+  }
+  const signatureMatch = url.pathname.match(/^\/v1\/signatures\/([^/]+)$/);
+  if (signatureMatch && request.method === "GET") {
+    const signature = await getSignature(decodeURIComponent(signatureMatch[1]));
+    return signature ? json(response, 200, { signature }, request, origin) : json(response, 404, { error: "Signature not found." }, request, origin);
+  }
+  if (signatureMatch && request.method === "DELETE") {
+    const deleted = await deleteSignature(decodeURIComponent(signatureMatch[1]));
+    return deleted ? json(response, 200, { ok: true }) : json(response, 404, { error: "Signature not found." }, request, origin);
   }
 
   if (url.pathname === "/v1/results/open" && request.method === "POST") {

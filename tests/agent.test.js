@@ -1794,7 +1794,7 @@ test("secure website session preflight exposes authorization responses to the br
   });
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-origin"), "https://native-media-agent.vercel.app");
-  assert.equal(response.headers.get("access-control-allow-headers"), "Authorization, Content-Type, Accept, Range, X-Requested-With");
+  assert.equal(response.headers.get("access-control-allow-headers"), "Authorization, Content-Type, Accept, Range, X-Requested-With, X-Media-Toolbox-Admin-Grant, X-Media-Toolbox-Admin-Token");
   assert.equal(response.headers.get("access-control-allow-private-network"), "true");
 });
 
@@ -1810,7 +1810,7 @@ test("secure website capability preflight allows the complete browser request co
   });
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-origin"), "https://native-media-agent.vercel.app");
-  assert.equal(response.headers.get("access-control-allow-headers"), "Authorization, Content-Type, Accept, Range, X-Requested-With");
+  assert.equal(response.headers.get("access-control-allow-headers"), "Authorization, Content-Type, Accept, Range, X-Requested-With, X-Media-Toolbox-Admin-Grant, X-Media-Toolbox-Admin-Token");
   assert.equal(response.headers.get("access-control-allow-methods"), "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD");
   assert.equal(response.headers.get("access-control-expose-headers"), "Accept-Ranges, Content-Disposition, Content-Length, Content-Range");
   assert.equal(response.headers.get("access-control-allow-private-network"), "true");

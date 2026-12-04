@@ -5,7 +5,7 @@ import { AppShell } from "../components/app-shell.jsx";
 const plannedTools = [
   ["Audio extractor", "Pull a clean audio track from any supported video file.", FileMusic, "Beta", "/audio-extractor"],
   ["Mock API", "Create JSON REST mocks for frontend testing in Browser mode or on localhost.", Code2, "Beta", "/mock-api"],
-  ["Sign images & PDFs", "Create or upload a signature, then place it on an image or PDF page.", PenLine],
+  ["Sign images & PDFs", "Create or upload visible signatures, then place them on images or PDF pages.", PenLine, "Beta", "/sign-pdf-online"],
   ["Audio converter", "Convert music and audio between MP3, WAV, AAC, FLAC, and more.", AudioLines],
   ["Video thumbnails", "Create sharp thumbnail images from any moment in a video.", GalleryHorizontalEnd],
   ["Subtitle tools", "Add, remove, convert, or repair subtitle tracks and captions.", Captions],

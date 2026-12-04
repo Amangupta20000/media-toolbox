@@ -39,9 +39,9 @@ test("PDF text editor is exposed as a dedicated tool with history navigation", a
   assert.match(navigation, /mobileOpen \? "mobile-menu-open" : ""/);
   assert.match(navigation, /type="button"/);
   assert.match(navigation, /aria-expanded=\{menuExpanded\}/);
-  assert.match(navigation, /const menuExpanded = mobileViewport \? mobileOpen : !sidebarHidden/);
+  assert.match(navigation, /const menuExpanded = mobileViewport \? mobileOpen : homePage \? homeNavigationOpen : !sidebarHidden/);
   assert.match(navigation, /aria-controls="app-sidebar"/);
-  assert.match(navigation, /<Menu size=\{21\} aria-hidden="true" \/>/);
+  assert.match(navigation, /<Menu size=\{21\} strokeWidth=\{2\.5\} aria-hidden="true" \/>/);
   assert.doesNotMatch(navigation, /PanelLeft(Open|Close)/);
   assert.match(navigation, /aria-expanded=\{pdfToolsOpen\}/);
   assert.match(navigation, /aria-haspopup="true"/);

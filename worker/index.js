@@ -872,6 +872,95 @@ async function processPdfEditor(job) {
   updateJob(job.id, { status: "completed", progress: 100, stage: "Complete", message: "The edited PDF is ready to download.", warnings: [], result });
 }
 
+async function processSigningImage(job, manifest) {
+  const sharp = await loadSharp();
+  if (!sharp) throw new Error("Image signing requires the bundled image engine.");
+  const metadata = await sharp(manifest.source.path).metadata();
+  const width = Number(metadata.width || 0);
+  const height = Number(metadata.height || 0);
+  if (!width || !height) throw new Error("The image dimensions could not be read.");
+  const signatureById = new Map((manifest.signatures || []).map((signature) => [signature.id, signature]));
+  const composites = [];
+  for (const [index, rawPlacement] of (manifest.placements || []).entries()) {
+    const signature = signatureById.get(rawPlacement.signatureId);
+    if (!signature) continue;
+    const placement = {
+      x: Math.max(0, Math.min(1, Number(rawPlacement.x) || 0)),
+      y: Math.max(0, Math.min(1, Number(rawPlacement.y) || 0)),
+      width: Math.max(0.02, Math.min(1, Number(rawPlacement.width) || 0.25)),
+      height: Math.max(0.02, Math.min(1, Number(rawPlacement.height) || 0.12)),
+      rotation: Number(rawPlacement.rotation) || 0,
+    };
+    const overlayWidth = Math.max(1, Math.round(width * placement.width));
+    const overlayHeight = Math.max(1, Math.round(height * placement.height));
+    const overlay = await sharp(signature.path)
+      .resize(overlayWidth, overlayHeight, { fit: "fill" })
+      .rotate(placement.rotation, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png()
+      .toBuffer();
+    composites.push({ input: overlay, left: Math.max(0, Math.min(width - 1, Math.round(width * placement.x))), top: Math.max(0, Math.min(height - 1, Math.round(height * placement.y))) });
+    update(job.id, Math.min(75, 15 + Math.round(((index + 1) / Math.max(1, manifest.placements.length)) * 55)), "Placing signatures", `Placed signature ${index + 1} of ${manifest.placements.length}.`);
+  }
+  const extension = path.extname(manifest.source.name || manifest.outputFilename || "").toLowerCase();
+  const isPng = extension === ".png";
+  const outputName = safeOutputName(manifest.outputFilename, `${stem(manifest.source.name)}_signed${isPng ? ".png" : ".jpg"}`);
+  const outputPath = path.join(path.dirname(job.source_path), outputName);
+  let pipeline = sharp(manifest.source.path);
+  if (composites.length) pipeline = pipeline.composite(composites);
+  pipeline = isPng ? pipeline.png() : pipeline.flatten({ background: "#ffffff" }).jpeg({ quality: 92 });
+  await pipeline.toFile(outputPath);
+  const result = { path: outputPath, filename: outputName, bytes: await bytes(outputPath), inputBytes: await bytes(manifest.source.path), width, height, method: "Visible signature overlay · bundled image engine" };
+  appendJobLog(job.id, `Created ${outputName} successfully.`, "complete");
+  updateJob(job.id, { status: "completed", progress: 100, stage: "Complete", message: "The signed image is ready to download.", warnings: [], result });
+}
+
+async function processSigningPdf(job, manifest) {
+  const source = await PDFDocument.load(await fsp.readFile(manifest.source.path), { updateMetadata: false, throwOnInvalidObject: false });
+  const output = await PDFDocument.create();
+  const signatureById = new Map();
+  for (const signature of manifest.signatures || []) {
+    const bytesValue = await fsp.readFile(signature.path);
+    const isPng = signature.mime === "image/png" || path.extname(signature.name || signature.path).toLowerCase() === ".png";
+    signatureById.set(signature.id, isPng ? await output.embedPng(bytesValue) : await output.embedJpg(bytesValue));
+  }
+  const pagePlans = new Map((manifest.pages || []).map((page) => [Number(page.pageIndex), page]));
+  const sourcePages = source.getPages();
+  for (let index = 0; index < sourcePages.length; index += 1) {
+    const [copied] = await output.copyPages(source, [index]);
+    const page = output.addPage(copied);
+    const pageWidth = page.getWidth();
+    const pageHeight = page.getHeight();
+    for (const rawPlacement of pagePlans.get(index)?.placements || []) {
+      const signature = signatureById.get(rawPlacement.signatureId);
+      if (!signature) continue;
+      const placement = {
+        x: Math.max(0, Math.min(1, Number(rawPlacement.x) || 0)) * pageWidth,
+        y: Math.max(0, Math.min(1, Number(rawPlacement.y) || 0)) * pageHeight,
+        width: Math.max(0.02, Math.min(1, Number(rawPlacement.width) || 0.25)) * pageWidth,
+        height: Math.max(0.02, Math.min(1, Number(rawPlacement.height) || 0.12)) * pageHeight,
+        rotation: Number(rawPlacement.rotation) || 0,
+      };
+      const draw = rotatedImageDrawPlacement(placement, pageHeight);
+      page.drawImage(signature, { x: draw.x, y: draw.y, width: draw.width, height: draw.height, rotate: degrees(draw.rotation) });
+    }
+    update(job.id, 10 + Math.round(((index + 1) / Math.max(1, sourcePages.length)) * 82), "Placing signatures", `Signing page ${index + 1} of ${sourcePages.length}.`);
+  }
+  const outputName = safePdfOutputFilename(manifest.outputFilename, `${stem(manifest.source.name)}_signed.pdf`);
+  const outputPath = path.join(path.dirname(job.source_path), outputName);
+  await fsp.writeFile(outputPath, await output.save({ useObjectStreams: true, addDefaultPage: false, objectsPerTick: 50 }));
+  const result = { path: outputPath, filename: outputName, bytes: await bytes(outputPath), inputBytes: manifest.source.size, pageCount: sourcePages.length, method: "Visible signature overlay · PDF page copy" };
+  appendJobLog(job.id, `Created ${outputName} successfully.`, "complete");
+  updateJob(job.id, { status: "completed", progress: 100, stage: "Complete", message: "The signed PDF is ready to download.", warnings: [], result });
+}
+
+async function processSigning(job) {
+  let manifest;
+  try { manifest = JSON.parse(await fsp.readFile(job.source_path, "utf8")); } catch { throw new Error("The signing project could not be read."); }
+  if (manifest.mode === "images") return processSigningImage(job, manifest);
+  if (manifest.mode === "pdf") return processSigningPdf(job, manifest);
+  throw new Error("The signing project has an unsupported mode.");
+}
+
 async function processPdfCompressor(job) {
   let options;
   try { options = JSON.parse(job.options_json || "{}"); } catch { throw new Error("The PDF compression options could not be read."); }
@@ -1486,11 +1575,12 @@ async function processPdfToImages(job) {
 }
 
 async function processJob(job) {
-  appendJobLog(job.id, `Worker started ${job.tool === "image-converter" ? "image conversion" : job.tool === "svg-to-png" ? "SVG to PNG conversion" : job.tool === "pdf-editor" ? "PDF editing" : job.tool === "pdf-text-editor" ? "PDF text editing" : job.tool === "pdf-compressor" ? "PDF compression" : job.tool === "video-compressor" ? "video compression" : job.tool === "audio-extractor" ? "audio extraction" : job.tool === "pdf-to-images" ? "PDF to images" : "video repair"}.`, "info");
+  appendJobLog(job.id, `Worker started ${job.tool === "image-converter" ? "image conversion" : job.tool === "svg-to-png" ? "SVG to PNG conversion" : job.tool === "pdf-editor" ? "PDF editing" : job.tool === "pdf-text-editor" ? "PDF text editing" : job.tool === "pdf-compressor" ? "PDF compression" : job.tool === "sign-images-pdfs" ? "image and PDF signing" : job.tool === "video-compressor" ? "video compression" : job.tool === "audio-extractor" ? "audio extraction" : job.tool === "pdf-to-images" ? "PDF to images" : "video repair"}.`, "info");
   try {
     if (job.tool === "image-converter") await processImage(job);
     else if (job.tool === "svg-to-png") await processSvgToPng(job);
     else if (job.tool === "pdf-editor") await processPdfEditor(job);
+    else if (job.tool === "sign-images-pdfs") await processSigning(job);
     else if (job.tool === "pdf-text-editor") await processPdfTextEditor(job);
     else if (job.tool === "pdf-compressor") await processPdfCompressor(job);
     else if (job.tool === "video-repair") await processVideo(job);
@@ -1545,6 +1635,7 @@ async function writeCapabilities() {
       textEditing: true,
       ocr: true,
       ocrLanguages: ["eng"],
+      signing: true,
       compressor: Boolean(ghostscript || sharp),
       compressorEngine: ghostscript ? "Ghostscript + bundled image recompression" : sharp ? "Bundled image recompression" : "PDF structural optimization",
       toImages: true,

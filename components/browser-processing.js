@@ -7,7 +7,7 @@ export const BROWSER_PDF_EDITOR_IMAGE_MAX_BYTES = 1 * 1024 * 1024;
 export const BROWSER_PDF_TEXT_EDITOR_MAX_BYTES = 25 * 1024 * 1024;
 export const BROWSER_PDF_TEXT_EDITOR_MAX_PAGES = 100;
 export const BROWSER_IMAGE_TARGET_TOLERANCE_BYTES = 10 * 1000;
-export const BROWSER_SUPPORTED_TOOLS = new Set(["image-converter", "svg-to-png", "pdf-compressor", "pdf-editor", "pdf-text-editor"]);
+export const BROWSER_SUPPORTED_TOOLS = new Set(["image-converter", "svg-to-png", "pdf-compressor", "pdf-editor", "pdf-text-editor", "sign-images-pdfs"]);
 
 const BROWSER_OUTPUT_MIME = {
   jpeg: "image/jpeg",
@@ -42,7 +42,7 @@ export function browserCapabilities(tool) {
       status: supported ? "ready" : "unavailable",
       browser: true,
       image: { browser: supported, formats },
-      pdf: { browser: supported && ["pdf-compressor", "pdf-editor", "pdf-text-editor"].includes(tool) },
+      pdf: { browser: supported && ["pdf-compressor", "pdf-editor", "pdf-text-editor", "sign-images-pdfs"].includes(tool) },
     },
     error: supported ? "" : "This browser does not support the required local conversion features.",
   };

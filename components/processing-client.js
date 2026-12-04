@@ -380,6 +380,65 @@ export async function requestLocalAgentJson(path, options = {}) {
   return payload;
 }
 
+export async function getLocalSignatures() {
+  try {
+    const payload = await requestLocalAgentJson("/signatures");
+    const items = Array.isArray(payload?.items) ? payload.items : [];
+    const hydrated = [];
+    for (const item of items) {
+      try {
+        const value = await requestLocalAgentJson(`/signatures/${encodeURIComponent(item.id)}`);
+        if (value?.signature?.dataUrl) hydrated.push(value.signature);
+      } catch (error) {
+        if (error?.status === 404) continue;
+        throw error;
+      }
+    }
+    return hydrated;
+  } catch (error) {
+    if (error?.status === 404) {
+      const compatibilityError = new Error("Saved signatures require the latest Local agent. Update the agent, restart it, and try again.");
+      compatibilityError.code = "agent_update_required";
+      compatibilityError.status = 426;
+      throw compatibilityError;
+    }
+    throw error;
+  }
+}
+
+export async function saveLocalSignature(signature) {
+  try {
+    const payload = await requestLocalAgentJson("/signatures", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: signature.id, name: signature.name, mime: signature.mime, dataUrl: signature.dataUrl, width: signature.width, height: signature.height, source: signature.source }),
+    });
+    return payload.signature;
+  } catch (error) {
+    if (error?.status === 404) {
+      const compatibilityError = new Error("Saving signatures requires the latest Local agent. Update the agent, restart it, and try again.");
+      compatibilityError.code = "agent_update_required";
+      compatibilityError.status = 426;
+      throw compatibilityError;
+    }
+    throw error;
+  }
+}
+
+export async function deleteLocalSignature(id) {
+  try {
+    return await requestLocalAgentJson(`/signatures/${encodeURIComponent(id)}`, { method: "DELETE" });
+  } catch (error) {
+    if (error?.status === 404) {
+      const compatibilityError = new Error("Deleting signatures requires the latest Local agent. Update the agent, restart it, and try again.");
+      compatibilityError.code = "agent_update_required";
+      compatibilityError.status = 426;
+      throw compatibilityError;
+    }
+    throw error;
+  }
+}
+
 export async function requestAudioUrlAdminGrant() {
   const challenge = await requestLocalAgentJson("/admin/audio-grant/challenge", {
     method: "POST",
@@ -422,6 +481,12 @@ export function uploadWithProgress(form, mode, onProgress, { adminToken = "", ad
       try { payload = JSON.parse(xhr.responseText); } catch { /* no-op */ }
       if (xhr.status >= 200 && xhr.status < 300 && (payload.jobId || (Array.isArray(payload.jobIds) && payload.jobIds.length))) resolve(payload);
       else if (payload.code === "worker_unavailable") reject(new Error(payload.error || "Server processing is temporarily unavailable. Choose Local agent or try again later."));
+      else if (mode === "local" && /Choose a supported tool|Agent route not found|Unknown tool/i.test(payload.error || "")) {
+        const compatibilityError = new Error("This feature requires the latest Local agent. Update the agent, restart it, and try again.");
+        compatibilityError.code = "agent_update_required";
+        compatibilityError.status = 426;
+        reject(compatibilityError);
+      }
       else reject(new Error(payload.error || (xhr.status === 401 || xhr.status === 402 ? "Admin login or activation is required in the Local agent dashboard." : "The upload failed.")));
     };
     xhr.send(form);
