@@ -13,6 +13,7 @@ test("visible signing has browser support and a deferred beta route", () => {
   assert.equal(SIGNATURE_TOOL, "sign-images-pdfs");
   assert.equal(browserSupportsTool(SIGNATURE_TOOL), true);
   assert.equal(metadataForPathname("/sign-pdf-online").noIndex, true);
+  assert.equal(metadataForPathname("/sign-pdf-online").noFollow, true);
   assert.equal(routePolicyForPathname("/sign-pdf-online").indexable, false);
   assert.equal(routePolicyForPathname("/sign-pdf-online").loadAdsense, false);
 });

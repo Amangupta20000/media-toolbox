@@ -12,9 +12,10 @@ export function SeoHead() {
   const normalizedPath = normalizeSitePath(routePath);
   const routePolicy = routePolicyForPathname(normalizedPath);
   const noIndex = metadata.noIndex || !routePolicy?.indexable;
+  const noFollow = metadata.noFollow === true;
   const canonicalUrl = absoluteSiteUrl(normalizedPath);
   const socialImageUrl = absoluteSiteUrl("/media-toolbox-logo.png");
-  const robots = noIndex ? "noindex,follow,max-image-preview:large" : "index,follow,max-image-preview:large";
+  const robots = `${noIndex ? "noindex" : "index"},${noFollow ? "nofollow" : "follow"},max-image-preview:large`;
   const pageLabel = metadata.breadcrumbLabel || metadata.title.replace(/\s*\|\s*NativeMedia Agent$/, "");
   const toolContent = TOOL_SEO_CONTENT[normalizedPath];
   const guideContent = normalizedPath === "/browser-vs-local-agent" ? PROCESSING_MODE_GUIDE : null;
