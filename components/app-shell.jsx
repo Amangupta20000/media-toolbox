@@ -142,6 +142,7 @@ export function AppShell({ children }) {
     // previously opened drawer cannot leak into another route.
     setSidebarHidden(true);
     setMobileOpen(false);
+    setPdfToolsOpen(false);
     setHomeNavigationOpen(false);
     setHomeHeaderMenu(null);
   }, [currentPath]);
