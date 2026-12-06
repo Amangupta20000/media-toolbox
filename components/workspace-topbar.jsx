@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ChevronDown, Clock3, Menu, Moon, Sun, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Clock3, Menu, X } from "lucide-react";
 
 /**
  * Shared top menu for the homepage and every route using the revamped
@@ -21,8 +21,6 @@ export function WorkspaceTopbar({
   closeHeaderMenuOnBlur,
   toolGroups,
   resourceLinks,
-  theme,
-  onToggleTheme,
   localAgentStatus,
   agentSetupAttention,
   accessTimer,
@@ -73,10 +71,6 @@ export function WorkspaceTopbar({
       </Link>))}
     </nav>}
     <div className="topbar-actions">
-      <button className="theme-toggle" type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
-        {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-        <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
-      </button>
       <Link href="/local-agent" className={`topbar-status ${localAgentStatus?.connected ? "connected" : ""} ${agentSetupAttention ? "agent-setup-cta" : ""}`} aria-label={localAgentStatus?.connected ? "Open connected local agent" : "Open local agent connection page"} title={localAgentStatus?.connected ? "Open connected local agent" : "Open local agent connection page"}>
         <span className={`status-pulse ${localAgentStatus?.connected ? "connected" : ""}`} />
         <span>{localAgentStatus?.connected ? "Agent connected" : "Agent setup"}</span>

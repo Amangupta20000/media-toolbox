@@ -18,9 +18,9 @@ test("non-PDF media tools opt into the scoped Design 2 surface", async () => {
   const dropzone = await read("components/file-dropzone.jsx");
 
   assert.ok(toolPage.includes("export function NonPdfDesign2Styles()"));
-  assert.ok(toolPage.includes("{!isPdfCompressor && <NonPdfDesign2Styles />}"));
-  assert.ok(toolPage.includes('className={`tool-page-layout ${!isPdfCompressor ? "design2-tool-page" : ""}`}'));
-  assert.ok(localPage.includes('const design2 = tool !== "pdf-to-images";'));
+  assert.ok(toolPage.includes("<NonPdfDesign2Styles />"));
+  assert.ok(toolPage.includes('className="tool-page-layout design2-tool-page"'));
+  assert.ok(localPage.includes("const design2 = true;"));
   assert.ok(localPage.includes("{design2 && <NonPdfDesign2Styles />}"));
   assert.ok(localPage.includes('className={`tool-page-layout ${design2 ? "design2-tool-page" : ""}`}'));
   assert.ok(svgPage.includes("<NonPdfDesign2Styles />"));

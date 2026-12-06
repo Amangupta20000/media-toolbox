@@ -42,6 +42,8 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState("");
   const offerViewTrackedRef = useRef(false);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
   const authorizedLicenseActive = hasActiveAuthorizedLicense(localAgentStatus);
 
   useEffect(() => {
@@ -71,11 +73,37 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
       if (event.detail?.value === "granted") trackView();
     };
     window.addEventListener("media-toolbox-analytics-consent", handleConsent);
-    const closeOnEscape = (event) => { if (event.key === "Escape") setVisible(false); };
+    previousFocusRef.current = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusFirstControl = () => dialogRef.current?.querySelector("button, a[href]")?.focus();
+    const focusableSelector = "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])";
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") {
+        setVisible(false);
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = [...dialogRef.current.querySelectorAll(focusableSelector)];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const frame = window.requestAnimationFrame(focusFirstControl);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       window.removeEventListener("media-toolbox-analytics-consent", handleConsent);
       document.removeEventListener("keydown", closeOnEscape);
+      window.cancelAnimationFrame(frame);
+      document.body.style.overflow = previousOverflow;
+      previousFocusRef.current?.focus?.();
     };
   }, [visible]);
 
@@ -98,7 +126,7 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
 
   const expiryText = FREE_ACCESS_EXPIRY_LABEL;
   return <><Design2OverlayStyles /><div className="free-access-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-    <section className="free-access-dialog design2-free-access-modal" role="dialog" aria-modal="true" aria-labelledby="free-access-title" aria-describedby="free-access-description">
+    <section ref={dialogRef} className="free-access-dialog design2-free-access-modal" role="dialog" aria-modal="true" aria-labelledby="free-access-title" aria-describedby="free-access-description">
       <button className="free-access-close" type="button" aria-label="Close launch offer" title="Close" onClick={close}><X size={18} /></button>
       <div className="free-access-icon"><Gift size={23} /></div>
       <span className="free-access-kicker">A launch thank-you <span className="free-access-celebration" aria-hidden="true">🎉</span></span>

@@ -53,7 +53,8 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(app, /SeoHead/);
   assert.match(document, /<Html lang="en">/);
   assert.match(document, /name="theme-color"/);
-  assert.match(document, /media-toolbox-theme/);
+  assert.doesNotMatch(document, /media-toolbox-theme/);
+  assert.match(document, /name="color-scheme" content="dark"/);
   assert.match(document, /document\.documentElement\.dataset\.theme/);
   assert.doesNotMatch(seo, /next\/script/);
   assert.doesNotMatch(seo, /data-nscript/);
@@ -91,8 +92,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(styles, /\.home-page-shell \.topbar \{ position: relative; z-index: 30;/);
   assert.match(topbar, /<div className="brand-copy"><span>NativeMedia<\/span><strong>Agent<\/strong><\/div>/);
   assert.match(shell, /PRODUCT_TAGLINE/);
-  assert.match(shell, /useState\("dark"\)/);
-  assert.match(shell, /savedTheme === "light" \? "light" : "dark"/);
+  assert.doesNotMatch(shell, /theme-toggle|savedTheme|toggleTheme/);
   assert.match(footer, /href="\/privacy" title="Privacy Policy"/);
   assert.match(footer, /href="\/terms" title="Terms and Conditions"/);
   assert.match(footer, /href="\/contact" title="Contact Us"/);
@@ -243,7 +243,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.doesNotMatch(setupGuide, /AdsterraNativeBanner/);
   assert.match(resultDownloadNote, /export function ResultDownloadNote/);
   assert.match(processingOptions, /Browser mode/);
-  assert.match(processingOptions, /<table className="processing-format-table">/);
+  assert.match(processingOptions, /<table className="processing-format-table"/);
   assert.match(processingOptions, /How processing modes differ/);
   assert.match(processingOptions, /formatRowsFor\(tool\)/);
   assert.match(processingOptions, /comparisonRowsFor\(tool, browserSupported, localAdmin\)/);

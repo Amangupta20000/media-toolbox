@@ -124,7 +124,6 @@ export function AppShell({ children }) {
   const [sidebarHidden, setSidebarHidden] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(false);
-  const [theme, setTheme] = useState("dark");
   const [localAgentStatus, setLocalAgentStatus] = useState(null);
   const [timerNow, setTimerNow] = useState(() => Date.now());
   const [pdfToolsOpen, setPdfToolsOpen] = useState(false);
@@ -152,13 +151,6 @@ export function AppShell({ children }) {
     setMobileViewport(media.matches);
     media.addEventListener?.("change", handleViewportChange);
     return () => media.removeEventListener?.("change", handleViewportChange);
-  }, []);
-
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem("media-toolbox-theme");
-    const nextTheme = savedTheme === "light" ? "light" : "dark";
-    setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
   }, []);
 
   useEffect(() => {
@@ -219,15 +211,6 @@ export function AppShell({ children }) {
     };
   }, [revampedPage]);
 
-  const toggleTheme = () => {
-    setTheme((currentTheme) => {
-      const nextTheme = currentTheme === "dark" ? "light" : "dark";
-      document.documentElement.dataset.theme = nextTheme;
-      window.localStorage.setItem("media-toolbox-theme", nextTheme);
-      return nextTheme;
-    });
-  };
-
   const toggleSidebar = () => {
     if (window.matchMedia("(max-width: 680px)").matches) {
       setMobileOpen((value) => !value);
@@ -253,6 +236,22 @@ export function AppShell({ children }) {
     if (!event.currentTarget.contains(event.relatedTarget)) closeHomeHeaderMenu();
   };
 
+  useEffect(() => {
+    if (!homeHeaderMenu) return undefined;
+    const closeOnOutsidePointer = (event) => {
+      if (!event.target.closest?.(".home-topbar-menu")) closeHomeHeaderMenu();
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") closeHomeHeaderMenu();
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [homeHeaderMenu]);
+
   const menuExpanded = mobileViewport ? mobileOpen : homePage ? homeNavigationOpen : !sidebarHidden;
   const menuLabel = menuExpanded ? "Hide tools" : "Show tools";
   const shellStyle = homeDrawerTop == null ? undefined : { "--home-drawer-top-runtime": `${homeDrawerTop}px` };
@@ -274,8 +273,6 @@ export function AppShell({ children }) {
       closeHeaderMenuOnBlur={closeHomeHeaderMenuOnBlur}
       toolGroups={workspaceToolGroups}
       resourceLinks={workspaceResourceLinks}
-      theme={theme}
-      onToggleTheme={toggleTheme}
       localAgentStatus={localAgentStatus}
       agentSetupAttention={agentSetupAttention}
       accessTimer={accessTimer}

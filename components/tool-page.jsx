@@ -39,6 +39,33 @@ const LOCAL_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 // component keeps the visual migration local to the approved tool family.
 export function NonPdfDesign2Styles() {
   return <style jsx global>{`
+    .app-shell:has(.design2-tool-page) {
+      color: #f4f0e7 !important;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(177, 137, 65, 0.2), transparent 34rem),
+        linear-gradient(115deg, #0f1412 0%, #1e211b 48%, #111514 100%) !important;
+    }
+    .app-shell:has(.design2-tool-page) .content-wrap { background: transparent !important; }
+    .app-shell:has(.design2-tool-page) .topbar {
+      background: rgba(244, 241, 231, 0.97) !important;
+      border-color: rgba(216, 180, 111, 0.6) !important;
+      color: #262923 !important;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .2) !important;
+    }
+    .app-shell:has(.design2-tool-page) .topbar a,
+    .app-shell:has(.design2-tool-page) .topbar button,
+    .app-shell:has(.design2-tool-page) .topbar-brand-subtitle,
+    .app-shell:has(.design2-tool-page) .topbar-actions { color: #343630 !important; }
+    .app-shell:has(.design2-tool-page) .app-footer {
+      background: rgba(244, 241, 231, .98) !important;
+      border-color: rgba(216, 180, 111, .55) !important;
+      color: #343630 !important;
+    }
+    .app-shell:has(.design2-tool-page) .app-footer a,
+    .app-shell:has(.design2-tool-page) .app-footer button,
+    .app-shell:has(.design2-tool-page) .app-footer p,
+    .app-shell:has(.design2-tool-page) .app-footer span { color: #45483f !important; }
+
     .design2-tool-page {
       --tool2-ink: #f4f0e7;
       --tool2-muted: #c5c5b9;
@@ -977,8 +1004,8 @@ export function ToolPage({ tool }) {
   }, [batchJobs, jobMode, tool]);
 
   return <AppShell>
-    {!isPdfCompressor && <NonPdfDesign2Styles />}
-    <div className={`tool-page-layout ${!isPdfCompressor ? "design2-tool-page" : ""}`}>
+    <NonPdfDesign2Styles />
+    <div className="tool-page-layout design2-tool-page">
     <div className="page-heading"><div><div className="section-kicker"><span className="kicker-line" /> {eyebrow}</div><h1>{title}</h1><p>{description}</p></div><div className="heading-note"><ShieldCheck size={16} /><span>Original files stay untouched</span></div></div>
     <ToolViewTabs value={activeView} onChange={setActiveView} />
     <ProcessingOptionsPanel tool={tool} locations={locations} value={processingMode} hidden={activeView !== "processing"} onSelect={selectProcessingMode} />

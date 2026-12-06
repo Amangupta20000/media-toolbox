@@ -304,7 +304,7 @@ test("tool pages use a shared widget stack with consistent outer spacing", async
   ];
 
   for (const file of toolShells) {
-    assert.match(await read(file), /className="tool-page-layout"/, `${file} should use the shared widget stack`);
+    assert.match(await read(file), /tool-page-layout/, `${file} should use the shared widget stack`);
   }
 
   assert.match(styles, /\.tool-page-layout \{[^}]*display: flex[^}]*flex-direction: column[^}]*gap: 18px/);
