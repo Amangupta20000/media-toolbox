@@ -34,6 +34,365 @@ const imageAccept = ".jpg,.jpeg,.png,.heic,.heif,.tif,.tiff,.gif,.bmp";
 const maxImageFiles = 5;
 const LOCAL_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 
+// Design 2 is intentionally scoped to the non-PDF media tool wrapper. The
+// shared stylesheet and shell are owned by the wider application, so this
+// component keeps the visual migration local to the approved tool family.
+export function NonPdfDesign2Styles() {
+  return <style jsx global>{`
+    .design2-tool-page {
+      --tool2-ink: #f4f0e7;
+      --tool2-muted: #c5c5b9;
+      --tool2-subtle: #9fa79d;
+      --tool2-mint: #9ed5c1;
+      --tool2-lime: #efff59;
+      --tool2-gold: #d3b071;
+      --tool2-surface: rgba(38, 43, 40, .92);
+      --tool2-surface-deep: rgba(16, 21, 19, .88);
+      --tool2-line: rgba(211, 176, 113, .38);
+      --tool2-line-soft: rgba(241, 239, 224, .18);
+      color: var(--tool2-ink);
+      font-family: var(--home-font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+    }
+
+    .design2-tool-page a,
+    .design2-tool-page button,
+    .design2-tool-page input,
+    .design2-tool-page select,
+    .design2-tool-page textarea { font-family: var(--home-font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif); }
+
+    .design2-tool-page .page-heading {
+      align-items: flex-start;
+      gap: 22px;
+      margin: 0 !important;
+      padding: clamp(22px, 4vw, 42px);
+      color: var(--tool2-ink);
+      background: linear-gradient(116deg, rgba(43, 47, 39, .96), rgba(22, 27, 24, .94));
+      border: 1px solid var(--tool2-line);
+      border-radius: 26px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    .design2-tool-page .page-heading h1 {
+      max-width: 860px;
+      margin: 9px 0 14px;
+      color: var(--tool2-ink);
+      font-family: var(--home-font-display, "Instrument Serif", Georgia, serif);
+      font-size: clamp(42px, 5.4vw, 76px);
+      font-weight: 400;
+      letter-spacing: -.055em;
+      line-height: .95;
+    }
+    .design2-tool-page .page-heading p {
+      max-width: 730px;
+      margin: 0;
+      color: var(--tool2-muted);
+      font-size: clamp(14px, 1.4vw, 17px);
+      line-height: 1.55;
+    }
+    .design2-tool-page .section-kicker,
+    .design2-tool-page .card-index,
+    .design2-tool-page .required-label,
+    .design2-tool-page .optional-label,
+    .design2-tool-page .tool-quick-start-note strong,
+    .design2-tool-page .job-status-pill {
+      font-family: var(--home-font-mono, "DM Mono", ui-monospace, monospace);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .design2-tool-page .section-kicker { color: var(--tool2-mint); font-size: 11px; font-weight: 600; }
+    .design2-tool-page .kicker-line { background: var(--tool2-mint); }
+    .design2-tool-page .heading-note {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 5px;
+      padding: 9px 12px;
+      color: var(--tool2-muted);
+      background: rgba(16, 21, 19, .45);
+      border: 1px solid var(--tool2-line-soft);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .design2-tool-page .heading-note svg { color: var(--tool2-mint); }
+
+    .design2-tool-page .tool-view-tabs {
+      display: inline-flex;
+      align-self: flex-start;
+      gap: 5px;
+      margin: 0 !important;
+      padding: 5px;
+      overflow-x: auto;
+      background: rgba(23, 29, 26, .9);
+      border: 1px solid var(--tool2-line);
+      border-radius: 999px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .design2-tool-page .tool-view-tabs button {
+      min-width: 108px;
+      min-height: 38px;
+      padding: 0 17px;
+      color: var(--tool2-muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    .design2-tool-page .tool-view-tabs button:hover,
+    .design2-tool-page .tool-view-tabs button:focus-visible { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); transform: translateY(-1px); }
+    .design2-tool-page .tool-view-tabs button.active { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); box-shadow: 0 7px 15px rgba(239,255,89,.14); }
+    .design2-tool-page .tool-view-tabs button:disabled { color: #737b73; background: transparent; border-color: transparent; opacity: .55; transform: none; }
+
+    .design2-tool-page .processing-mode,
+    .design2-tool-page .tool-quick-start,
+    .design2-tool-page .capability-strip,
+    .design2-tool-page .tool-card,
+    .design2-tool-page .job-card,
+    .design2-tool-page .tool-seo-content,
+    .design2-tool-page .tool-faq-content {
+      color: var(--tool2-ink);
+      background: linear-gradient(122deg, var(--tool2-surface), rgba(28, 33, 30, .91));
+      border: 1px solid var(--tool2-line);
+      box-shadow: 0 15px 36px rgba(0, 0, 0, .13), inset 0 1px 0 rgba(255,255,255,.045);
+    }
+    .design2-tool-page .processing-mode,
+    .design2-tool-page .tool-quick-start,
+    .design2-tool-page .tool-seo-content,
+    .design2-tool-page .tool-faq-content { border-radius: 24px; }
+    .design2-tool-page .tool-card,
+    .design2-tool-page .job-card { border-radius: 22px; }
+    .design2-tool-page .processing-mode { margin: 0 !important; padding: 20px; }
+    .design2-tool-page .processing-mode-heading { margin-bottom: 12px; color: var(--tool2-ink); font-size: 13px; }
+    .design2-tool-page .processing-mode-heading svg { color: var(--tool2-gold); }
+    .design2-tool-page .processing-mode-heading small,
+    .design2-tool-page .processing-mode-current,
+    .design2-tool-page .processing-mode-help { color: var(--tool2-subtle); }
+    .design2-tool-page .processing-mode-current strong { color: var(--tool2-ink); }
+    .design2-tool-page .processing-mode-current button,
+    .design2-tool-page .processing-mode-help a { color: var(--tool2-mint); }
+    .design2-tool-page .processing-mode-current button:hover,
+    .design2-tool-page .processing-mode-help a:hover { color: var(--tool2-lime); }
+    .design2-tool-page .processing-mode-options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .design2-tool-page .processing-mode-option {
+      min-height: 72px;
+      padding: 13px;
+      color: var(--tool2-muted);
+      background: rgba(16, 21, 19, .48);
+      border: 1px solid var(--tool2-line-soft);
+      border-radius: 15px;
+      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    .design2-tool-page .processing-mode-option:hover:not(:disabled) { color: var(--tool2-ink); background: rgba(211, 176, 113, .11); border-color: var(--tool2-gold); transform: translateY(-2px); }
+    .design2-tool-page .processing-mode-option > svg { color: var(--tool2-mint); }
+    .design2-tool-page .processing-mode-option strong { color: var(--tool2-ink); font-size: 12px; }
+    .design2-tool-page .processing-mode-option small { color: var(--tool2-subtle); }
+    .design2-tool-page .processing-mode-option em { color: var(--tool2-gold); }
+    .design2-tool-page .processing-mode-option.selected { color: #1b241b; background: rgba(239, 255, 89, .82); border-color: var(--tool2-lime); box-shadow: 0 0 0 2px rgba(239,255,89,.14); }
+    .design2-tool-page .processing-mode-option.selected > svg,
+    .design2-tool-page .processing-mode-option.selected strong,
+    .design2-tool-page .processing-mode-option.selected em { color: #1b241b; }
+    .design2-tool-page .processing-mode-option.selected small { color: #394331; }
+
+    .design2-tool-page .tool-quick-start { gap: 15px; margin: 0 !important; padding: 20px 22px; }
+    .design2-tool-page .tool-quick-start-heading strong { color: var(--tool2-ink); font-size: 20px; }
+    .design2-tool-page .tool-quick-start-intro { color: var(--tool2-muted); font-size: 13px; }
+    .design2-tool-page .tool-quick-start-steps li { background: rgba(16, 21, 19, .48); border-color: var(--tool2-line-soft); border-radius: 14px; }
+    .design2-tool-page .tool-quick-start-steps li > b { color: #1b241b; background: var(--tool2-lime); }
+    .design2-tool-page .tool-quick-start-steps strong { color: var(--tool2-ink); font-size: 12px; }
+    .design2-tool-page .tool-quick-start-steps small,
+    .design2-tool-page .tool-quick-start-note { color: var(--tool2-muted); font-size: 11px; }
+    .design2-tool-page .tool-quick-start-note svg { color: var(--tool2-mint); }
+    .design2-tool-page .tool-quick-start-note strong { color: var(--tool2-gold); }
+    .design2-tool-page .capability-strip { min-height: 48px; height: auto; margin: 0 !important; padding: 11px 15px; color: var(--tool2-muted); background: rgba(17, 22, 20, .8); border-radius: 14px; font-size: 11px; }
+    .design2-tool-page .capability-dot { background: var(--tool2-gold); box-shadow: 0 0 0 4px rgba(211,176,113,.12); }
+    .design2-tool-page .capability-dot.ready { background: var(--tool2-mint); box-shadow: 0 0 0 4px rgba(158,213,193,.13); }
+
+    .design2-tool-page .workspace-grid { gap: 16px; }
+    .design2-tool-page .tool-card { padding: clamp(18px, 2.2vw, 28px); }
+    .design2-tool-page .card-heading { color: var(--tool2-ink); }
+    .design2-tool-page .card-heading h2,
+    .design2-tool-page .action-copy h2,
+    .design2-tool-page .job-card h2 { color: var(--tool2-ink); }
+    .design2-tool-page .card-index { color: var(--tool2-gold); }
+    .design2-tool-page .required-label,
+    .design2-tool-page .optional-label { color: var(--tool2-gold); background: rgba(211,176,113,.13); border-color: rgba(211,176,113,.3); }
+    .design2-tool-page .card-description,
+    .design2-tool-page .action-copy p,
+    .design2-tool-page .info-note,
+    .design2-tool-page .limit-row,
+    .design2-tool-page .keep-result-check { color: var(--tool2-muted); }
+    .design2-tool-page .info-note svg { color: var(--tool2-mint); }
+    .design2-tool-page .limit-row { border-color: var(--tool2-line-soft); }
+    .design2-tool-page .limit-row strong { color: var(--tool2-gold); }
+    .design2-tool-page .action-icon { color: #1b241b; background: var(--tool2-lime); }
+
+    .design2-tool-page .dropzone {
+      min-height: 215px;
+      color: var(--tool2-muted);
+      background: rgba(16, 21, 19, .58);
+      border: 1px dashed rgba(158, 213, 193, .56);
+      border-radius: 18px;
+      transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+    .design2-tool-page .dropzone:hover,
+    .design2-tool-page .dropzone.dragging,
+    .design2-tool-page .dropzone.paste-ready { background: rgba(211,176,113,.1); border-color: var(--tool2-lime); box-shadow: inset 0 0 0 3px rgba(239,255,89,.1), 0 0 0 1px rgba(239,255,89,.14); transform: translateY(-1px); }
+    .design2-tool-page .upload-symbol { color: var(--tool2-mint); background: rgba(158,213,193,.13); border-color: rgba(158,213,193,.12); border-radius: 16px; }
+    .design2-tool-page .dropzone-empty strong { color: var(--tool2-ink); font-size: 15px; }
+    .design2-tool-page .dropzone-empty span { color: var(--tool2-muted); font-size: 12px; }
+    .design2-tool-page .browse-chip { color: #1b241b !important; background: var(--tool2-lime); border-radius: 999px; font-size: 11px !important; transition: background .18s ease, transform .18s ease; }
+    .design2-tool-page .dropzone:hover .browse-chip { background: #f8ff9d; transform: translateY(-1px); }
+    .design2-tool-page .selected-file { color: var(--tool2-ink); background: rgba(158,213,193,.1); border-color: rgba(158,213,193,.4); border-radius: 13px; }
+    .design2-tool-page .file-symbol { color: var(--tool2-mint); background: rgba(158,213,193,.13); }
+    .design2-tool-page .selected-file-copy strong { color: var(--tool2-ink); }
+    .design2-tool-page .selected-file-copy span,
+    .design2-tool-page .dropzone-add-more { color: var(--tool2-subtle); }
+    .design2-tool-page .clear-file { color: var(--tool2-gold); background: rgba(211,176,113,.1); border-color: rgba(211,176,113,.35); }
+    .design2-tool-page .clear-file:hover { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); }
+
+    .design2-tool-page .format-option,
+    .design2-tool-page .method-option,
+    .design2-tool-page .input-mode-toggle button {
+      color: var(--tool2-muted);
+      background: rgba(16, 21, 19, .52);
+      border-color: var(--tool2-line-soft);
+      border-radius: 13px;
+      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    .design2-tool-page .format-option:hover:not(:disabled),
+    .design2-tool-page .method-option:hover:not(:disabled),
+    .design2-tool-page .input-mode-toggle button:hover:not(:disabled) { color: var(--tool2-ink); background: rgba(211,176,113,.11); border-color: var(--tool2-gold); transform: translateY(-2px); }
+    .design2-tool-page .format-option.selected,
+    .design2-tool-page .method-option.selected,
+    .design2-tool-page .input-mode-toggle button.selected { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); box-shadow: 0 0 0 2px rgba(239,255,89,.12); }
+    .design2-tool-page .format-option strong,
+    .design2-tool-page .method-option strong { color: inherit; }
+    .design2-tool-page .format-option small,
+    .design2-tool-page .method-option small { color: var(--tool2-subtle); }
+    .design2-tool-page .format-option.selected small,
+    .design2-tool-page .method-option.selected small { color: #394331; }
+    .design2-tool-page .format-radio { background: rgba(211,176,113,.7); }
+    .design2-tool-page .format-option.selected .format-radio { background: #1b241b; }
+    .design2-tool-page .field-label { color: var(--tool2-muted); font-size: 11px; }
+    .design2-tool-page .field-label span { color: var(--tool2-subtle); }
+    .design2-tool-page .select-input,
+    .design2-tool-page .url-input,
+    .design2-tool-page .input-with-suffix,
+    .design2-tool-page .svg-code-input { color: var(--tool2-ink); background: rgba(16,21,19,.72); border-color: var(--tool2-line-soft); }
+    .design2-tool-page .select-input:focus,
+    .design2-tool-page .url-input:focus,
+    .design2-tool-page .input-with-suffix:focus-within,
+    .design2-tool-page .svg-code-input:focus { border-color: var(--tool2-mint); box-shadow: 0 0 0 3px rgba(158,213,193,.14); }
+    .design2-tool-page .input-with-suffix input { color: var(--tool2-ink); background: transparent; }
+    .design2-tool-page .input-with-suffix > span { color: var(--tool2-subtle); }
+    .design2-tool-page .pdf-quality-range,
+    .design2-tool-page .svg-range-control input { accent-color: var(--tool2-lime); }
+    .design2-tool-page .svg-code-input::placeholder,
+    .design2-tool-page .url-input::placeholder { color: #78827a; }
+    .design2-tool-page .svg-code-divider,
+    .design2-tool-page .text-button { color: var(--tool2-muted); }
+    .design2-tool-page .text-button:hover { color: var(--tool2-lime); }
+    .design2-tool-page .svg-preview-card,
+    .design2-tool-page .result-image-preview,
+    .design2-tool-page .result-video-preview,
+    .design2-tool-page .result-audio-preview,
+    .design2-tool-page .result-pdf-preview,
+    .design2-tool-page .result-archive-note,
+    .design2-tool-page .result-summary > div,
+    .design2-tool-page .svg-custom-size,
+    .design2-tool-page .svg-background-controls,
+    .design2-tool-page .svg-aspect-toggle { color: var(--tool2-muted); background: rgba(16,21,19,.5); border-color: var(--tool2-line-soft); }
+    .design2-tool-page .svg-preview-frame,
+    .design2-tool-page .result-preview-frame { background: repeating-conic-gradient(rgba(158,213,193,.12) 0 25%, rgba(16,21,19,.55) 0 50%) 50% / 16px 16px; border-color: var(--tool2-line-soft); }
+    .design2-tool-page .svg-color-picker,
+    .design2-tool-page .svg-range-control,
+    .design2-tool-page .svg-range-control output { color: var(--tool2-muted); }
+    .design2-tool-page .svg-color-picker code,
+    .design2-tool-page .svg-aspect-toggle strong { color: var(--tool2-ink); }
+    .design2-tool-page .svg-output-note,
+    .design2-tool-page .result-download-note { color: var(--tool2-muted); background: rgba(158,213,193,.1); border-color: rgba(158,213,193,.32); }
+    .design2-tool-page .svg-output-note svg,
+    .design2-tool-page .result-download-note-copy svg { color: var(--tool2-mint); }
+
+    .design2-tool-page .primary-button,
+    .design2-tool-page .secondary-button {
+      min-height: 44px;
+      border-radius: 999px;
+      font-size: 12px;
+      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    .design2-tool-page .primary-button { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); box-shadow: 0 10px 20px rgba(239,255,89,.12); }
+    .design2-tool-page .primary-button:hover:not(:disabled) { color: #1b241b; background: #f8ff9d; border-color: #f8ff9d; transform: translateY(-2px); box-shadow: 0 13px 26px rgba(239,255,89,.18); }
+    .design2-tool-page .secondary-button { color: var(--tool2-ink); background: transparent; border-color: var(--tool2-line-soft); }
+    .design2-tool-page .secondary-button:hover:not(:disabled) { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); transform: translateY(-2px); }
+    .design2-tool-page .primary-button:disabled,
+    .design2-tool-page .secondary-button:disabled { color: #7d857d; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.12); box-shadow: none; }
+    .design2-tool-page .error-banner { color: #ffd6c6; background: rgba(118,44,35,.28); border-color: rgba(232,144,113,.5); }
+    .design2-tool-page .trust-row { margin: 4px 0 5px; color: var(--tool2-muted); font-size: 11px; }
+    .design2-tool-page .trust-row svg { color: var(--tool2-mint); }
+    .design2-tool-page .job-card { max-width: 920px; padding: clamp(24px, 4vw, 44px); }
+    .design2-tool-page .job-status-pill { color: #1b241b; background: var(--tool2-lime); }
+    .design2-tool-page .job-id,
+    .design2-tool-page .job-message,
+    .design2-tool-page .conversion-progress-meta { color: var(--tool2-muted); }
+    .design2-tool-page .job-icon { color: var(--tool2-mint); background: rgba(158,213,193,.12); }
+    .design2-tool-page .progress-track,
+    .design2-tool-page .conversion-progress-track { background: rgba(255,255,255,.1); }
+    .design2-tool-page .progress-track span,
+    .design2-tool-page .conversion-progress-track span { background: linear-gradient(90deg, var(--tool2-gold), var(--tool2-mint)); }
+    .design2-tool-page .job-log-panel { background: rgba(16,21,19,.7); border-color: var(--tool2-line-soft); }
+    .design2-tool-page .job-log-heading { color: var(--tool2-gold); background: rgba(211,176,113,.1); border-color: var(--tool2-line-soft); }
+    .design2-tool-page .job-log-heading > span:first-child,
+    .design2-tool-page .job-log-entry { color: var(--tool2-muted); }
+    .design2-tool-page .job-log-entry time { color: var(--tool2-mint); }
+    .design2-tool-page .job-log-empty { color: var(--tool2-subtle); }
+    .design2-tool-page .tool-seo-content,
+    .design2-tool-page .tool-faq-content { width: 100%; max-width: 100%; padding: clamp(22px, 3vw, 34px); }
+    .design2-tool-page .tool-seo-content h2,
+    .design2-tool-page .tool-faq-content h2,
+    .design2-tool-page .tool-faq-content h3 { color: var(--tool2-ink); }
+    .design2-tool-page .tool-seo-content p,
+    .design2-tool-page .tool-seo-content li,
+    .design2-tool-page .tool-faq-content p,
+    .design2-tool-page .tool-faq-content summary { color: var(--tool2-muted); }
+    .design2-tool-page .tool-seo-content a,
+    .design2-tool-page .tool-faq-content a { color: var(--tool2-mint); }
+    .design2-tool-page .tool-seo-content a:hover,
+    .design2-tool-page .tool-faq-content a:hover { color: var(--tool2-lime); }
+
+    @media (max-width: 780px) {
+      .design2-tool-page .page-heading { padding: 22px 20px; border-radius: 21px; }
+      .design2-tool-page .page-heading h1 { font-size: clamp(40px, 11vw, 58px); }
+      .design2-tool-page .heading-note { align-self: flex-start; }
+      .design2-tool-page .processing-mode-options { grid-template-columns: 1fr; }
+      .design2-tool-page .processing-mode-option { min-height: 64px; }
+      .design2-tool-page .tool-quick-start { padding: 18px; }
+      .design2-tool-page .tool-quick-start-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .design2-tool-page .capability-strip { align-items: flex-start; flex-direction: column; gap: 4px; }
+      .design2-tool-page .capability-strip > span,
+      .design2-tool-page .capability-main { overflow: visible; white-space: normal; }
+      .design2-tool-page .tool-card { padding: 20px; border-radius: 20px; }
+      .design2-tool-page .action-card { align-items: stretch; flex-direction: column; gap: 16px; }
+      .design2-tool-page .action-card .primary-button { width: 100%; }
+      .design2-tool-page .trust-row { align-items: flex-start; flex-direction: column; gap: 9px; }
+      .design2-tool-page .tool-seo-content,
+      .design2-tool-page .tool-faq-content { padding: 20px; border-radius: 20px; }
+    }
+    @media (max-width: 520px) {
+      .design2-tool-page .tool-view-tabs { align-self: stretch; }
+      .design2-tool-page .tool-view-tabs button { min-width: max-content; padding-inline: 14px; }
+      .design2-tool-page .tool-quick-start-steps { grid-template-columns: 1fr; }
+      .design2-tool-page .format-grid,
+      .design2-tool-page .svg-scale-grid,
+      .design2-tool-page .svg-background-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .design2-tool-page .page-heading p { font-size: 14px; }
+    }
+  `}</style>;
+}
+
 const imageMethods = [
   ["auto", "Auto", "Use the best available worker path", "recommended"],
   ["imagemagick", "ImageMagick", "Portable Linux conversion + libheif", "linux"],
@@ -618,7 +977,8 @@ export function ToolPage({ tool }) {
   }, [batchJobs, jobMode, tool]);
 
   return <AppShell>
-    <div className="tool-page-layout">
+    {!isPdfCompressor && <NonPdfDesign2Styles />}
+    <div className={`tool-page-layout ${!isPdfCompressor ? "design2-tool-page" : ""}`}>
     <div className="page-heading"><div><div className="section-kicker"><span className="kicker-line" /> {eyebrow}</div><h1>{title}</h1><p>{description}</p></div><div className="heading-note"><ShieldCheck size={16} /><span>Original files stay untouched</span></div></div>
     <ToolViewTabs value={activeView} onChange={setActiveView} />
     <ProcessingOptionsPanel tool={tool} locations={locations} value={processingMode} hidden={activeView !== "processing"} onSelect={selectProcessingMode} />

@@ -29,7 +29,7 @@ export function FileDropzone({ file, files, onFile, onFiles, onClear, onRemoveFi
     return () => window.removeEventListener("paste", handlePaste);
   }, [choose, disabled, hovered, multiple, pasteImage]);
   return <div
-    className={`dropzone ${dragging ? "dragging" : ""} ${hovered && pasteImage ? "paste-ready" : ""} ${selectedFiles.length ? "has-file" : ""} ${disabled ? "disabled" : ""}`}
+    className={`dropzone tool-file-dropzone ${dragging ? "dragging" : ""} ${hovered && pasteImage ? "paste-ready" : ""} ${selectedFiles.length ? "has-file" : ""} ${disabled ? "disabled" : ""}`}
     onMouseEnter={() => setHovered(true)}
     onMouseLeave={() => { setHovered(false); setDragging(false); }}
     onDragEnter={(event) => { event.preventDefault(); setDragging(true); }}

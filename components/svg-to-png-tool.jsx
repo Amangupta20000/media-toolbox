@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ClipboardPaste, Download, Info, LoaderCircle, LockKeyhole, Palette, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
 import { AppShell } from "./app-shell.jsx";
 import { FileDropzone, formatBytes } from "./file-dropzone.jsx";
-import { JobStatusCard } from "./tool-page.jsx";
+import { JobStatusCard, NonPdfDesign2Styles } from "./tool-page.jsx";
 import { ProcessingMode } from "./processing-mode.jsx";
 import { ToolHistory, ToolViewTabs } from "./tool-history.jsx";
 import { ToolFaqContent, ToolSeoContent } from "./tool-seo-content.jsx";
@@ -295,7 +295,8 @@ export function SvgToPngTool() {
   }, [job, jobMode]);
 
   return <AppShell>
-    <div className="tool-page-layout">
+    <NonPdfDesign2Styles />
+    <div className="tool-page-layout design2-tool-page">
     <div className="page-heading"><div><div className="section-kicker"><span className="kicker-line" /> Rasterize & export</div><h1>Free SVG to PNG converter with transparent backgrounds</h1><p>Convert SVG files or pasted SVG code into crisp PNG images at 1×, 2×, 3×, 4×, or an exact size without uploading in Browser mode.</p></div><div className="heading-note"><ShieldCheck size={16} /><span>Local or browser processing</span></div></div>
     <ToolViewTabs value={activeView} onChange={setActiveView} />
     <ProcessingOptionsPanel tool="svg-to-png" locations={locations} value={processingMode} hidden={activeView !== "processing"} onSelect={selectProcessingMode} />

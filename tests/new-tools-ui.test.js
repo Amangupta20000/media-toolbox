@@ -11,6 +11,25 @@ async function read(relativePath) {
   return fs.readFile(path.join(projectDirectory, relativePath), "utf8");
 }
 
+test("non-PDF media tools opt into the scoped Design 2 surface", async () => {
+  const toolPage = await read("components/tool-page.jsx");
+  const localPage = await read("components/local-processing-tool-page.jsx");
+  const svgPage = await read("components/svg-to-png-tool.jsx");
+  const dropzone = await read("components/file-dropzone.jsx");
+
+  assert.ok(toolPage.includes("export function NonPdfDesign2Styles()"));
+  assert.ok(toolPage.includes("{!isPdfCompressor && <NonPdfDesign2Styles />}"));
+  assert.ok(toolPage.includes('className={`tool-page-layout ${!isPdfCompressor ? "design2-tool-page" : ""}`}'));
+  assert.ok(localPage.includes('const design2 = tool !== "pdf-to-images";'));
+  assert.ok(localPage.includes("{design2 && <NonPdfDesign2Styles />}"));
+  assert.ok(localPage.includes('className={`tool-page-layout ${design2 ? "design2-tool-page" : ""}`}'));
+  assert.ok(svgPage.includes("<NonPdfDesign2Styles />"));
+  assert.ok(svgPage.includes('className="tool-page-layout design2-tool-page"'));
+  assert.ok(dropzone.includes("dropzone tool-file-dropzone"));
+  assert.ok(toolPage.includes("--tool2-lime"));
+  assert.ok(toolPage.includes("@media (max-width: 780px)"));
+});
+
 test("local tools keep their processing behavior while the approval surface is focused", async () => {
   const page = await read("components/local-processing-tool-page.jsx");
   const processingClient = await read("components/processing-client.js");
