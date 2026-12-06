@@ -41,9 +41,7 @@ export function NonPdfDesign2Styles() {
   return <style jsx global>{`
     .app-shell:has(.design2-tool-page) {
       color: #f4f0e7 !important;
-      background:
-        radial-gradient(circle at 50% 45%, rgba(177, 137, 65, 0.2), transparent 34rem),
-        linear-gradient(115deg, #0f1412 0%, #1e211b 48%, #111514 100%) !important;
+      background: #0b1719 !important;
     }
     .app-shell:has(.design2-tool-page) .content-wrap { background: transparent !important; }
     .app-shell:has(.design2-tool-page) .topbar {

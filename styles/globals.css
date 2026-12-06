@@ -524,8 +524,6 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
   background: var(--pdf-bg);
   color-scheme: dark;
 }
-.pdf-editor-page-shell::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 78% 18%, rgba(216,180,111,.14), transparent 23%), radial-gradient(ellipse at 8% 68%, rgba(43,101,92,.18), transparent 31%), linear-gradient(145deg, #172725 0%, #0e1b1d 46%, #0a1517 100%); }
-.pdf-editor-page-shell::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .06; background-image: radial-gradient(rgba(255,255,255,.7) .5px, transparent .7px); background-size: 5px 5px; mix-blend-mode: soft-light; }
 .pdf-editor-page-shell > * { position: relative; z-index: 1; }
 .pdf-editor-page-shell .app-body,
 .pdf-editor-page-shell .main-area { background: transparent; }
@@ -3905,8 +3903,6 @@ body { font-size: 14px; }
 /* Final homepage composition: a dark Oslo-style canvas, cream navigation pill,
    editorial category cards, and the four-card cyclic recommendation deck. */
 .home-page-shell { position: relative; overflow: hidden; background: #0b1719; }
-.home-page-shell::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 82% 18%, rgba(211, 176, 113, .16), transparent 22%), radial-gradient(ellipse at 12% 72%, rgba(32, 86, 85, .2), transparent 32%), linear-gradient(145deg, #182725 0%, #0e1b1d 45%, #0b1719 80%, #171710 100%); }
-.home-page-shell::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .07; background-image: radial-gradient(rgba(255,255,255,.7) .5px, transparent .7px); background-size: 5px 5px; mix-blend-mode: soft-light; }
 .home-page-shell > * { position: relative; z-index: 1; }
 .home-announcement { width: min(1240px, calc(100% - 7vw)); height: 34px; margin: 0 auto; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; color: #d8b46f; background: rgba(7, 12, 14, .64); border-bottom: 1px solid rgba(255,255,255,.09); font: 500 9px/1 "SFMono-Regular", Consolas, monospace; letter-spacing: .13em; text-transform: uppercase; }
 .home-announcement span:last-child { color: #a5aaa2; }
@@ -4034,22 +4030,17 @@ body { font-size: 14px; }
   --home-gold: #d3b071;
   color: var(--home-ink);
   color-scheme: dark;
-  background: var(--home-bg) !important;
+  background: #0b1719 !important;
 }
 .home-page-shell .app-body,
 .home-page-shell .main-area,
 .home-page-shell .content-wrap { background: transparent !important; }
 .home-page-shell::before {
-  background:
-    linear-gradient(115deg, transparent 0 19%, rgba(12, 14, 12, .42) 20% 24%, transparent 25% 55%, rgba(224, 198, 136, .09) 56% 58%, transparent 59%),
-    linear-gradient(15deg, transparent 0 43%, rgba(248, 229, 164, .06) 44% 46%, transparent 47%),
-    radial-gradient(ellipse at 76% 22%, rgba(210, 174, 105, .42), transparent 24%),
-    radial-gradient(ellipse at 18% 74%, rgba(92, 84, 53, .34), transparent 34%),
-    linear-gradient(145deg, #443f36 0%, #252722 45%, #171916 78%, #29241c 100%);
+  background: transparent !important;
 }
 .home-page-shell::after {
-  opacity: .12;
-  background-image: radial-gradient(rgba(255, 255, 255, .65) .55px, transparent .7px);
+  opacity: 0 !important;
+  background-image: none !important;
 }
 .home-page-shell .home-announcement {
   width: 100% !important;
@@ -6187,15 +6178,10 @@ body { font-size: 14px; }
   --pdf-teal: #9acaaa !important;
   --pdf-lime: #ebfa56 !important;
   --pdf-gold: #d3b071 !important;
-  background: var(--pdf-bg) !important;
+  background: #0b1719 !important;
 }
 .pdf-editor-page-shell::before {
-  background:
-    linear-gradient(115deg, transparent 0 19%, rgba(12, 14, 12, .42) 20% 24%, transparent 25% 55%, rgba(224, 198, 136, .09) 56% 58%, transparent 59%),
-    linear-gradient(15deg, transparent 0 43%, rgba(248, 229, 164, .06) 44% 46%, transparent 47%),
-    radial-gradient(ellipse at 76% 22%, rgba(210, 174, 105, .42), transparent 24%),
-    radial-gradient(ellipse at 18% 74%, rgba(92, 84, 53, .34), transparent 34%),
-    linear-gradient(145deg, #443f36 0%, #252722 45%, #171916 78%, #29241c 100%) !important;
+  background: transparent !important;
 }
 .pdf-editor-page-shell .home-announcement { background: rgba(7, 12, 14, .64) !important; }
 .pdf-editor-page-shell .processing-options-panel,

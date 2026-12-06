@@ -374,6 +374,8 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(styles, /\.pdf-editor-page-shell \.home-announcement \{[\s\S]*width: 100% !important[\s\S]*background: rgba\(7,12,14,\.64\)/);
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-editor-shell[\s\S]*background: rgba\(21,28,29,\.92\)/);
   assert.match(styles, /\.pdf-editor-page-shell \.theme-toggle \{[\s\S]*display: none/);
+  assert.match(shell, /\.app-shell\.design2-public-shell::before \{[\s\S]*radial-gradient\(ellipse at 76% 22%/);
+  assert.match(shell, /\.app-shell\.design2-public-shell::after \{[\s\S]*opacity: \.12 !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.app-footer \{[\s\S]*background: rgba\(247,245,239,\.97\)/);
   assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*\.pdf-editor-page-shell \.app-footer \{[\s\S]*width: calc\(100% - 20px\)/);
   assert.match(styles, /\.pdf-editor-page-shell \.result-filename-input-wrap input \{[\s\S]*background: #22231f !important[\s\S]*border-color: rgba\(244, 240, 231, \.22\) !important/);
@@ -387,7 +389,7 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(styles, /\.revamped-shell\.home-menu-open \.sidebar,[\s\S]*\.revamped-shell\.pdf-menu-open \.sidebar \{[\s\S]*transform: translateX\(0\) !important/);
   assert.match(styles, /\.revamped-shell \.app-footer \{[\s\S]*width: min\(1240px, calc\(100% - 7vw\)\) !important[\s\S]*background: rgba\(247, 245, 239, \.97\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell \{[\s\S]*--pdf-bg: #1b1c18 !important[\s\S]*--pdf-surface: #292a24 !important[\s\S]*--pdf-gold: #d3b071 !important/);
-  assert.match(styles, /\.pdf-editor-page-shell::before \{[\s\S]*linear-gradient\(145deg, #443f36 0%, #252722 45%, #171916 78%, #29241c 100%\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell::before \{[\s\S]*background: transparent !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-layout,[\s\S]*\.pdf-editor-page-shell \.pdf-text-workspace \{ background: #1b1c18 !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-box-controls,[\s\S]*background: #35352d !important[\s\S]*border-color: rgba\(154, 202, 170, \.45\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.text-box-resize-handle,[\s\S]*border-color: #9acaaa !important/);

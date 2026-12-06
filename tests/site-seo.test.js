@@ -275,7 +275,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(home, /<h1 id="home-title">Free private PDF and media tools<\/h1>/);
   assert.match(home, /Convert images, repair videos, edit PDFs, and reduce document size with \{PRODUCT_NAME\}/);
   assert.match(styles, /\.home-page-shell \{[\s\S]*--home-bg: #1b1c18/);
-  assert.match(styles, /\.home-page-shell::before \{[\s\S]*#443f36/);
+  assert.match(await read("components/app-shell.jsx"), /\.app-shell\.design2-public-shell::before \{[\s\S]*#443f36/);
   assert.match(home, /Your media · your way/);
   assert.match(home, /NativeMedia workspace/);
   assert.match(home, /What are you working on\?/);

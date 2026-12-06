@@ -272,15 +272,47 @@ export function AppShell({ children }) {
       }
 
       .app-shell.design2-public-shell {
+        position: relative;
+        min-height: 100vh;
+        overflow-x: clip;
+        background: #0b1719 !important;
+      }
+
+      .app-shell.design2-public-shell::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
         background:
-          radial-gradient(circle at 50% 42%, rgba(177, 137, 65, 0.18), transparent 36rem),
-          linear-gradient(115deg, #0f1412 0%, #1e211b 48%, #111514 100%) !important;
+          linear-gradient(115deg, transparent 0 19%, rgba(12, 14, 12, .42) 20% 24%, transparent 25% 55%, rgba(224, 198, 136, .09) 56% 58%, transparent 59%),
+          linear-gradient(15deg, transparent 0 43%, rgba(248, 229, 164, .06) 44% 46%, transparent 47%),
+          radial-gradient(ellipse at 76% 22%, rgba(210, 174, 105, .42), transparent 24%),
+          radial-gradient(ellipse at 18% 74%, rgba(92, 84, 53, .34), transparent 34%),
+          linear-gradient(145deg, #443f36 0%, #252722 45%, #171916 78%, #29241c 100%) !important;
+      }
+
+      .app-shell.design2-public-shell::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        opacity: .12 !important;
+        background-image: radial-gradient(rgba(255, 255, 255, .65) .55px, transparent .7px) !important;
+        background-size: 5px 5px;
+        mix-blend-mode: soft-light;
       }
 
       .app-shell.design2-public-shell .app-body,
       .app-shell.design2-public-shell .main-area,
       .app-shell.design2-public-shell .content-wrap {
         background: transparent !important;
+      }
+
+      .app-shell.design2-public-shell > * {
+        position: relative;
+        z-index: 1;
       }
     `}</style>}
     <div className={`app-shell ${!adminPage ? "design2-public-shell" : ""} ${shellSidebarHidden ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${pdfWorkspacePage && !sidebarHidden ? "pdf-menu-open" : ""} ${homePage ? "home-page-shell" : ""} ${pdfWorkspacePage ? "pdf-editor-page-shell" : ""} ${revampedPage ? "revamped-shell" : ""}`} style={shellStyle}>

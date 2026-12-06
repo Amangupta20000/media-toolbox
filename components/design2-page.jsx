@@ -22,9 +22,7 @@ export function Design2PageStyles() {
 
     .app-shell:has(.design2-page) {
       color: var(--design2-ink) !important;
-      background:
-        radial-gradient(circle at 50% 45%, rgba(177, 137, 65, 0.2), transparent 34rem),
-        linear-gradient(115deg, #0f1412 0%, #1e211b 48%, #111514 100%) !important;
+      background: #0b1719 !important;
     }
 
     .app-shell:has(.design2-page) .content-wrap {
