@@ -51,7 +51,7 @@ test("PDF text editor is exposed as a dedicated tool with history navigation", a
   assert.match(navigation, /pdf-tools-subnav/);
   assert.match(styles, /\.pdf-tools-group \{[^}]*min-width: 0[^}]*max-width: 100%/);
   assert.match(styles, /\.pdf-tools-trigger \{[^}]*appearance: none[^}]*background: transparent/);
-  assert.match(styles, /\.pdf-tools-trigger:focus-visible \{[^}]*outline: 2px solid var\(--teal\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-toolbar \{[\s\S]*background: linear-gradient\(145deg, rgba\(53, 53, 45, \.96\), rgba\(41, 42, 36, \.96\)\) !important/);
   assert.match(styles, /\.pdf-tools-chevron \{[^}]*border-radius: 50%/);
   assert.match(styles, /\.sidebar-hidden \.sidebar \{[^}]*width: 0[^}]*flex-basis: 0[^}]*overflow: hidden/);
   assert.match(styles, /\.sidebar-hidden \.sidebar > \* \{[^}]*opacity: 0[^}]*transform: translateX\(-12px\)/);

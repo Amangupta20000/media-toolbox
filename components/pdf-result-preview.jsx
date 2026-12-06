@@ -86,9 +86,10 @@ export function PdfResultPreview({ result, title = "PDF preview", subtitle = "Sc
   }, [maxPages, result?.downloadUrl, result?.previewUrl, result?.pageCount]);
 
   const showingAllPages = totalPages > 0 && pages.length >= totalPages;
-  return <div className="pdf-result-preview">
+  const previewState = loading ? "loading" : error ? "error" : pages.length ? "ready" : "empty";
+  return <div className="pdf-result-preview" data-design="design-2" data-preview-state={previewState}>
     <div className="preview-heading"><span>{title}</span><small>{subtitle}</small></div>
-    <div className="pdf-result-preview-scroll" aria-label={`Preview of ${totalPages || 0} output pages`}>
+    <div className="pdf-result-preview-scroll" aria-label={`Preview of ${totalPages || 0} output pages`} aria-busy={loading}>
       {pages.map(({ pageNumber, source }) => <figure className="pdf-result-page" key={pageNumber}>
         <img src={source} alt={`Preview of page ${pageNumber} of ${result.filename}`} />
         <figcaption>Page {pageNumber}</figcaption>

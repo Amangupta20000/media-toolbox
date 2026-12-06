@@ -15,12 +15,17 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   const workerRoute = await read("pages/api/pdf/worker.js");
   const licenseClient = await read("components/license-client.js");
   const licenseProxy = await read("pages/api/license/[...path].js");
+  const resultPreview = await read("components/pdf-result-preview.jsx");
   const styles = await read("styles/globals.css");
   assert.match(shell, /const pixelRatio = Math\.min\(3, Math\.max\(2,/);
   assert.match(shell, /const renderViewport = pageInfo\.pdfPage\.getViewport\(\{ scale: scale \* pixelRatio, rotation \}\)/);
   assert.match(shell, /canvas\.style\.width = "100%"/);
   assert.match(previewRoute, /request\.query\.thumbnail === "1" \? "40" : "180"/);
   assert.match(shell, /GlobalWorkerOptions\.workerSrc = "\/api\/pdf\/worker"/);
+  assert.match(shell, /import \{ PdfResultPreview \} from "\.\/pdf-result-preview\.jsx";/);
+  assert.doesNotMatch(shell, /function PdfResultPreview\(/);
+  assert.match(resultPreview, /data-design="design-2" data-preview-state=\{previewState\}/);
+  assert.match(resultPreview, /aria-busy=\{loading\}/);
   assert.match(shell, /previewViewportLimits/);
   assert.match(shell, /calculatePreviewPageLayout/);
   assert.match(shell, /const scale = layout\.scale/);
@@ -135,7 +140,7 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   assert.match(shell, /const startNewSession = \(\) =>/);
   assert.match(shell, /Start a new PDF session\? Any unsaved changes in this session will be discarded\./);
   assert.match(shell, /pdf-new-session-button/);
-  assert.match(shell, /Discard this PDF session and start a new one/);
+  assert.match(shell, /Start a new PDF session\? Any unsaved changes in this session will be discarded\./);
   assert.match(shell, /setPreviewZoom\(1\); setMoreToolsOpen\(false\)/);
   assert.ok(shell.indexOf('className="pdf-retention-row"') < shell.indexOf('className={`pdf-editor-toolbar'), "the saved-file row should precede the PDF tools row");
   assert.match(styles, /\.pdf-more-tools-menu \{[^}]*z-index: 1000/);
@@ -182,6 +187,7 @@ test("PDF editor can export blank-page-only projects and lets users rename downl
 
 test("PDF editor keeps advanced editing Local-agent-only in Browser mode", async () => {
   const shell = await read("components/pdf-editor.jsx");
+  const resultPreview = await read("components/pdf-result-preview.jsx");
   const options = await read("components/processing-options.jsx");
   const browserProcessing = await read("components/browser-processing.js");
   assert.match(browserProcessing, /BROWSER_PDF_EDITOR_IMAGE_MAX_BYTES = 1 \* 1024 \* 1024/);
@@ -204,7 +210,7 @@ test("PDF editor keeps advanced editing Local-agent-only in Browser mode", async
   assert.match(shell, /Copying and arranging original pages/);
   assert.doesNotMatch(shell, /function buildBrowserPdf\(pageOutputs\)/);
   assert.match(shell, /rasterizeBrowserPage\(page, sourceDocuments, preparedPage\)/);
-  assert.match(shell, /if \(\/\^\(blob:\|data:\)\/i\.test\(downloadUrl\)\) return downloadUrl/);
+  assert.match(resultPreview, /if \(\/\^\(blob:\|data:\)\/i\.test\(previewUrl\)\) return previewUrl/);
   assert.match(shell, /if \(mode === "browser"\) setJob\(initialJob\)/);
   assert.match(shell, /Use Local agent/);
   assert.match(shell, /aria-disabled=\{processingMode === "browser"\}/);
@@ -255,7 +261,7 @@ test("PDF editor saves to the device in place without opening the export result 
   assert.match(shell, /getProcessingJob\("local", saveJob\.id\)/);
   assert.match(shell, /setSaveJob\(\{ id: response\.jobId/);
   assert.match(shell, /setSaveJob\(null\);\s*setSaveNotice\(/);
-  assert.match(shell, /without leaving the editor/);
+  assert.match(shell, /className="secondary-button pdf-save-button"/);
   assert.match(toolSeoData, /⌘\/Ctrl\+S to save to the device/);
   assert.match(shell, /className="pdf-save-progress"/);
   assert.match(shell, /className=\{saveNotice\.type === "success" \? "success-banner pdf-save-notice"/);

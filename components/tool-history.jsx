@@ -187,6 +187,8 @@ export function ToolHistory({ tool }) {
   const removeItem = (item) => removeItems([item]);
 
   const localReady = local.status === "ready";
+  const isPdfTool = tool.startsWith("pdf-");
+  const historyState = loading ? "loading" : !localReady ? local.status : !items.length ? "empty" : filteredItems.length ? "ready" : "filtered-empty";
 
   const openResultsFolder = async () => {
     setOpeningResults(true);
@@ -217,7 +219,7 @@ export function ToolHistory({ tool }) {
 
   return <>
     <AdsterraResponsiveBanner />
-    <section className="history-panel" aria-labelledby={`${tool}-history-title`}>
+    <section className={`history-panel${isPdfTool ? " pdf-history-panel" : ""}`} data-design={isPdfTool ? "design-2" : undefined} data-history-state={historyState} aria-labelledby={`${tool}-history-title`}>
     <div className="history-panel-heading">
       <div><span className="section-kicker"><span className="kicker-line" /> Saved results</span><h2 id={`${tool}-history-title`}><Icon size={21} /> {toolNames[tool] || "Tool"} history</h2><p>Download or remove results kept by the Local agent.</p></div>
       <div className="history-heading-actions">{localReady && <button className="secondary-button" type="button" onClick={openResultsFolder} disabled={openingResults || bulkDeleting}><FolderOpen size={16} /> {openingResults ? "Opening…" : "Open Results folder"}</button>}{selectedItems.length > 0 && <button className="secondary-button history-bulk-delete" type="button" onClick={() => removeItems(selectedItems)} disabled={bulkDeleting}><Trash2 size={16} /> {bulkDeleting ? "Deleting…" : `Delete selected (${selectedItems.length})`}</button>}<button className="secondary-button" type="button" onClick={loadHistory} disabled={loading || bulkDeleting}><RefreshCw className={loading ? "spin" : ""} size={16} /> Refresh</button></div>

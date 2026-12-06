@@ -5,6 +5,7 @@ import { AlertTriangle, Bold, CheckCircle2, Copy, Download, FilePlus2, FileText,
 import { AppShell } from "./app-shell.jsx";
 import { AdsterraNativeBanner } from "./adsterra-native-banner.jsx";
 import { DismissibleMessage } from "./dismissible-message.jsx";
+import { PdfResultPreview } from "./pdf-result-preview.jsx";
 import { formatBytes } from "./file-dropzone.jsx";
 import { takeHistoryEdit } from "./history-edit.js";
 import { ProcessingMode } from "./processing-mode.jsx";
@@ -2487,94 +2488,6 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
   })}</div>;
 }
 
-function pdfPreviewUrl(result) {
-  const downloadUrl = result?.previewUrl || result?.downloadUrl;
-  if (!downloadUrl) return "";
-  // Browser results already provide a blob URL. Appending a query string to a
-  // blob URL makes it a different, invalid object URL in some embedded browsers.
-  if (/^(blob:|data:)/i.test(downloadUrl)) return downloadUrl;
-  return `${downloadUrl}${downloadUrl.includes("?") ? "&" : "?"}preview=1`;
-}
-
-function PdfResultPreview({ result }) {
-  const [pages, setPages] = useState([]);
-  const [totalPages, setTotalPages] = useState(result?.pageCount || 0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    setPages([]);
-    setTotalPages(result?.pageCount || 0);
-    setLoading(true);
-    setError("");
-
-    const loadPreview = async () => {
-      try {
-        const sourceUrl = pdfPreviewUrl(result);
-        if (!sourceUrl) throw new Error("The PDF preview URL is unavailable.");
-        const response = await fetch(sourceUrl, { cache: "no-store", signal: controller.signal });
-        if (!response.ok) {
-          let detail = "The generated PDF could not be loaded for preview.";
-          try {
-            const payload = await response.json();
-            if (payload?.error) detail = payload.error;
-          } catch { /* The response may be a non-JSON error page. */ }
-          throw new Error(detail);
-        }
-        const data = new Uint8Array(await response.arrayBuffer());
-        const pdfLibrary = await loadPdfLibrary();
-        const documentProxy = await pdfLibrary.getDocument({ data }).promise;
-        if (!active) return;
-        setTotalPages(documentProxy.numPages);
-
-        for (let pageNumber = 1; pageNumber <= documentProxy.numPages; pageNumber += 1) {
-          const pdfPage = await documentProxy.getPage(pageNumber);
-          const baseViewport = pdfPage.getViewport({ scale: 1 });
-          const scale = Math.min(1, 860 / baseViewport.width);
-          const viewport = pdfPage.getViewport({ scale });
-          const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.ceil(viewport.width * pixelRatio);
-          canvas.height = Math.ceil(viewport.height * pixelRatio);
-          const context = canvas.getContext("2d", { alpha: false });
-          if (!context) throw new Error("This browser could not create a PDF preview canvas.");
-          await pdfPage.render({
-            canvasContext: context,
-            viewport: pdfPage.getViewport({ scale: scale * pixelRatio }),
-          }).promise;
-          const source = canvas.toDataURL("image/jpeg", 0.82);
-          if (!active) return;
-          setPages((current) => [...current, { pageNumber, source }]);
-        }
-        if (active) setLoading(false);
-      } catch (previewError) {
-        if (!active || previewError?.name === "AbortError") return;
-        setError(previewError instanceof Error ? previewError.message : "The generated PDF preview could not be rendered.");
-        setLoading(false);
-      }
-    };
-
-    loadPreview();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [result?.downloadUrl, result?.pageCount]);
-
-  return <div className="pdf-result-preview-scroll" aria-label={`Preview of all ${totalPages || 0} output pages`}>
-    {pages.map(({ pageNumber, source }) => <figure className="pdf-result-page" key={pageNumber}>
-      <img src={source} alt={`Preview of page ${pageNumber} of ${result.filename}`} />
-      <figcaption>Page {pageNumber}</figcaption>
-    </figure>)}
-    {loading && <div className="pdf-preview-progress"><LoaderCircle className="spin" size={18} /><span>Rendering page {Math.min(pages.length + 1, totalPages || pages.length + 1)} of {totalPages || "…"}</span></div>}
-    {!loading && error && <DismissibleMessage className="preview-unavailable" resetKey={error}><AlertTriangle size={18} /><span>{error} Download the PDF to view it.</span></DismissibleMessage>}
-    {!loading && !error && pages.length === 0 && <DismissibleMessage className="preview-unavailable" resetKey="no-preview-pages"><AlertTriangle size={18} /><span>No pages were available for preview. The PDF is ready to download.</span></DismissibleMessage>}
-    {error && pages.length > 0 && <DismissibleMessage className="pdf-preview-error" resetKey={`${error}-${pages.length}`}><AlertTriangle size={16} /><span>Preview rendering stopped after {pages.length} of {totalPages} pages. The complete PDF is ready to download.</span></DismissibleMessage>}
-  </div>;
-}
-
 function PdfJobCard({ job: initialJob, mode = "local", keepResult = false, replacementJobId = "", onReset, onContinue }) {
   const [job, setJob] = useState(initialJob);
   const [printing, setPrinting] = useState(false);
@@ -2658,5 +2571,5 @@ function PdfJobCard({ job: initialJob, mode = "local", keepResult = false, repla
   const failed = job.status === "failed";
   const progress = Math.max(0, Math.min(100, job.progress || 0));
   const downloadName = done && job.result ? downloadFilename(filenameStemValue || filenameStem(job.result.filename), job.result.filename) : "";
-  return <section className={`job-card pdf-job-card ${done ? "success" : failed ? "failed" : ""}`}><div className="job-topline"><span className="job-status-pill">{done ? <CheckCircle2 size={15} /> : failed ? <AlertTriangle size={15} /> : <LoaderCircle className="spin" size={15} />}{done ? "Complete" : failed ? "Needs attention" : job.status === "queued" ? "Queued" : "Processing"}</span><span className="job-id">Job {job.id.slice(0, 8)}</span></div><div className="job-icon">{done ? <CheckCircle2 size={30} /> : failed ? <AlertTriangle size={30} /> : <LoaderCircle className="spin" size={30} />}</div><h2>{done ? "Your edited PDF is ready" : failed ? "The PDF could not be created" : job.stage}</h2><p className="job-message">{failed ? job.error : job.message}</p>{!done && !failed && <><div className="progress-track"><span style={{ width: `${progress}%` }} /></div><div className="progress-meta"><span>{job.stage}</span><strong>{progress}%</strong></div></>}<div className="pdf-job-log"><div className="job-log-heading"><span>Worker log</span><span>{(job.logs || []).length} events</span></div><div className="job-log-list">{job.logs?.length ? job.logs.slice(-80).map((entry, index) => <div className={`job-log-entry ${entry.level === "error" ? "error" : ""}`} key={`${entry.time}-${index}`}><time>{new Date(entry.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><span>{entry.message}</span></div>) : <div className="job-log-empty">Waiting for progress…</div>}</div></div>{job.warnings?.length > 0 && <div className="warning-list">{job.warnings.map((warning) => <DismissibleMessage key={warning} resetKey={warning}><AlertTriangle size={16} /><span>{warning}</span></DismissibleMessage>)}</div>}{done && job.result && <><div className="pdf-result-preview"><div className="preview-heading"><span>Edited PDF preview</span><small>All {job.result.pageCount || ""} pages</small></div><PdfResultPreview result={job.result} /></div><div className="result-summary"><div><span>Output</span><strong>{job.result.filename}</strong></div><div><span>Size</span><strong>{formatBytes(job.result.bytes)}</strong></div><div><span>Pages</span><strong>{job.result.pageCount}</strong></div><div><span>Method</span><strong>{job.result.method}</strong></div></div></>} {done && job.result && <ResultDownloadNote result={job.result} mode={mode} keepResult={keepResult} filename={downloadName} />} {done && job.result && <ResultFilenameField originalFilename={job.result.filename} value={filenameStemValue || filenameStem(job.result.filename)} onChange={setFilenameStemValue} />} {printError && <DismissibleMessage className="error-banner" resetKey={printError}><AlertTriangle size={17} /><span>{printError}</span></DismissibleMessage>}<div className="job-actions">{done && job.result && <><a className="primary-button" href={downloadUrlWithFilename(job.result.downloadUrl, downloadName)} download={downloadName} onClick={() => pushAnalyticsEvent("result_downloaded", { tool: "pdf-editor", result_type: "pdf" })}><Download size={18} /> Download PDF</a><button className="secondary-button" type="button" onClick={printPdf} disabled={printing}><Printer size={17} /> {printing ? "Preparing print…" : "Print PDF"}</button><button className="secondary-button" type="button" onClick={() => onContinue?.(job.result, job.id)}><FilePlus2 size={17} /> Continue editing</button></>}<button className="secondary-button" type="button" onClick={onReset}><RotateCcw size={17} /> {done || failed ? "Edit another PDF" : "Cancel"}</button></div>{done && job.result && <AdsterraNativeBanner />}</section>;
+  return <section className={`job-card pdf-job-card ${done ? "success" : failed ? "failed" : ""}`}><div className="job-topline"><span className="job-status-pill">{done ? <CheckCircle2 size={15} /> : failed ? <AlertTriangle size={15} /> : <LoaderCircle className="spin" size={15} />}{done ? "Complete" : failed ? "Needs attention" : job.status === "queued" ? "Queued" : "Processing"}</span><span className="job-id">Job {job.id.slice(0, 8)}</span></div><div className="job-icon">{done ? <CheckCircle2 size={30} /> : failed ? <AlertTriangle size={30} /> : <LoaderCircle className="spin" size={30} />}</div><h2>{done ? "Your edited PDF is ready" : failed ? "The PDF could not be created" : job.stage}</h2><p className="job-message">{failed ? job.error : job.message}</p>{!done && !failed && <><div className="progress-track"><span style={{ width: `${progress}%` }} /></div><div className="progress-meta"><span>{job.stage}</span><strong>{progress}%</strong></div></>}<div className="pdf-job-log"><div className="job-log-heading"><span>Worker log</span><span>{(job.logs || []).length} events</span></div><div className="job-log-list">{job.logs?.length ? job.logs.slice(-80).map((entry, index) => <div className={`job-log-entry ${entry.level === "error" ? "error" : ""}`} key={`${entry.time}-${index}`}><time>{new Date(entry.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><span>{entry.message}</span></div>) : <div className="job-log-empty">Waiting for progress…</div>}</div></div>{job.warnings?.length > 0 && <div className="warning-list">{job.warnings.map((warning) => <DismissibleMessage key={warning} resetKey={warning}><AlertTriangle size={16} /><span>{warning}</span></DismissibleMessage>)}</div>}{done && job.result && <><PdfResultPreview result={job.result} title="Edited PDF preview" subtitle={`Scroll to review all ${job.result.pageCount || ""} pages`} /><div className="result-summary"><div><span>Output</span><strong>{job.result.filename}</strong></div><div><span>Size</span><strong>{formatBytes(job.result.bytes)}</strong></div><div><span>Pages</span><strong>{job.result.pageCount}</strong></div><div><span>Method</span><strong>{job.result.method}</strong></div></div></>} {done && job.result && <ResultDownloadNote result={job.result} mode={mode} keepResult={keepResult} filename={downloadName} />} {done && job.result && <ResultFilenameField originalFilename={job.result.filename} value={filenameStemValue || filenameStem(job.result.filename)} onChange={setFilenameStemValue} />} {printError && <DismissibleMessage className="error-banner" resetKey={printError}><AlertTriangle size={17} /><span>{printError}</span></DismissibleMessage>}<div className="job-actions">{done && job.result && <><a className="primary-button" href={downloadUrlWithFilename(job.result.downloadUrl, downloadName)} download={downloadName} onClick={() => pushAnalyticsEvent("result_downloaded", { tool: "pdf-editor", result_type: "pdf" })}><Download size={18} /> Download PDF</a><button className="secondary-button" type="button" onClick={printPdf} disabled={printing}><Printer size={17} /> {printing ? "Preparing print…" : "Print PDF"}</button><button className="secondary-button" type="button" onClick={() => onContinue?.(job.result, job.id)}><FilePlus2 size={17} /> Continue editing</button></>}<button className="secondary-button" type="button" onClick={onReset}><RotateCcw size={17} /> {done || failed ? "Edit another PDF" : "Cancel"}</button></div>{done && job.result && <AdsterraNativeBanner />}</section>;
 }

@@ -139,19 +139,22 @@ export function ProcessingOptionsPanel({ tool, locations, value, onSelect, hidde
   const browserReady = browserSupported && (locations?.browser ? isProcessingLocationReady(locations, "browser") : true);
   const localAdmin = tool === "pdf-editor" && (locations?.local?.authorization?.mode === "admin" || locations?.local?.health?.authorization?.mode === "admin");
   const toolName = toolNames[tool] || "this tool";
+  const comparisonRows = comparisonRowsFor(tool, browserSupported, localAdmin);
+  const titleId = `${tool}-processing-options-title`;
+  const isPdfTool = tool.startsWith("pdf-");
 
-  return <section className="processing-options-panel" role="tabpanel" hidden={hidden} aria-labelledby="processing-options-title">
+  return <section className={`processing-options-panel${isPdfTool ? " pdf-processing-options" : ""}`} data-design={isPdfTool ? "design-2" : undefined} role="tabpanel" hidden={hidden} aria-labelledby={titleId}>
     <div className="processing-options-intro">
       <div className="section-kicker"><span className="kicker-line" /> Choose how files run</div>
-      <h2 id="processing-options-title">Local agent is the recommended choice</h2>
+      <h2 id={titleId}>Local agent is the recommended choice</h2>
       <p>Choose the option that fits your device and the kind of {toolName} you need. Local agent is best for desktop and advanced work; Browser mode is a convenient option for supported quick conversions.</p>
     </div>
     {!hidden && <AdsterraNativeBanner />}
     <div className="processing-format-table-wrap">
-      <table className="processing-format-table">
+      <table className="processing-format-table" data-design={isPdfTool ? "design-2" : undefined}>
         <caption>How processing modes differ</caption>
         <thead><tr><th scope="col">Comparison</th><th scope="col"><span className="processing-format-heading"><Laptop size={13} aria-hidden="true" /><span className="processing-format-mode"><strong>Local agent</strong><em className="processing-recommended">Recommended</em></span></span></th><th scope="col"><span className="processing-format-heading"><Globe2 size={13} aria-hidden="true" /><span className="processing-format-mode"><strong>Browser mode</strong><em className={browserSupported ? "processing-available" : "processing-unavailable"}>{browserSupported ? "Available for quick tools" : "Not available for this tool"}</em></span></span></th></tr></thead>
-        <tbody>{comparisonRowsFor(tool, browserSupported, localAdmin).map(([label, local, browser, browserLocked = false], index) => <tr key={label} style={{ animationDelay: `${index * 55}ms` }}><th scope="row">{label}</th><td>{local}</td><td>{browserLocked ? <span className="processing-locked"><LockKeyhole size={11} aria-hidden="true" /> {browser}</span> : browser}</td></tr>)}<tr className="processing-format-actions" style={{ animationDelay: `${comparisonRowsFor(tool, browserSupported, localAdmin).length * 55}ms` }}><th scope="row">Choose mode</th><td><button className="secondary-button processing-format-action" type="button" disabled={!localReady} aria-pressed={value === "local"} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode: "local" }); onSelect("local"); }}>{value === "local" ? "Currently selected" : localReady ? "Use Local agent" : "Start the Local agent"}</button></td><td><button className="secondary-button processing-format-action" type="button" disabled={!browserReady} aria-pressed={value === "browser"} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode: "browser" }); onSelect("browser"); }}>{value === "browser" ? "Currently selected" : browserReady ? "Use Browser mode" : "Not supported here"}</button></td></tr></tbody>
+        <tbody>{comparisonRows.map(([label, local, browser, browserLocked = false], index) => <tr key={label} style={{ animationDelay: `${index * 55}ms` }}><th scope="row">{label}</th><td>{local}</td><td>{browserLocked ? <span className="processing-locked"><LockKeyhole size={11} aria-hidden="true" /> {browser}</span> : browser}</td></tr>)}<tr className="processing-format-actions" style={{ animationDelay: `${comparisonRows.length * 55}ms` }}><th scope="row">Choose mode</th><td><button className="secondary-button processing-format-action" type="button" disabled={!localReady} aria-pressed={value === "local"} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode: "local" }); onSelect("local"); }}>{value === "local" ? "Currently selected" : localReady ? "Use Local agent" : "Start the Local agent"}</button></td><td><button className="secondary-button processing-format-action" type="button" disabled={!browserReady} aria-pressed={value === "browser"} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode: "browser" }); onSelect("browser"); }}>{value === "browser" ? "Currently selected" : browserReady ? "Use Browser mode" : "Not supported here"}</button></td></tr></tbody>
       </table>
     </div>
     <div className="processing-options-note"><ShieldCheck size={16} /><span>{browserSupported ? "For the best reliability, use Local agent for large or advanced jobs. Browser mode is intended for quick conversions in supported tools." : "Local agent is required for this tool because the browser cannot reliably provide its advanced processing features."}</span></div>
