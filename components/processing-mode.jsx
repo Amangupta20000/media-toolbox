@@ -21,10 +21,9 @@ export function ProcessingMode({ value, onChange, onChangeView, locations, tool 
   const ready = (mode) => Boolean(locations?.[mode]?.connected || locations?.[mode]?.ready);
   const localUnavailable = !Boolean(locations?.local?.available && ready("local"));
   const checkingLocations = !locations;
-  const availableModeLabels = ["local", ...(browserAvailable ? ["browser"] : []), ...(serverAvailable ? ["server"] : [])].map((mode) => labels[mode][0]);
   return <div className={`processing-mode ${compact ? "compact" : ""}`}>
-    <div className="processing-mode-heading"><span><Settings2 size={16} /> Processing location</span><small>{availableModeLabels.join(" + ")}</small></div>
-    <div className="processing-mode-current" aria-live="polite"><span>Processing with: <strong>{labels[value]?.[0] || "Choose an option"}</strong></span>{onChangeView && <button type="button" onClick={onChangeView}>Change</button>}</div>
+    <div className="processing-mode-heading"><span><Settings2 size={16} /> Processing location</span></div>
+    <div className="processing-mode-current" aria-live="polite"><span>Processing with: <strong>{labels[value]?.[0] || "Choose an option"}</strong></span>{onChangeView && <button type="button" onClick={onChangeView}>How to choose</button>}</div>
     <div className="processing-mode-options">
       {modes.map((mode) => {
         const [label, detail, Icon] = labels[mode];

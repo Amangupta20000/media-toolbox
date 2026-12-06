@@ -114,7 +114,9 @@ export function ToolSeoContent({ pathname, showResponsiveAd = true }) {
       <p className="tool-seo-byline">Written by <strong>{AUTHOR_NAME}</strong><span aria-hidden="true"> · </span>Last updated: <time dateTime={lastUpdated}>{lastUpdated}</time></p>
     </div>
     {guideWidgets.map(({ key, element }, index) => <Fragment key={key}>
-      {element}
+      <div className={`tool-seo-guide-widget ${index % 2 === 1 ? "tool-seo-guide-widget-alt" : ""}`} data-guide-index={index + 1}>
+        {element}
+      </div>
       {adPlan.native && key === nativeAdAfter && <AdsterraNativeBanner />}
       {adPlan.secondary && index + 1 === secondaryAdAfter && <AdsterraResponsiveBanner variant="secondary" />}
     </Fragment>)}

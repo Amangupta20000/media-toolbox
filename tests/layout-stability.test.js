@@ -57,26 +57,38 @@ test("homepage keeps the reference layout responsive through tablet and phone wi
 
 test("homepage hamburger keeps the logo anchored and exposes its drawer state", async () => {
   const shell = await read("components/app-shell.jsx");
+  const topbar = await read("components/workspace-topbar.jsx");
   const styles = await read("styles/globals.css");
 
-  assert.match(shell, /className="topbar-menu-button"[^>]*aria-label=\{menuLabel\}[^>]*aria-controls="app-sidebar"[^>]*aria-expanded=\{menuExpanded\}/);
-  assert.match(shell, /<div className="topbar-leading">[\s\S]*className="topbar-menu-button"[\s\S]*className="topbar-brand"/);
-  assert.match(shell, /className="topbar-brand" aria-label="NativeMedia Agent home"/);
-  assert.match(shell, /className=\{`mobile-scrim \$\{mobileOpen \|\| homeNavigationOpen \? "visible" : ""\}`\} onClick=\{closeNavigation\}/);
+  assert.match(shell, /import \{ WorkspaceTopbar \} from "\.\/workspace-topbar\.jsx"/);
+  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.doesNotMatch(shell, /<header className="topbar"/);
+  assert.match(topbar, /className="topbar-menu-button"[^>]*aria-label=\{menuLabel\}[^>]*aria-controls="app-sidebar"[^>]*aria-expanded=\{menuExpanded\}/);
+  assert.match(topbar, /<div className="topbar-leading">[\s\S]*className="topbar-menu-button"[\s\S]*className="topbar-brand"/);
+  assert.match(topbar, /className="topbar-brand" aria-label="NativeMedia Agent home"/);
+  assert.match(shell, /className=\{`mobile-scrim \$\{mobileOpen \|\| homeNavigationOpen \|\| \(pdfWorkspacePage && !sidebarHidden\) \? "visible" : ""\}`\} onClick=\{closeNavigation\}/);
   assert.match(shell, /const closeNavigation = \(\) => \{[\s\S]*?setMobileOpen\(false\);[\s\S]*?setHomeNavigationOpen\(false\);[\s\S]*?setHomeHeaderMenu\(null\);/);
   assert.match(styles, /\.home-page-shell \.topbar-leading \{[\s\S]*?flex: 0 0 auto;/);
   assert.match(styles, /\.home-page-shell \.topbar-leading \.topbar-brand \{[\s\S]*?margin-left: 0;/);
-  assert.match(shell, /className=\{`app-shell \$\{sidebarHidden \|\| \(homePage && !mobileViewport && !homeNavigationOpen\) \? "sidebar-hidden" : ""\}/);
+  assert.match(shell, /const revampedPage = homePage \|\| pdfWorkspacePage/);
+  assert.match(shell, /const shellSidebarHidden = pdfWorkspacePage \|\| \(homePage && !mobileViewport && !homeNavigationOpen\) \|\| \(!revampedPage && sidebarHidden\)/);
+  assert.match(shell, /\$\{revampedPage \? "revamped-shell" : ""\}/);
 });
 
 test("homepage Tools and Resources menus open on hover and close outside their menu surface", async () => {
   const shell = await read("components/app-shell.jsx");
+  const topbar = await read("components/workspace-topbar.jsx");
+  const styles = await read("styles/globals.css");
 
-  assert.match(shell, /className="home-topbar-menu" onMouseEnter=\{\(\) => openHomeHeaderMenu\("tools"\)\} onMouseLeave=\{closeHomeHeaderMenu\} onFocus=\{\(\) => openHomeHeaderMenu\("tools"\)\} onBlur=\{closeHomeHeaderMenuOnBlur\}/);
-  assert.match(shell, /className="home-topbar-menu" onMouseEnter=\{\(\) => openHomeHeaderMenu\("resources"\)\} onMouseLeave=\{closeHomeHeaderMenu\} onFocus=\{\(\) => openHomeHeaderMenu\("resources"\)\} onBlur=\{closeHomeHeaderMenuOnBlur\}/);
+  assert.match(shell, /openHeaderMenu=\{openHomeHeaderMenu\}/);
+  assert.match(shell, /closeHeaderMenu=\{closeHomeHeaderMenu\}/);
+  assert.match(topbar, /className="home-topbar-menu"[\s\S]*onMouseEnter=\{\(\) => openHeaderMenu\(menu\)\}[\s\S]*onMouseLeave=\{closeHeaderMenu\}/);
+  assert.match(topbar, /onFocus=\{\(\) => openHeaderMenu\(menu\)\}[\s\S]*onBlur=\{closeHeaderMenuOnBlur\}/);
+  assert.match(topbar, /renderMenu\("tools", "Tools"/);
+  assert.match(topbar, /renderMenu\("resources", "Resources"/);
   assert.match(shell, /const closeHomeHeaderMenuOnBlur = \(event\) => \{[\s\S]*?event\.currentTarget\.contains\(event\.relatedTarget\)/);
-  assert.match(shell, /className="home-topbar-trigger"[^>]*onClick=\{\(\) => openHomeHeaderMenu\("tools"\)\}/);
-  assert.match(shell, /className="home-topbar-trigger"[^>]*onClick=\{\(\) => openHomeHeaderMenu\("resources"\)\}/);
+  assert.match(topbar, /className="home-topbar-trigger"[\s\S]*onClick=\{\(\) => openHeaderMenu\(menu\)\}/);
+  assert.match(styles, /\.revamped-shell \.home-topbar-menu::after \{[\s\S]*top: 100%;[\s\S]*height: 13px;/);
 });
 
 test("homepage hamburger drawer uses the warm homepage palette", async () => {
@@ -334,4 +346,199 @@ test("consent banner keeps a fixed, hidden hydration placeholder", async () => {
   assert.match(runtime, /aria-hidden=\{!bannerOpen\}/);
   assert.match(styles, /\.analytics-consent-banner \{[^}]*position: fixed[^}]*visibility: visible[^}]*opacity: 1/);
   assert.match(styles, /\.analytics-consent-banner\.is-hidden \{[^}]*visibility: hidden[^}]*opacity: 0[^}]*pointer-events: none/);
+});
+
+test("all routes keep the drawer closed by default and PDF workspaces use the homepage visual system", async () => {
+  const shell = await read("components/app-shell.jsx");
+  const pdfEditor = await read("components/pdf-editor.jsx");
+  const placement = await read("lib/ad-placement.js");
+  const styles = await read("styles/globals.css");
+
+  assert.match(shell, /const pdfEditorPage = currentPath === "\/pdf-editor"/);
+  assert.match(shell, /const pdfTextEditorPage = currentPath === "\/pdf-text-editor"/);
+  assert.match(shell, /const pdfWorkspacePage = pdfEditorPage \|\| pdfTextEditorPage/);
+  assert.match(shell, /const \[sidebarHidden, setSidebarHidden\] = useState\(true\)/);
+  assert.match(shell, /pdfWorkspacePage \? "pdf-editor-page-shell"/);
+  assert.match(shell, /revampedPage && <div className="home-announcement"/);
+  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.match(shell, /setSidebarHidden\(true\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \{[\s\S]*--pdf-lime: #efff59/);
+  assert.match(styles, /\.pdf-editor-page-shell \.topbar \{[\s\S]*position: sticky/);
+  assert.match(styles, /\.pdf-editor-page-shell \.home-announcement \{[\s\S]*width: 100% !important[\s\S]*background: rgba\(7,12,14,\.64\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-editor-shell[\s\S]*background: rgba\(21,28,29,\.92\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.theme-toggle \{[\s\S]*display: none/);
+  assert.match(styles, /\.pdf-editor-page-shell \.app-footer \{[\s\S]*background: rgba\(247,245,239,\.97\)/);
+  assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*\.pdf-editor-page-shell \.app-footer \{[\s\S]*width: calc\(100% - 20px\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.result-filename-input-wrap input \{[\s\S]*background: #22231f !important[\s\S]*border-color: rgba\(244, 240, 231, \.22\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.result-filename-input-wrap strong \{[\s\S]*background: #35352d !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-save-button \{[\s\S]*background: rgba\(154, 202, 170, \.12\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.result-summary > div \{[\s\S]*background: rgba\(255, 255, 255, \.045\) !important/);
+  assert.match(styles, /Design 2: the PDF page heading[\s\S]*?\.pdf-editor-page-shell \.page-heading \.section-kicker \{[\s\S]*color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.page-heading \.section-kicker \.kicker-line,[\s\S]*?\.pdf-capacity-note svg \{[\s\S]*background: #d3b071 !important;[\s\S]*color: #d3b071 !important/);
+  assert.match(styles, /\.revamped-shell \.topbar \{[\s\S]*position: sticky !important;[\s\S]*width: min\(1240px, calc\(100% - 7vw\)\) !important/);
+  assert.match(styles, /\.revamped-shell \.sidebar \{[\s\S]*position: fixed !important;[\s\S]*background: linear-gradient\(155deg, rgba\(59, 56, 43, \.99\), rgba\(38, 37, 30, \.99\)\) !important/);
+  assert.match(styles, /\.revamped-shell\.home-menu-open \.sidebar,[\s\S]*\.revamped-shell\.pdf-menu-open \.sidebar \{[\s\S]*transform: translateX\(0\) !important/);
+  assert.match(styles, /\.revamped-shell \.app-footer \{[\s\S]*width: min\(1240px, calc\(100% - 7vw\)\) !important[\s\S]*background: rgba\(247, 245, 239, \.97\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \{[\s\S]*--pdf-bg: #1b1c18 !important[\s\S]*--pdf-surface: #292a24 !important[\s\S]*--pdf-gold: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell::before \{[\s\S]*linear-gradient\(145deg, #443f36 0%, #252722 45%, #171916 78%, #29241c 100%\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-layout,[\s\S]*\.pdf-editor-page-shell \.pdf-text-workspace \{ background: #1b1c18 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-box-controls,[\s\S]*background: #35352d !important[\s\S]*border-color: rgba\(154, 202, 170, \.45\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.text-box-resize-handle,[\s\S]*border-color: #9acaaa !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.sidebar \{[\s\S]*position: fixed !important;[\s\S]*transform: translateX\(calc\(-100% - 40px\)\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell\.pdf-menu-open \.sidebar,[\s\S]*\.pdf-editor-page-shell\.mobile-menu-open \.sidebar \{[\s\S]*transform: translateX\(0\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell\.pdf-menu-open \.sidebar > \*,[\s\S]*\.pdf-editor-page-shell\.mobile-menu-open \.sidebar > \* \{[\s\S]*opacity: 1 !important/);
+  assert.match(shell, /pdfWorkspacePage && !sidebarHidden \? "pdf-menu-open" : ""/);
+  assert.match(styles, /\.pdf-editor-page-shell \.mobile-scrim\.visible \{[\s\S]*pointer-events: auto !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-empty-actions \.primary-button \{[\s\S]*background: #efff59 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-context-card,[\s\S]*background: rgba\(41, 42, 36, \.92\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-worked-example[\s\S]*border-color: rgba\(244, 240, 231, \.22\) !important/);
+  assert.match(pdfEditor, /<ToolSeoContent pathname="\/pdf-editor" showResponsiveAd/);
+  assert.match(pdfEditor, /<AdsterraNativeBanner \/>/);
+  assert.match(placement, /responsive: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
+  assert.match(placement, /secondary: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
+});
+
+test("revamped PDF zoom controls do not inherit the legacy white toolbar buttons", async () => {
+  const editor = await read("components/pdf-editor.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.equal((editor.match(/className="icon-button pdf-zoom-button"/g) || []).length, 2);
+  assert.match(editor, /data-preview-zoom-control="out"/);
+  assert.match(editor, /className="pdf-zoom-value"/);
+  assert.match(editor, /data-preview-zoom-control="reset"/);
+  assert.match(editor, /data-preview-zoom-control="in"/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-zoom-controls \{[\s\S]*background: #292a24 !important;[\s\S]*border: 1px solid rgba\(211, 176, 113, \.45\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-zoom-button \{[\s\S]*color: #d3b071 !important;[\s\S]*background: #35352d !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-zoom-button:hover,[\s\S]*background: #ebfa56 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-zoom-value \{[\s\S]*color: #f4f0e7 !important;[\s\S]*font-size: 15px/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-zoom-value:hover,[\s\S]*background: #d3b071 !important;[\s\S]*border-color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-preview-page\.selected \{[\s\S]*border-color: #ebfa56 !important;[\s\S]*box-shadow: 0 0 0 4px rgba\(235, 250, 86, \.14\) !important/);
+  assert.match(styles, /@media \(max-width: 420px\) \{[\s\S]*\.pdf-editor-page-shell \.pdf-zoom-button \{[\s\S]*width: 34px;[\s\S]*height: 34px;/);
+});
+
+test("PDF editor action buttons share the warm hover treatment", async () => {
+  const editor = await read("components/pdf-editor.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.doesNotMatch(editor, /onClick=\{openPdfPicker\}[^>]*title="Add PDF"/);
+  assert.doesNotMatch(editor, /className="secondary-button pdf-save-button"[^>]*title=/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-actions > \.secondary-button,[\s\S]*background: #35352d !important;[\s\S]*border-color: rgba\(211, 176, 113, \.38\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-actions > \.primary-button,[\s\S]*background: #ebfa56 !important;[\s\S]*border-color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-actions > \.secondary-button:hover,[\s\S]*background: #ebfa56 !important;[\s\S]*transform: translateY\(-2px\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-actions > \.primary-button:hover,[\s\S]*background: #f7ff9a !important;[\s\S]*transform: translateY\(-2px\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-actions > button:disabled,[\s\S]*background: #2a2b26 !important;[\s\S]*transform: none !important/);
+});
+
+test("PDF editor view tabs use the warm palette in inactive and active states", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /Design 2: keep the view switcher[\s\S]*?\.pdf-editor-page-shell \.tool-view-tabs \{[\s\S]*radial-gradient\(ellipse 130% 180% at 50% 0%, rgba\(183, 137, 62, \.18\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs \{[\s\S]*linear-gradient\(145deg, rgba\(14, 17, 24, \.98\), rgba\(16, 18, 24, \.96\)\) !important;[\s\S]*border-color: rgba\(211, 176, 113, \.55\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs button \{[\s\S]*color: #b7b1a3 !important;[\s\S]*background: transparent !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs button:hover,[\s\S]*background: rgba\(235, 250, 86, \.12\) !important;[\s\S]*transform: translateY\(-1px\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs button\.active \{[\s\S]*color: #20271c !important;[\s\S]*background: #ebfa56 !important;[\s\S]*border-color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-worked-example \.section-kicker \{[\s\S]*color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-worked-example \.section-kicker \.kicker-line \{[\s\S]*background: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-content \.section-kicker \{[\s\S]*color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-content \.section-kicker \.kicker-line \{[\s\S]*background: #d3b071 !important/);
+});
+
+test("PDF processing options keep the comparison table in the warm palette", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-options-panel \{[\s\S]*background: linear-gradient\(145deg, rgba\(47, 46, 38, \.96\), rgba\(34, 35, 31, \.96\)\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-format-table-wrap \{[\s\S]*background: #22231f !important;[\s\S]*border-color: rgba\(211, 176, 113, \.32\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-format-table caption \{[\s\S]*color: #f4f0e7 !important;[\s\S]*background: #292a24 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-format-table thead th \{[\s\S]*color: #f4f0e7 !important;[\s\S]*background: #35352d !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-recommended \{[\s\S]*color: #20271c !important;[\s\S]*background: #9acaaa !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-available \{[\s\S]*color: #20271c !important;[\s\S]*background: #d3b071 !important/);
+  assert.match(styles, /Design 2: remove the remaining blue processing-option accents[\s\S]*?\.pdf-editor-page-shell \.processing-options-panel \.section-kicker \{[\s\S]*color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-options-panel \.section-kicker \.kicker-line \{[\s\S]*background: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-format-heading svg,[\s\S]*?\.processing-options-note svg \{[\s\S]*color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-format-action \{[\s\S]*background: rgba\(255, 255, 255, \.06\) !important;[\s\S]*border-color: rgba\(211, 176, 113, \.38\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-format-action:hover,[\s\S]*background: #ebfa56 !important;[\s\S]*border-color: #d3b071 !important/);
+  assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*\.pdf-editor-page-shell \.processing-format-table \{[\s\S]*min-width: 660px;/);
+});
+
+test("PDF processing location widget matches the dark Design 2 surface", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /Design 2 surface: match the processing-location widget[\s\S]*?\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 55% 52% at 50% 50%, rgba\(183, 137, 62, \.24\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?linear-gradient\(145deg, rgba\(14, 17, 24, \.98\), rgba\(16, 18, 24, \.96\)\) !important;/);
+});
+
+test("PDF history uses the warm editor surfaces and action states", async () => {
+  const history = await read("components/tool-history.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /\.pdf-editor-page-shell \.history-panel \{[\s\S]*background: linear-gradient\(145deg, rgba\(47, 46, 38, \.96\), rgba\(34, 35, 31, \.96\)\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-filters \{[\s\S]*background: rgba\(34, 35, 31, \.78\) !important;[\s\S]*border-color: rgba\(211, 176, 113, \.28\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-item \{[\s\S]*background: rgba\(41, 42, 36, \.92\) !important;[\s\S]*border-color: rgba\(211, 176, 113, \.28\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-item-icon \{[\s\S]*color: #d3b071 !important;[\s\S]*background: rgba\(211, 176, 113, \.14\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-item-copy small \{[\s\S]*color: #e1ba76 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-item-copy small \.history-status-badge \{[\s\S]*display: inline-flex !important;[\s\S]*color: #172018 !important;[\s\S]*background: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-item-copy small \{[\s\S]*display: flex;[\s\S]*align-items: center;[\s\S]*gap: 7px;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-item-copy small \.history-item-location \{[\s\S]*min-width: 0;[\s\S]*text-overflow: ellipsis;[\s\S]*white-space: nowrap;/);
+  assert.match(history, /className="history-item-location"/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-item-actions \.secondary-button:hover,[\s\S]*background: #ebfa56 !important;[\s\S]*transform: translateY\(-2px\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-preview-dialog \{[\s\S]*background: #292a24 !important;[\s\S]*border-color: rgba\(211, 176, 113, \.4\) !important/);
+  assert.match(styles, /Design 2: the History section kicker[\s\S]*?\.pdf-editor-page-shell \.history-panel-heading \.section-kicker \{[\s\S]*color: #d3b071 !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.history-panel-heading \.section-kicker \.kicker-line \{[\s\S]*background: #d3b071 !important/);
+  assert.match(styles, /@media \(max-width: 760px\) \{[\s\S]*\.pdf-editor-page-shell \.history-item-actions \{[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+});
+
+test("PDF guide alternates every second widget with the warm editorial treatment", async () => {
+  const seo = await read("components/tool-seo-content.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.match(seo, /className=\{`tool-seo-guide-widget \$\{index % 2 === 1 \? "tool-seo-guide-widget-alt" : ""\}`\}/);
+  assert.match(seo, /data-guide-index=\{index \+ 1\}/);
+  assert.doesNotMatch(seo, /tool-seo-editorial-title|Make room for the right choice/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt \{[\s\S]*?border: 1px solid rgba\(211, 176, 113, \.42\);[\s\S]*?radial-gradient\(ellipse at 50% 48%/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt::before \{[\s\S]*?background-image: radial-gradient/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt \.tool-seo-panel h2,[\s\S]*?color: transparent !important;[\s\S]*?linear-gradient\(105deg, #f4f0e7 8%, #e2b761 92%\);[\s\S]*?-webkit-background-clip: text;[\s\S]*?-webkit-text-fill-color: transparent;/);
+  assert.doesNotMatch(styles, /tool-seo-guide-widget-alt \.tool-seo-panel h2[\s\S]*?font-family: Georgia/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt \.tool-seo-panel li::marker,[\s\S]*?color: #d3b071 !important;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt \.tool-seo-panel,[\s\S]*?background: rgba\(255, 255, 255, \.035\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-content \.tool-seo-panel li::marker,[\s\S]*?color: #d3b071 !important;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-content \.tool-seo-comparison table[\s\S]*?background: #22231f !important;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-content \.tool-seo-comparison-table-wrap[\s\S]*?border-color: rgba\(211, 176, 113, \.28\) !important;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-content \.tool-seo-comparison-table thead th[\s\S]*?background: #35352d !important;/);
+  assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*?\.pdf-editor-page-shell \.tool-seo-guide-widget-alt \{[\s\S]*?padding: 19px;[\s\S]*?border-radius: 21px;/);
+});
+
+test("PDF editor dark amber reference treatment stays scoped to the guide widget", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /Keep the reference treatment on the refreshed guide widget only/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt \{[\s\S]*?radial-gradient\(ellipse 55% 52% at 50% 50%, rgba\(183, 137, 62, \.24\)/);
+  assert.doesNotMatch(styles, /Reference background for the refreshed guide widgets[\s\S]*?\.pdf-editor-page-shell \{[\s\S]*?background: #10131a !important;/);
+  assert.doesNotMatch(styles, /Reference background for the refreshed guide widgets[\s\S]*?\.pdf-editor-page-shell::before/);
+});
+
+test("PDF editor content shares the homepage inner side grid", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /Keep the PDF workspace on the same inner content grid as the homepage/);
+  assert.match(styles, /\.pdf-editor-page-shell \.content-wrap,[\s\S]*?\.pdf-editor-page-shell \.app-footer \{[\s\S]*?width: calc\(100% - 7vw - 116px\) !important;[\s\S]*?margin-left: calc\(3\.5vw \+ 58px\) !important;[\s\S]*?margin-right: calc\(3\.5vw \+ 58px\) !important;/);
+  assert.match(styles, /@media \(max-width: 900px\) and \(min-width: 681px\) \{[\s\S]*?\.pdf-editor-page-shell \.content-wrap,[\s\S]*?\.pdf-editor-page-shell \.app-footer \{[\s\S]*?width: calc\(100% - 7vw - 60px\) !important;[\s\S]*?margin-left: calc\(3\.5vw \+ 30px\) !important;/);
+  assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*?\.pdf-editor-page-shell \.content-wrap \{[\s\S]*?width: calc\(100% - 52px\) !important;[\s\S]*?margin-left: 26px !important;[\s\S]*?padding-left: 0 !important;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.breadcrumb-wrap,[\s\S]*?\.pdf-editor-page-shell \.app-footer \{[\s\S]*?width: calc\(100% - 52px\) !important;[\s\S]*?margin-left: 26px !important;/);
+});
+
+test("homepage and PDF editor use one canonical revamped topbar contract", async () => {
+  const shell = await read("components/app-shell.jsx");
+  const topbar = await read("components/workspace-topbar.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.match(topbar, /return <header className="topbar"/);
+  assert.match(styles, /Canonical shared workspace topbar/);
+  assert.match(styles, /\.revamped-shell \{[\s\S]*?--home-font-sans: "DM Sans"[\s\S]*?--home-font-mono: "DM Mono"[\s\S]*?--home-font-display: "Instrument Serif"[\s\S]*?font-family: var\(--home-font-sans\) !important;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.page-heading h1 \{[\s\S]*?font-family: var\(--home-font-display\);/);
+  assert.match(styles, /\.revamped-shell a,[\s\S]*?\.revamped-shell textarea \{[\s\S]*?font-family: var\(--home-font-sans, "DM Sans"/);
+  assert.match(styles, /\.revamped-shell \.topbar \{[\s\S]*?width: min\(1240px, calc\(100% - 7vw\)\) !important;[\s\S]*?height: 68px !important;[\s\S]*?background: rgba\(247, 245, 239, \.95\) !important;/);
+  assert.match(styles, /\.revamped-shell \.topbar-brand \{[\s\S]*?grid-template-columns: 48px minmax\(0, 1fr\) !important;[\s\S]*?min-width: 265px !important;/);
+  assert.match(styles, /\.revamped-shell \.topbar-menu-button \{[\s\S]*?width: 36px !important;[\s\S]*?height: 36px !important;/);
+  assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*?\.revamped-shell \.topbar \{[\s\S]*?width: calc\(100% - 24px\) !important;[\s\S]*?height: 64px !important;/);
 });

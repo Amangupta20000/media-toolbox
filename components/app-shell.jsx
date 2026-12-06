@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { Archive, ArrowRight, AudioLines, BookOpen, ChevronDown, Clock3, Code2, ExternalLink, FileImage, FileText, Film, Gift, Home, Image as ImageIcon, LockKeyhole, Mail, Menu, Moon, Scale, ShieldCheck, Sun, WandSparkles, X } from "lucide-react";
+import { Archive, AudioLines, BookOpen, ChevronDown, Code2, ExternalLink, FileImage, FileText, Film, Gift, Home, Image as ImageIcon, LockKeyhole, Mail, Scale, ShieldCheck, WandSparkles } from "lucide-react";
 import { probeLocalAgent } from "./processing-client.js";
 import { AppFooter } from "./app-footer.jsx";
 import { FreeAccessModal } from "./free-access-modal.jsx";
 import { metadataForPathname, normalizeSitePath, PRODUCT_TAGLINE } from "../lib/site-metadata.js";
 import { formatAccessDuration } from "../lib/access-duration.js";
+import { WorkspaceTopbar } from "./workspace-topbar.jsx";
 
 const navigation = [
   { href: "/", label: "Home", detail: "NativeMedia Agent overview", icon: Home },
@@ -42,6 +43,25 @@ const resourceNavigation = [
   { href: "/privacy", label: "Privacy policy", detail: "How files and data are handled", icon: LockKeyhole },
   { href: "/terms", label: "Terms", detail: "Service terms and limitations", icon: Scale },
 ];
+
+const workspaceToolGroups = [
+  { label: "PDF tools", items: pdfNavigation },
+  {
+    label: "Media and extra tools",
+    items: [
+      ...navigation.filter((item) => item.href !== "/"),
+      ...moreNavigation.filter((item) => item.href !== "/coming-soon"),
+      { href: "/sign-pdf-online", label: "Sign PDFs and images", detail: "Place a visible signature", beta: true },
+    ],
+  },
+];
+
+const workspaceResourceLinks = resourceNavigation.filter((item) => [
+  "/guides",
+  "/browser-vs-local-agent",
+  "/local-agent",
+  "/how-to-setup-agent",
+].includes(item.href));
 
 function navigationItemIsActive(currentPath, href) {
   return currentPath === href || (href !== "/" && currentPath.startsWith(`${href}/`));
@@ -96,7 +116,12 @@ function AgentSetupPrompt() {
 export function AppShell({ children }) {
   const { pathname, asPath } = useRouter();
   const currentPath = normalizeSitePath(asPath || pathname);
-  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const homePage = currentPath === "/";
+  const pdfEditorPage = currentPath === "/pdf-editor";
+  const pdfTextEditorPage = currentPath === "/pdf-text-editor";
+  const pdfWorkspacePage = pdfEditorPage || pdfTextEditorPage;
+  const revampedPage = homePage || pdfWorkspacePage;
+  const [sidebarHidden, setSidebarHidden] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(false);
   const [theme, setTheme] = useState("dark");
@@ -109,7 +134,17 @@ export function AppShell({ children }) {
   const [homeDrawerTop, setHomeDrawerTop] = useState(null);
 
   const pdfToolActive = pdfNavigation.some((item) => currentPath === item.href);
-  const homePage = currentPath === "/";
+
+  useEffect(() => {
+    // Every route uses the same browser-first composition: the tools drawer is
+    // available from the hamburger, but never blocks the workspace on first
+    // load. Reset route-local navigation when switching between pages so a
+    // previously opened drawer cannot leak into another route.
+    setSidebarHidden(true);
+    setMobileOpen(false);
+    setHomeNavigationOpen(false);
+    setHomeHeaderMenu(null);
+  }, [currentPath]);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 680px)");
@@ -158,7 +193,7 @@ export function AppShell({ children }) {
   }, [authorization?.expiresAt]);
 
   useEffect(() => {
-    if (!homePage) {
+    if (!revampedPage) {
       setHomeDrawerTop(null);
       return undefined;
     }
@@ -182,7 +217,7 @@ export function AppShell({ children }) {
       window.removeEventListener("resize", scheduleDrawerPosition);
       window.removeEventListener("scroll", scheduleDrawerPosition);
     };
-  }, [homePage]);
+  }, [revampedPage]);
 
   const toggleTheme = () => {
     setTheme((currentTheme) => {
@@ -209,6 +244,7 @@ export function AppShell({ children }) {
     setMobileOpen(false);
     setHomeNavigationOpen(false);
     setHomeHeaderMenu(null);
+    if (pdfWorkspacePage) setSidebarHidden(true);
   };
 
   const openHomeHeaderMenu = (menu) => setHomeHeaderMenu(menu);
@@ -219,45 +255,33 @@ export function AppShell({ children }) {
 
   const menuExpanded = mobileViewport ? mobileOpen : homePage ? homeNavigationOpen : !sidebarHidden;
   const menuLabel = menuExpanded ? "Hide tools" : "Show tools";
-  const homeToolGroups = [
-    { label: "PDF tools", items: pdfNavigation },
-    { label: "Media and extra tools", items: [...navigation.filter((item) => item.href !== "/"), ...moreNavigation.filter((item) => item.href !== "/coming-soon"), { href: "/sign-pdf-online", label: "Sign PDFs and images", detail: "Place a visible signature", beta: true }] },
-  ];
-  const homeResourceLinks = resourceNavigation.filter((item) => ["/guides", "/browser-vs-local-agent", "/local-agent", "/how-to-setup-agent"].includes(item.href));
-
   const shellStyle = homeDrawerTop == null ? undefined : { "--home-drawer-top-runtime": `${homeDrawerTop}px` };
 
-  return <div className={`app-shell ${sidebarHidden || (homePage && !mobileViewport && !homeNavigationOpen) ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${homePage ? "home-page-shell" : ""}`} style={shellStyle}>
-    {homePage && <div className="home-announcement" aria-label="Homepage announcement"><span>Private media workspace · Browser first</span><span>Local power when you need it →</span></div>}
-    <header className="topbar" ref={homePage ? homeTopbarRef : undefined}>
-      <div className="topbar-leading">
-        <button className="topbar-menu-button" type="button" aria-label={menuLabel} title={menuLabel} aria-controls="app-sidebar" aria-expanded={menuExpanded} onClick={toggleSidebar}>{menuExpanded ? <X size={21} strokeWidth={2.5} aria-hidden="true" /> : <Menu size={21} strokeWidth={2.5} aria-hidden="true" />}</button>
-        <Link href="/" className="topbar-brand" aria-label="NativeMedia Agent home" title="NativeMedia Agent home">
-          <div className="topbar-brand-main">
-            <div className="brand-mark"><img className="brand-logo" src="/media-toolbox-logo-64.png" srcSet="/media-toolbox-logo-64.png 64w, /media-toolbox-logo-128.png 128w" sizes="(max-width: 680px) 34px, 58px" width="58" height="58" decoding="async" alt="NativeMedia Agent logo" title="NativeMedia Agent" /></div>
-            <div className="brand-copy"><span>NativeMedia</span><strong>Agent</strong></div>
-          </div>
-          <span className="topbar-brand-subtitle">{PRODUCT_TAGLINE}</span>
-        </Link>
-      </div>
-      {homePage && <nav className="home-topbar-nav" aria-label="Homepage navigation">
-        <div className="home-topbar-menu" onMouseEnter={() => openHomeHeaderMenu("tools")} onMouseLeave={closeHomeHeaderMenu} onFocus={() => openHomeHeaderMenu("tools")} onBlur={closeHomeHeaderMenuOnBlur}>
-          <button type="button" className="home-topbar-trigger" aria-expanded={homeHeaderMenu === "tools"} aria-haspopup="true" onClick={() => openHomeHeaderMenu("tools")}>Tools <ChevronDown size={14} /></button>
-          {homeHeaderMenu === "tools" && <div className="home-topbar-dropdown" role="menu" aria-label="Tools">
-            {homeToolGroups.map((group) => <div className="home-topbar-dropdown-group" key={group.label}><h4>{group.label}</h4>{group.items.map((item) => <Link key={item.href} href={item.href} role="menuitem" onClick={() => setHomeHeaderMenu(null)}><strong>{item.label}</strong><small>{item.detail}</small></Link>)}</div>)}
-          </div>}
-        </div>
-        <div className="home-topbar-menu" onMouseEnter={() => openHomeHeaderMenu("resources")} onMouseLeave={closeHomeHeaderMenu} onFocus={() => openHomeHeaderMenu("resources")} onBlur={closeHomeHeaderMenuOnBlur}>
-          <button type="button" className="home-topbar-trigger" aria-expanded={homeHeaderMenu === "resources"} aria-haspopup="true" onClick={() => openHomeHeaderMenu("resources")}>Resources <ChevronDown size={14} /></button>
-          {homeHeaderMenu === "resources" && <div className="home-topbar-dropdown" role="menu" aria-label="Resources">
-            {homeResourceLinks.map((item) => <Link key={item.href} href={item.href} role="menuitem" onClick={() => setHomeHeaderMenu(null)}><strong>{item.label}</strong><small>{item.detail}</small></Link>)}
-          </div>}
-        </div>
-      </nav>}
-      <div className="topbar-actions"><button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light mode" : "Dark mode"}</span></button><Link href="/local-agent" className={`topbar-status ${localAgentStatus?.connected ? "connected" : ""} ${agentSetupAttention ? "agent-setup-cta" : ""}`} aria-label={localAgentStatus?.connected ? "Open connected local agent" : "Open local agent connection page"} title={localAgentStatus?.connected ? "Open connected local agent" : "Open local agent connection page"}><span className={`status-pulse ${localAgentStatus?.connected ? "connected" : ""}`} /><span>{localAgentStatus?.connected ? "Agent connected" : "Agent setup"}</span>{agentSetupAttention && <ArrowRight className="topbar-setup-arrow" size={16} aria-hidden="true" />}</Link>{accessTimer && <div className={`agent-access-timer ${accessTimer.state}`} title={`${accessTimer.label}: ${accessTimer.value}`} aria-label={`${accessTimer.label} ${accessTimer.value}`}><Clock3 size={15} /><span className="timer-label">{accessTimer.label}</span><strong>{accessTimer.value}</strong></div>}</div>
-    </header>
+  const shellSidebarHidden = pdfWorkspacePage || (homePage && !mobileViewport && !homeNavigationOpen) || (!revampedPage && sidebarHidden);
+
+  return <div className={`app-shell ${shellSidebarHidden ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${pdfWorkspacePage && !sidebarHidden ? "pdf-menu-open" : ""} ${homePage ? "home-page-shell" : ""} ${pdfWorkspacePage ? "pdf-editor-page-shell" : ""} ${revampedPage ? "revamped-shell" : ""}`} style={shellStyle}>
+    {revampedPage && <div className="home-announcement" aria-label="Private media workspace"><span>Private media workspace · Browser first</span><span>Local power when you need it →</span></div>}
+    <WorkspaceTopbar
+      topbarRef={revampedPage ? homeTopbarRef : undefined}
+      brandSubtitle={PRODUCT_TAGLINE}
+      showWorkspaceNavigation={revampedPage}
+      menuLabel={menuLabel}
+      menuExpanded={menuExpanded}
+      onToggleSidebar={toggleSidebar}
+      headerMenu={homeHeaderMenu}
+      openHeaderMenu={openHomeHeaderMenu}
+      closeHeaderMenu={closeHomeHeaderMenu}
+      closeHeaderMenuOnBlur={closeHomeHeaderMenuOnBlur}
+      toolGroups={workspaceToolGroups}
+      resourceLinks={workspaceResourceLinks}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      localAgentStatus={localAgentStatus}
+      agentSetupAttention={agentSetupAttention}
+      accessTimer={accessTimer}
+    />
     <div className="app-body">
-      <div className={`mobile-scrim ${mobileOpen || homeNavigationOpen ? "visible" : ""}`} onClick={closeNavigation} />
+      <div className={`mobile-scrim ${mobileOpen || homeNavigationOpen || (pdfWorkspacePage && !sidebarHidden) ? "visible" : ""}`} onClick={closeNavigation} />
       <aside id="app-sidebar" className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}>
         <nav className="tool-nav" aria-label="Tools">
           {navigation.map((item) => {
