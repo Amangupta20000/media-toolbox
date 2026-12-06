@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
 import { AppShell } from "../components/app-shell.jsx";
+import { Design2Page } from "../components/design2-page.jsx";
 import { AUTHOR_EMAIL, AUTHOR_NAME, CONTENT_LAST_UPDATED, PRODUCT_NAME } from "../lib/site-metadata.js";
 
 export default function AboutPage() {
   return <AppShell>
-    <article className="about-page">
+    <Design2Page className="design2-about"><article className="about-page">
       <header className="about-hero">
         <div className="section-kicker"><span className="kicker-line" /> About the project</div>
         <h1>Practical private tools for everyday files</h1>
@@ -48,6 +49,6 @@ export default function AboutPage() {
           <Link href="/privacy">Read the privacy policy <ShieldCheck size={15} /></Link>
         </div>
       </section>
-    </article>
+    </article></Design2Page>
   </AppShell>;
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Download, Eraser, FileImage, FileText, FolderOpen, Globe2, Laptop, LoaderCircle, Maximize2, Pencil, Plus, RotateCcw, Server as ServerIcon, Trash2, Type, Upload, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PDFDocument } from "pdf-lib";
 import { AppShell } from "./app-shell.jsx";
+import { Design2Page } from "./design2-page.jsx";
 import { FileDropzone, formatBytes } from "./file-dropzone.jsx";
 import { ToolHistory } from "./tool-history.jsx";
 import { ProcessingMode } from "./processing-mode.jsx";
@@ -540,7 +541,7 @@ export default function SignPdfOnline() {
 
   const activeSource = activeMode === "images" ? activeImage : null;
   return <AppShell>
-    <div className="page-heading sign-page-heading"><div><div className="section-kicker"><span className="kicker-line" /> Beta · visible signatures</div><h1>Sign PDFs and images online</h1><p>Create, save, and place visible signatures directly in your browser. Files stay on this device in Browser mode; larger files can use the Local agent.</p></div><div className="heading-note"><Globe2 size={16} /><span>Browser mode is free</span></div></div>
+    <Design2Page className="design2-sign-pdf"><div className="page-heading sign-page-heading"><div><div className="section-kicker"><span className="kicker-line" /> Beta · visible signatures</div><h1>Sign PDFs and images online</h1><p>Create, save, and place visible signatures directly in your browser. Files stay on this device in Browser mode; larger files can use the Local agent.</p></div><div className="heading-note"><Globe2 size={16} /><span>Browser mode is free</span></div></div>
     <section className="sign-disclaimer"><span><FileText size={17} /><strong>Important:</strong> this tool adds a visual signature mark. It does not verify identity or create a cryptographic digital signature.</span></section>
     <div className="sign-mode-tabs" role="tablist" aria-label="Choose signing workflow"><button type="button" className={activeMode === "images" ? "active" : ""} onClick={() => { setActiveMode("images"); setSelectedPlacementId(""); }}><FileImage size={18} /> Sign images</button><button type="button" className={activeMode === "pdf" ? "active" : ""} onClick={() => { setActiveMode("pdf"); setSelectedPlacementId(""); }}><FileText size={18} /> Sign a PDF</button></div>
     <ProcessingMode value={processingMode} onChange={setProcessingMode} locations={locations} tool={SIGNATURE_TOOL} />
@@ -559,7 +560,7 @@ export default function SignPdfOnline() {
     <ResultList results={results} onClear={() => { results.forEach((result) => { if (result.url.startsWith("blob:")) URL.revokeObjectURL(result.url); }); setResults([]); }} />
     {localJobs.length > 0 && <section className="sign-panel sign-local-history-panel"><div className="sign-panel-heading"><div><span className="section-kicker"><span className="kicker-line" /> Local processing</span><h2>Signing job status</h2></div><span>{localJobs.filter((job) => job.status === "completed").length}/{localJobs.length} complete</span></div><div className="sign-job-list">{localJobs.map((job) => <div key={job.id}><span>{job.status === "completed" ? <Check size={15} /> : <LoaderCircle className={job.status === "failed" ? "" : "spin"} size={15} />}</span><strong>{job.result?.filename || job.message || job.stage}</strong><small>{job.status}</small></div>)}</div></section>}
     <ToolHistory tool={SIGNATURE_TOOL} />
-  </AppShell>;
+    </Design2Page></AppShell>;
 }
 
 function ShieldIcon() { return <span className="sign-shield-icon"><Check size={17} /></span>; }

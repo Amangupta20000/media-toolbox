@@ -1,5 +1,6 @@
 import { Mail } from "lucide-react";
 import { AppShell } from "../components/app-shell.jsx";
+import { Design2Page } from "../components/design2-page.jsx";
 import { AUTHOR_EMAIL, AUTHOR_NAME, PRODUCT_NAME } from "../lib/site-metadata.js";
 
 export function getMonthStartIso(date = new Date()) {
@@ -14,7 +15,7 @@ function formatMonthStart(dateIso) {
 
 export default function ContactPage({ updatedAt }) {
   return <AppShell>
-    <article className="legal-document contact-document">
+    <Design2Page className="design2-contact"><article className="legal-document contact-document">
       <div className="section-kicker"><span className="kicker-line" /> Contact</div>
       <h1>Contact Us</h1>
       <p className="legal-meta">Last updated: <time dateTime={updatedAt}>{formatMonthStart(updatedAt)}</time></p>
@@ -34,7 +35,7 @@ export default function ContactPage({ updatedAt }) {
         <p>Privacy, data-access, correction, erasure, and consent questions can also be sent to this address. See the <a href="/privacy">Privacy Policy</a> for details.</p>
         <p className="contact-operator">{PRODUCT_NAME} is operated by {AUTHOR_NAME}.</p>
       </section>
-    </article>
+    </article></Design2Page>
   </AppShell>;
 }
 

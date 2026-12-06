@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Download, Globe2, Laptop, ShieldCheck, Sparkles } from "lucide-react";
 import { AppShell } from "./app-shell.jsx";
+import { Design2Page } from "./design2-page.jsx";
 import { AdsterraNativeBanner } from "./adsterra-native-banner.jsx";
 import { PROCESSING_MODE_GUIDE } from "../lib/processing-mode-guide.js";
 import { AUTHOR_NAME } from "../lib/site-metadata.js";
@@ -16,15 +17,15 @@ function ProcessingFlowDiagram() {
       <desc id="mode-guide-flow-description">Browser mode processes supported files in the browser and creates a download. Local agent sends the work to NativeMedia Agent on the connected desktop, which uses native tools and creates a local result.</desc>
       <defs>
         <linearGradient id="mode-guide-flow-browser" x1="0" x2="1">
-          <stop offset="0" stopColor="#55c8c0" />
-          <stop offset="1" stopColor="#8fe0d8" />
+          <stop offset="0" stopColor="#9ed6bd" />
+          <stop offset="1" stopColor="#d8b46f" />
         </linearGradient>
         <linearGradient id="mode-guide-flow-local" x1="0" x2="1">
-          <stop offset="0" stopColor="#6aa9ee" />
-          <stop offset="1" stopColor="#55c8c0" />
+          <stop offset="0" stopColor="#d8b46f" />
+          <stop offset="1" stopColor="#9ed6bd" />
         </linearGradient>
-        <marker id="mode-guide-flow-arrow-browser" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#55c8c0" /></marker>
-        <marker id="mode-guide-flow-arrow-local" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6aa9ee" /></marker>
+        <marker id="mode-guide-flow-arrow-browser" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#9ed6bd" /></marker>
+        <marker id="mode-guide-flow-arrow-local" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#d8b46f" /></marker>
       </defs>
       <path className="mode-guide-flow-rail mode-guide-flow-rail-browser" d="M260 96H700" />
       <path className="mode-guide-flow-rail mode-guide-flow-rail-local" d="M260 226H340" />
@@ -162,7 +163,7 @@ function GuideFaqs() {
 export function ProcessingModeGuide() {
   const activeId = useActiveSection();
   return <AppShell>
-    <article className="mode-guide-page">
+    <Design2Page className="design2-mode-guide"><article className="mode-guide-page">
       <header className="mode-guide-hero">
         <div className="section-kicker"><span className="kicker-line" /> Choose how files run</div>
         <h1>Browser Mode vs Local Agent</h1>
@@ -221,6 +222,6 @@ export function ProcessingModeGuide() {
         <div><div className="section-kicker"><span className="kicker-line" /> Ready to begin?</div><h2 id="mode-guide-start-title">Start with the option that fits your file</h2><p>Try a supported Browser-mode tool, or install the Local agent for advanced desktop processing.</p></div>
         <div className="mode-guide-start-actions"><Link className="primary-button" href="/image-converter" title="Open Browser mode image converter" data-analytics-cta="try_browser_mode" data-analytics-surface="processing_mode_guide"><Globe2 size={17} /> Try Browser mode</Link><Link className="secondary-button" href="/local-agent" title="Open Local agent" data-analytics-cta="open_local_agent" data-analytics-surface="processing_mode_guide"><Laptop size={17} /> Open Local agent</Link><Link className="mode-guide-text-link" href="/how-to-setup-agent" title="View Local agent setup guide"><Download size={15} /> View setup guide</Link></div>
       </section>
-    </article>
+    </article></Design2Page>
   </AppShell>;
 }

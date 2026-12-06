@@ -1,9 +1,10 @@
 import { AppShell } from "../components/app-shell.jsx";
+import { Design2Page } from "../components/design2-page.jsx";
 import { PRODUCT_NAME } from "../lib/site-metadata.js";
 
 export default function TermsPage() {
   return <AppShell>
-    <article className="legal-document">
+    <Design2Page className="design2-terms"><article className="legal-document">
       <div className="section-kicker"><span className="kicker-line" /> Terms</div>
       <h1>Terms and Conditions</h1>
       <p className="legal-intro">These terms describe the basic rules for using the {PRODUCT_NAME} website, Browser mode, Local agent, and any server-backed processing that a deployment makes available.</p>
@@ -35,6 +36,6 @@ export default function TermsPage() {
 
       <h2>Questions</h2>
       <p>For questions about these terms, privacy, licensing, or a particular deployment, contact <a href="mailto:a20000.gupta@gmail.com">a20000.gupta@gmail.com</a>.</p>
-    </article>
+    </article></Design2Page>
   </AppShell>;
 }

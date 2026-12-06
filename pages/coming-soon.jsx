@@ -1,6 +1,7 @@
 import { AudioLines, Captions, Code2, FileMusic, GalleryHorizontalEnd, ImagePlus, PenLine, ScanLine, SlidersHorizontal, WandSparkles } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "../components/app-shell.jsx";
+import { Design2Page } from "../components/design2-page.jsx";
 
 const plannedTools = [
   ["Audio extractor", "Pull a clean audio track from any supported video file.", FileMusic, "Beta", "/audio-extractor"],
@@ -16,8 +17,10 @@ const plannedTools = [
 
 export default function ComingSoonPage() {
   return <AppShell>
-    <div className="page-heading"><div><div className="section-kicker"><span className="kicker-line" /> Planned tools</div><h1>More tools, on the way</h1><p>We are building a wider set of practical media utilities. Beta tools are available for testing while the remaining tools are planned.</p></div><div className="heading-note"><WandSparkles size={16} /><span>{plannedTools.length} tools planned or in beta</span></div></div>
-    <section className="coming-soon-hero"><div className="coming-soon-hero-icon"><WandSparkles size={24} /></div><div><h2>Coming soon</h2><p>Each tool will use the same private, temporary processing workflow as the current utilities.</p></div></section>
-    <div className="planned-tools-grid">{plannedTools.map(([name, description, Icon, status = "Planned", href], index) => { const card = <><div className="planned-tool-number">{String(index + 1).padStart(2, "0")}</div><div className="planned-tool-icon"><Icon size={21} /></div><div><h2>{name}</h2><p>{description}</p></div><span className={`planned-tool-status ${status.toLowerCase()}`}>{status}</span></>; return href ? <Link className="planned-tool-card" href={href} key={name}>{card}</Link> : <article className="planned-tool-card" key={name}>{card}</article>; })}</div>
+    <Design2Page className="design2-coming-soon">
+      <div className="page-heading"><div><div className="section-kicker"><span className="kicker-line" /> Planned tools</div><h1>More tools, on the way</h1><p>We are building a wider set of practical media utilities. Beta tools are available for testing while the remaining tools are planned.</p></div><div className="heading-note"><WandSparkles size={16} /><span>{plannedTools.length} tools planned or in beta</span></div></div>
+      <section className="coming-soon-hero"><div className="coming-soon-hero-icon"><WandSparkles size={24} /></div><div><h2>Coming soon</h2><p>Each tool will use the same private, temporary processing workflow as the current utilities.</p></div></section>
+      <div className="planned-tools-grid">{plannedTools.map(([name, description, Icon, status = "Planned", href], index) => { const card = <><div className="planned-tool-number">{String(index + 1).padStart(2, "0")}</div><div className="planned-tool-icon"><Icon size={21} /></div><div><h2>{name}</h2><p>{description}</p></div><span className={`planned-tool-status ${status.toLowerCase()}`}>{status}</span></>; return href ? <Link className="planned-tool-card" href={href} key={name}>{card}</Link> : <article className="planned-tool-card" key={name}>{card}</article>; })}</div>
+    </Design2Page>
   </AppShell>;
 }

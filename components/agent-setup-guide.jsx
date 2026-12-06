@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, Download, FolderOpen, Globe2, Laptop, Monitor, MousePointerClick, RefreshCw, Settings2, ShieldCheck, Terminal } from "lucide-react";
 import { AppShell } from "./app-shell.jsx";
+import { Design2Page } from "./design2-page.jsx";
 import { AdsterraResponsiveBanner } from "./adsterra-responsive-banner.jsx";
 import { ToolFaqContent } from "./tool-seo-content.jsx";
 import { AGENT_DOWNLOAD_PATHS } from "../lib/agent-downloads.js";
@@ -61,11 +62,11 @@ function SetupFlowDiagram({ platformId = "overview", platformLabel = "your deskt
       <title id={titleId}>Browser interface connects to the desktop Local agent and then to local tools and results</title>
       <defs>
         <linearGradient id={`agent-guide-route-${platformId}`} x1="0" x2="1">
-          <stop offset="0" stopColor="#39b9ba" />
-          <stop offset="1" stopColor="#8fe0d8" />
+          <stop offset="0" stopColor="#d8b46f" />
+          <stop offset="1" stopColor="#9ed6bd" />
         </linearGradient>
         <marker id={arrowId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-          <path d="M0,0 L8,4 L0,8 Z" fill="#55bfc0" />
+          <path d="M0,0 L8,4 L0,8 Z" fill="#d8b46f" />
         </marker>
       </defs>
       <path className="agent-guide-route" d="M145 104 H615" stroke={`url(#agent-guide-route-${platformId})`} markerEnd={`url(#${arrowId})`} />
@@ -279,7 +280,7 @@ export function AgentSetupGuide() {
   const [activePlatform, setActivePlatform] = useState("macos");
 
   return <AppShell>
-    <section className="agent-guide-hero">
+    <Design2Page className="design2-agent-guide"><section className="agent-guide-hero">
     <div className="agent-guide-hero-copy"><div className="section-kicker"><span className="kicker-line" /> Desktop setup guide</div><h1>How to install NativeMedia Agent</h1><p>Install the NativeMedia Agent Local agent on your computer, connect it to this browser, and keep supported media processing on your desktop.</p><div className="agent-guide-hero-actions"><Link className="primary-button" href="/local-agent"><CheckCircle2 size={17} /> Open Local agent</Link><a className="secondary-button" href={releasesUrl} target="_blank" rel="noreferrer"><Download size={17} /> Latest release</a><Link className="agent-guide-mode-link" href="/browser-vs-local-agent">Compare Browser mode and Local agent <ArrowRight size={14} /></Link></div></div>
       <SetupFlowDiagram />
     </section>
@@ -295,5 +296,5 @@ export function AgentSetupGuide() {
 
     <section className="agent-guide-help" aria-labelledby="agent-guide-help-title"><div><div className="section-kicker"><span className="kicker-line" /> Need a hand?</div><h2 id="agent-guide-help-title">Still not connected?</h2><p>Open the Local agent page to see the exact connection status and the next action for this computer.</p></div><Link className="secondary-button" href="/local-agent">Open connection status <ArrowRight size={16} /></Link></section>
     <ToolFaqContent pathname="/how-to-setup-agent" />
-  </AppShell>;
+    </Design2Page></AppShell>;
 }

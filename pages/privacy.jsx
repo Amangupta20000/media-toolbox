@@ -1,9 +1,10 @@
 import { AppShell } from "../components/app-shell.jsx";
+import { Design2Page } from "../components/design2-page.jsx";
 import { PRODUCT_NAME } from "../lib/site-metadata.js";
 
 export default function PrivacyPolicyPage() {
   return <AppShell>
-    <article className="legal-document">
+    <Design2Page className="design2-privacy"><article className="legal-document">
       <div className="section-kicker"><span className="kicker-line" /> Privacy</div>
       <h1>Privacy Policy</h1>
       <p className="legal-intro">{PRODUCT_NAME} is designed to keep everyday media work private and understandable. This policy explains what the public website and its available processing modes handle.</p>
@@ -45,6 +46,6 @@ export default function PrivacyPolicyPage() {
 
       <h2>Your choices</h2>
       <p>You can use Browser mode when available, connect the Local agent on a supported macOS, Windows, or Linux desktop, choose whether to retain generated results, remove local history, reject or withdraw analytics consent, manage advertising preferences, and stop using the website. For questions about a specific deployment, contact its operator.</p>
-    </article>
+    </article></Design2Page>
   </AppShell>;
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, ShieldCheck } from "lucide-react";
 import { AppShell } from "./app-shell.jsx";
+import { Design2Page } from "./design2-page.jsx";
 import { AUTHOR_NAME, CONTENT_LAST_UPDATED } from "../lib/site-metadata.js";
 import { GUIDE_INDEX } from "../lib/approval-guides.js";
 import { AdsterraNativeBanner } from "./adsterra-native-banner.jsx";
@@ -34,7 +35,7 @@ export function ApprovalGuidePage({ guide }) {
   if (!guide) return null;
 
   return <AppShell>
-    <article className="approval-guide-page">
+    <Design2Page className="design2-approval-guide"><article className="approval-guide-page">
       <header className="approval-guide-hero">
         <div className="section-kicker"><span className="kicker-line" /> {guide.eyebrow}</div>
         <h1>{guide.title}</h1>
@@ -54,13 +55,13 @@ export function ApprovalGuidePage({ guide }) {
           <Link className="secondary-button approval-guide-back" href="/guides">Browse all guides <ArrowRight size={15} /></Link>
         </aside>
       </div>
-    </article>
+    </article></Design2Page>
   </AppShell>;
 }
 
 export function ApprovalGuidesHub() {
   return <AppShell>
-    <article className="approval-guides-hub">
+    <Design2Page className="design2-guides"><article className="approval-guides-hub">
       <header className="approval-guide-hero">
         <div className="section-kicker"><span className="kicker-line" /> Practical guides</div>
         <h1>Guides for private PDF and media workflows</h1>
@@ -76,6 +77,6 @@ export function ApprovalGuidesHub() {
         </Link>)}
       </div>
       <AdsterraNativeBanner />
-    </article>
+    </article></Design2Page>
   </AppShell>;
 }

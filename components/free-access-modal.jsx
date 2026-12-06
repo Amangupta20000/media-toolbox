@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Design2OverlayStyles } from "./design2-page.jsx";
 import { Check, Copy, Gift, X } from "lucide-react";
 import { FREE_ACCESS_ACTIVATION_DURATION_MS, FREE_ACCESS_CODE, FREE_ACCESS_EXPIRY_LABEL, hasActiveAuthorizedLicense } from "../lib/free-access.js";
 import { PRODUCT_NAME } from "../lib/site-metadata.js";
@@ -96,8 +97,8 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
   };
 
   const expiryText = FREE_ACCESS_EXPIRY_LABEL;
-  return <div className="free-access-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-    <section className="free-access-dialog" role="dialog" aria-modal="true" aria-labelledby="free-access-title" aria-describedby="free-access-description">
+  return <><Design2OverlayStyles /><div className="free-access-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+    <section className="free-access-dialog design2-free-access-modal" role="dialog" aria-modal="true" aria-labelledby="free-access-title" aria-describedby="free-access-description">
       <button className="free-access-close" type="button" aria-label="Close launch offer" title="Close" onClick={close}><X size={18} /></button>
       <div className="free-access-icon"><Gift size={23} /></div>
       <span className="free-access-kicker">A launch thank-you <span className="free-access-celebration" aria-hidden="true">🎉</span></span>
@@ -108,5 +109,5 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
       {copyError && <p className="free-access-copy-error" role="status">{copyError}</p>}
       <div className="free-access-actions"><Link className="text-link" href="/local-agent" onClick={close}>Open Local agent setup</Link><button className="secondary-button" type="button" onClick={close}>Maybe later</button></div>
     </section>
-  </div>;
+  </div></>;
 }
