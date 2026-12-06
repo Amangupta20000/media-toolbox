@@ -516,6 +516,16 @@ test("PDF editor dark amber reference treatment stays scoped to the guide widget
   assert.doesNotMatch(styles, /Reference background for the refreshed guide widgets[\s\S]*?\.pdf-editor-page-shell::before/);
 });
 
+test("PDF guide cards and ad surface share the centered-gold Design 2 treatment", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /Design 2 final surface pass: the guide cards beside the ad/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt,[\s\S]*?radial-gradient\(ellipse 90% 150% at 50% 50%, rgba\(211, 176, 113, \.15\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget-alt \.tool-seo-panel,[\s\S]*?background: rgba\(21, 23, 19, \.78\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-guide-widget \.tool-seo-panel li::marker,[\s\S]*?color: #d3b071 !important/);
+  assert.match(styles, /Design 2 final ad surface pass:[\s\S]*?radial-gradient\(ellipse 90% 140% at 50% 50%, rgba\(211, 176, 113, \.18\)/);
+});
+
 test("PDF editor content shares the homepage inner side grid", async () => {
   const styles = await read("styles/globals.css");
 

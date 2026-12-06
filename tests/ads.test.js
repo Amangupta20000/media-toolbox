@@ -162,8 +162,10 @@ test("ad widgets collapse until a creative is rendered and expose a responsive m
   assert.match(styles, /data-ad-state="empty"\]\s*\{[^}]*height: 0; min-height: 0; margin-block: 0/);
   assert.match(lifecycle, /if \(!rect\.width \|\| !height\) return;/);
   assert.match(styles, /@media \(max-width: 680px\)\s*\{\s*\.adsterra-standard-ad \{ min-height: 91px; \}/);
-  assert.match(styles, /Design 2: give every ad placement[\s\S]*?\.adsterra-standard-ad,[\s\S]*?radial-gradient\(ellipse 130% 180% at 50% 0%, rgba\(183, 137, 62, \.16\)/);
-  assert.match(styles, /Design 2: give every ad placement[\s\S]*?\.adsterra-standard-ad-label,[\s\S]*?color: #d3b071 !important/);
+  assert.match(styles, /Design 2 final ad surface pass: keep the creative untouched[\s\S]*?\.adsterra-standard-ad,[\s\S]*?radial-gradient\(ellipse 90% 140% at 50% 50%, rgba\(211, 176, 113, \.18\)/);
+  assert.match(styles, /Design 2 final ad surface pass:[\s\S]*?linear-gradient\(145deg, #0d1110 0%, #151713 50%, #101211 100%\)/);
+  assert.match(styles, /Design 2 final ad surface pass:[\s\S]*?border-color: rgba\(211, 176, 113, \.42\) !important/);
+  assert.match(styles, /Design 2 final ad surface pass:[\s\S]*?\.adsterra-standard-ad-label,[\s\S]*?color: #d3b071 !important/);
   assert.match(styles, /\.adsterra-standard-ad\[data-ad-state="idle"\],[\s\S]*?background: transparent !important;[\s\S]*?border-color: transparent !important/);
   assert.match(shell, /id="mobile-native-ad-dock"[\s\S]*<AppFooter \/>/);
   assert.match(styles, /\.mobile-native-ad-dock \{[^}]*display: none/);

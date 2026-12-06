@@ -7835,6 +7835,73 @@ body { font-size: 14px; }
   background: #d3b071 !important;
 }
 
+/* Design 2 final surface pass: the guide cards beside the ad must use the
+   same dark editorial surface and centered gold wash.  The shared SEO rules
+   still expose the old navy/blue surfaces on the practical-checks cards, so
+   keep this scoped to the PDF guide widgets and leave the page background
+   untouched. */
+.pdf-editor-page-shell .tool-seo-guide-widget-alt,
+.pdf-editor-page-shell .tool-seo-guide-widget:not(.tool-seo-guide-widget-alt) .tool-seo-panel,
+.pdf-editor-page-shell .tool-seo-guide-widget:not(.tool-seo-guide-widget-alt) .tool-seo-context-card,
+.pdf-editor-page-shell .tool-seo-guide-widget:not(.tool-seo-guide-widget-alt) .tool-seo-worked-example,
+.pdf-editor-page-shell .tool-seo-guide-widget:not(.tool-seo-guide-widget-alt) .tool-seo-comparison,
+.pdf-editor-page-shell .tool-seo-guide-widget:not(.tool-seo-guide-widget-alt) .tool-seo-related {
+  color: #f4f0e7 !important;
+  background:
+    radial-gradient(ellipse 90% 150% at 50% 50%, rgba(211, 176, 113, .15) 0%, rgba(92, 84, 53, .06) 36%, transparent 74%),
+    linear-gradient(145deg, #0d1110 0%, #151713 50%, #101211 100%) !important;
+  border-color: rgba(211, 176, 113, .34) !important;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .03), 0 12px 28px rgba(0, 0, 0, .2) !important;
+}
+
+.pdf-editor-page-shell .tool-seo-guide-widget-alt .tool-seo-panel,
+.pdf-editor-page-shell .tool-seo-guide-widget-alt .tool-seo-context-card,
+.pdf-editor-page-shell .tool-seo-guide-widget-alt .tool-seo-worked-example,
+.pdf-editor-page-shell .tool-seo-guide-widget-alt .tool-seo-comparison,
+.pdf-editor-page-shell .tool-seo-guide-widget-alt .tool-seo-related {
+  color: #f4f0e7 !important;
+  background: rgba(21, 23, 19, .78) !important;
+  border-color: rgba(211, 176, 113, .27) !important;
+  box-shadow: none !important;
+}
+
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-panel h2,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-context-card h2,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-worked-example h2,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-comparison h2,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-related h2 {
+  color: #f4f0e7 !important;
+}
+
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-panel ol,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-panel ul,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-context-card p,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-worked-example p,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-panel-description,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-comparison td,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-comparison th,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-related-link small {
+  color: #d0cbbf !important;
+}
+
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-panel li::marker,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-example-details li::marker {
+  color: #d3b071 !important;
+}
+
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-related-link {
+  color: #f4f0e7 !important;
+  background: rgba(255, 255, 255, .045) !important;
+  border-color: rgba(211, 176, 113, .27) !important;
+}
+
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-related-link:hover,
+.pdf-editor-page-shell .tool-seo-guide-widget .tool-seo-related-link:focus-visible {
+  color: #182317 !important;
+  background: rgba(235, 250, 86, .88) !important;
+  border-color: #ebfa56 !important;
+}
+
 /* Design 2 final pass: selected-text editing should use the same warm dark
    controls as the rest of the PDF editor, rather than the legacy teal/blue
    generic button styles. */
@@ -8255,29 +8322,47 @@ body { font-size: 14px; }
   background: #d3b071 !important;
 }
 
-/* Design 2: give every ad placement the same dark editorial container. Keep
-   the slot dimensions and lifecycle behavior above unchanged. */
+/* Design 2 final ad surface pass: keep the creative untouched, but make every
+   ad placement use the shared dark editorial surface with gold used only as
+   an accent instead of the warm Design 1 panel. Keep slot dimensions and
+   lifecycle behavior unchanged. */
 .adsterra-standard-ad,
-.adsterra-native-ad {
-  color: #b7b1a3 !important;
+.adsterra-native-ad,
+.home-page-shell .adsterra-standard-ad,
+.home-page-shell .adsterra-native-ad,
+.pdf-editor-page-shell .adsterra-standard-ad,
+.pdf-editor-page-shell .adsterra-native-ad {
+  color: #d8d4c8 !important;
   background:
-    radial-gradient(ellipse 130% 180% at 50% 0%, rgba(183, 137, 62, .16) 0%, rgba(110, 80, 36, .07) 32%, transparent 72%),
-    linear-gradient(145deg, rgba(14, 17, 24, .98), rgba(16, 18, 24, .96)) !important;
+    radial-gradient(ellipse 90% 140% at 50% 50%, rgba(211, 176, 113, .18) 0%, rgba(92, 84, 53, .08) 34%, transparent 72%),
+    linear-gradient(145deg, #0d1110 0%, #151713 50%, #101211 100%) !important;
   border-color: rgba(211, 176, 113, .42) !important;
   border-radius: 18px !important;
-  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .04), 0 12px 28px rgba(0, 0, 0, .18) !important;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .04), 0 14px 30px rgba(0, 0, 0, .3) !important;
 }
 
 .adsterra-standard-ad-label,
-.adsterra-native-ad-label {
+.adsterra-native-ad-label,
+.home-page-shell .adsterra-standard-ad-label,
+.home-page-shell .adsterra-native-ad-label,
+.pdf-editor-page-shell .adsterra-standard-ad-label,
+.pdf-editor-page-shell .adsterra-native-ad-label {
   color: #d3b071 !important;
-  letter-spacing: .12em;
+  letter-spacing: .12em !important;
 }
 
 .adsterra-standard-ad[data-ad-state="idle"],
 .adsterra-native-ad[data-ad-state="idle"],
 .adsterra-standard-ad[data-ad-state="empty"],
-.adsterra-native-ad[data-ad-state="empty"] {
+.adsterra-native-ad[data-ad-state="empty"],
+.home-page-shell .adsterra-standard-ad[data-ad-state="idle"],
+.home-page-shell .adsterra-native-ad[data-ad-state="idle"],
+.home-page-shell .adsterra-standard-ad[data-ad-state="empty"],
+.home-page-shell .adsterra-native-ad[data-ad-state="empty"],
+.pdf-editor-page-shell .adsterra-standard-ad[data-ad-state="idle"],
+.pdf-editor-page-shell .adsterra-native-ad[data-ad-state="idle"],
+.pdf-editor-page-shell .adsterra-standard-ad[data-ad-state="empty"],
+.pdf-editor-page-shell .adsterra-native-ad[data-ad-state="empty"] {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
