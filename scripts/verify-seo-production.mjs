@@ -106,7 +106,8 @@ async function verify() {
 
   for (const pathname of DEFERRED_ROUTES) {
     const html = await fetchText(pathname);
-    assert.match(html, /noindex,follow/);
+  const expectedRobots = pathname === "/sign-pdf-online" ? /noindex,nofollow/ : /noindex,follow/;
+  assert.match(html, expectedRobots);
     assert.equal(countAdSense(html), 0, pathname + " must not load AdSense");
   }
   for (const pathname of INSTALLER_ROUTES) {

@@ -7843,6 +7843,298 @@ body { font-size: 14px; }
   background: #d3b071 !important;
 }
 
+/* Design 2 final consistency layer. The legacy application stylesheet still
+   contains dark-theme blue selectors for secondary pages. Keep this scoped to
+   the public Design 2 shell so admin screens and processing logic are untouched. */
+.design2-public-shell:not(.revamped-shell) {
+  --border: rgba(216, 180, 111, .38) !important;
+  --line: rgba(216, 180, 111, .28) !important;
+  --panel: rgba(29, 33, 30, .96) !important;
+  --surface: rgba(39, 43, 39, .78) !important;
+  --navy: #f4efe4 !important;
+  --muted: #bbb8ad !important;
+  --teal: #9ed6bd !important;
+  --teal-dark: #d8b46f !important;
+  --accent: #efff4f !important;
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar {
+  background: rgba(244, 241, 231, .97) !important;
+  border-color: rgba(216, 180, 111, .6) !important;
+  color: #262923 !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .2) !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar-brand .brand-copy,
+.design2-public-shell:not(.revamped-shell) .topbar-title {
+  color: #252b27 !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar-brand-subtitle {
+  color: #777a72 !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar-menu-button {
+  color: #4c514b !important;
+  background: #eeece5 !important;
+  border-color: rgba(25, 30, 29, .15) !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar-menu-button:hover,
+.design2-public-shell:not(.revamped-shell) .topbar-menu-button:focus-visible,
+.design2-public-shell:not(.revamped-shell) .topbar-menu-button[aria-expanded="true"] {
+  color: #252b27 !important;
+  background: #e9f7b0 !important;
+  border-color: rgba(25, 30, 29, .3) !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar-status,
+.design2-public-shell:not(.revamped-shell) .agent-access-timer {
+  color: #666963 !important;
+  background: rgba(244, 241, 231, .55) !important;
+  border-color: rgba(25, 30, 29, .14) !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar-status.connected,
+.design2-public-shell:not(.revamped-shell) .agent-access-timer.admin {
+  color: #19745f !important;
+  background: rgba(224, 247, 238, .76) !important;
+  border-color: rgba(69, 189, 150, .42) !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .topbar-status:hover,
+.design2-public-shell:not(.revamped-shell) .agent-access-timer:hover {
+  color: #252b27 !important;
+  background: #f5edc9 !important;
+  border-color: rgba(216, 180, 111, .72) !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .app-footer {
+  background: linear-gradient(135deg, rgba(244, 241, 231, .98), rgba(221, 208, 168, .98)) !important;
+  border-color: rgba(216, 180, 111, .55) !important;
+  color: #343630 !important;
+}
+
+.design2-public-shell:not(.revamped-shell) .app-footer a,
+.design2-public-shell:not(.revamped-shell) .app-footer button,
+.design2-public-shell:not(.revamped-shell) .app-footer p,
+.design2-public-shell:not(.revamped-shell) .app-footer span {
+  color: #45483f !important;
+}
+
+/* Mock API: replace the older blue panel tokens and nested surfaces. */
+.design2-public-shell .mock-api-page {
+  --mock-blue: #1d211e !important;
+  --mock-blue-deep: #101513 !important;
+  --mock-blue-soft: #272b27 !important;
+  --mock-text: #f4efe4 !important;
+  --mock-muted: #bbb8ad !important;
+  --mock-line: rgba(216, 180, 111, .38) !important;
+}
+
+.design2-public-shell .mock-api-hero,
+.design2-public-shell .mock-api-workspace,
+.design2-public-shell .mock-api-guide,
+.design2-public-shell .mock-api-history,
+.design2-public-shell .mock-api-panel,
+.design2-public-shell .mock-api-section,
+.design2-public-shell .mock-postman-shell,
+.design2-public-shell .mock-api-sidebar,
+.design2-public-shell .mock-postman-main {
+  background: linear-gradient(135deg, rgba(29, 33, 30, .97), rgba(16, 21, 19, .98)) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .mock-api-tabs,
+.design2-public-shell .mock-workspace-tabs,
+.design2-public-shell .mock-request-tabs,
+.design2-public-shell .mock-response-tabs,
+.design2-public-shell .mock-api-section,
+.design2-public-shell .mock-history-item,
+.design2-public-shell .mock-history-api-item,
+.design2-public-shell .mock-agent-status,
+.design2-public-shell .mock-api-code,
+.design2-public-shell .mock-request-options,
+.design2-public-shell .mock-curl-import,
+.design2-public-shell .mock-db-use-note,
+.design2-public-shell .mock-simple-get-copy,
+.design2-public-shell .mock-response,
+.design2-public-shell .mock-guide-table-wrap {
+  background: rgba(39, 43, 39, .78) !important;
+  border-color: rgba(244, 239, 228, .18) !important;
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .mock-api-tabs button,
+.design2-public-shell .mock-workspace-tabs button,
+.design2-public-shell .mock-request-tabs button,
+.design2-public-shell .mock-response-tabs button,
+.design2-public-shell .mock-api-page label,
+.design2-public-shell .mock-api-page strong,
+.design2-public-shell .mock-api-page h2,
+.design2-public-shell .mock-api-page h3,
+.design2-public-shell .mock-api-page summary {
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .mock-api-tabs button.active,
+.design2-public-shell .mock-workspace-tabs button.active,
+.design2-public-shell .mock-request-tabs button.active,
+.design2-public-shell .mock-response-tabs button.active {
+  background: #efff4f !important;
+  border-color: #efff4f !important;
+  color: #25291f !important;
+}
+
+.design2-public-shell .mock-api-page input,
+.design2-public-shell .mock-api-page textarea,
+.design2-public-shell .mock-api-page select {
+  background: #151a17 !important;
+  border-color: rgba(216, 180, 111, .45) !important;
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .mock-api-page table th {
+  background: rgba(216, 180, 111, .15) !important;
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .mock-api-page table td,
+.design2-public-shell .mock-api-page table th,
+.design2-public-shell .mock-api-page details {
+  border-color: rgba(244, 239, 228, .14) !important;
+}
+
+/* Guide cards and the processing-mode SVG previously retained blue fills. */
+.design2-public-shell .approval-guide-card,
+.design2-public-shell .about-link-grid a,
+.design2-public-shell .planned-tool-card,
+.design2-public-shell .offer-card {
+  background: linear-gradient(135deg, rgba(39, 43, 39, .92), rgba(24, 28, 25, .96)) !important;
+  border-color: rgba(216, 180, 111, .38) !important;
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .approval-guide-card h2,
+.design2-public-shell .approval-guide-card p,
+.design2-public-shell .approval-guide-card .approval-guide-card-link {
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .mode-guide-flow .mode-guide-flow-node > rect:not(.mode-guide-flow-node-glow) {
+  fill: #242923 !important;
+  stroke: rgba(216, 180, 111, .52) !important;
+}
+
+.design2-public-shell .mode-guide-flow .mode-guide-flow-node-local > rect:not(.mode-guide-flow-node-glow),
+.design2-public-shell .mode-guide-flow .mode-guide-flow-node-emphasized > rect:not(.mode-guide-flow-node-glow) {
+  fill: #242923 !important;
+  stroke: rgba(216, 180, 111, .62) !important;
+}
+
+.design2-public-shell .mode-guide-flow .mode-guide-flow-node circle {
+  fill: rgba(216, 180, 111, .16) !important;
+  stroke: #d8b46f !important;
+}
+
+.design2-public-shell .mode-guide-flow .mode-guide-flow-node path {
+  stroke: #9ed6bd !important;
+}
+
+.design2-public-shell .mode-guide-flow .mode-guide-flow-node text,
+.design2-public-shell .mode-guide-flow .mode-guide-flow-node text + text {
+  fill: #f4efe4 !important;
+}
+
+.design2-public-shell .mode-guide-toc {
+  background: rgba(29, 33, 30, .96) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .2) !important;
+}
+
+.design2-public-shell .mode-guide-toc-heading,
+.design2-public-shell .mode-guide-toc-links a {
+  color: #f4efe4 !important;
+}
+
+.design2-public-shell .mode-guide-toc-heading small,
+.design2-public-shell .mode-guide-toc-links a svg {
+  color: #bbb8ad !important;
+}
+
+.design2-public-shell .mode-guide-toc-links a:hover,
+.design2-public-shell .mode-guide-toc-links a.active {
+  background: rgba(216, 180, 111, .16) !important;
+  border-color: rgba(216, 180, 111, .55) !important;
+  color: #efff4f !important;
+}
+
+/* The setup guide contains a second inline SVG flow with its own legacy
+   palette; bring it into the same warm, readable diagram treatment. */
+.design2-public-shell .agent-guide-diagram,
+.design2-public-shell .agent-guide-visual-column .agent-guide-diagram {
+  background: rgba(16, 21, 19, .78) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+}
+
+.design2-public-shell .agent-guide-diagram-heading,
+.design2-public-shell .agent-guide-diagram-heading small,
+.design2-public-shell .agent-guide-diagram figcaption {
+  color: #9ed6bd !important;
+}
+
+.design2-public-shell .agent-guide-svg-node rect {
+  fill: #242923 !important;
+  stroke: rgba(216, 180, 111, .52) !important;
+}
+
+.design2-public-shell .agent-guide-svg-node.emphasized rect {
+  fill: rgba(216, 180, 111, .18) !important;
+  stroke: #efff4f !important;
+}
+
+.design2-public-shell .agent-guide-svg-node circle {
+  fill: rgba(216, 180, 111, .16) !important;
+  stroke: #d8b46f !important;
+}
+
+.design2-public-shell .agent-guide-svg-node path,
+.design2-public-shell .agent-guide-route {
+  stroke: #9ed6bd !important;
+}
+
+.design2-public-shell .agent-guide-svg-node text,
+.design2-public-shell .agent-guide-svg-node text + text {
+  fill: #f4efe4 !important;
+}
+
+.design2-public-shell .agent-guide-flow-dot {
+  fill: #efff4f !important;
+}
+
+.design2-public-shell .agent-guide-platforms,
+.design2-public-shell .agent-guide-aftercare,
+.design2-public-shell .agent-guide-aftercare-grid article,
+.design2-public-shell .agent-guide-note {
+  background: rgba(39, 43, 39, .78) !important;
+  border-color: rgba(244, 239, 228, .18) !important;
+}
+
+.design2-public-shell .agent-guide-tabs button {
+  background: rgba(16, 21, 19, .78) !important;
+  border-color: rgba(216, 180, 111, .38) !important;
+  color: #bbb8ad !important;
+}
+
+.design2-public-shell .agent-guide-tabs button:hover,
+.design2-public-shell .agent-guide-tabs button.active {
+  background: #efff4f !important;
+  border-color: #efff4f !important;
+  color: #25291f !important;
+}
+
 /* Design 2 final surface pass: the guide cards beside the ad must use the
    same dark editorial surface and centered gold wash.  The shared SEO rules
    still expose the old navy/blue surfaces on the practical-checks cards, so

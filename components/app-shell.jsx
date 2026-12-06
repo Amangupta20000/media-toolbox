@@ -117,6 +117,7 @@ export function AppShell({ children }) {
   const { pathname, asPath } = useRouter();
   const currentPath = normalizeSitePath(asPath || pathname);
   const homePage = currentPath === "/";
+  const adminPage = currentPath === "/admin" || currentPath === "/license-admin";
   const pdfEditorPage = currentPath === "/pdf-editor";
   const pdfTextEditorPage = currentPath === "/pdf-text-editor";
   const pdfWorkspacePage = pdfEditorPage || pdfTextEditorPage;
@@ -258,7 +259,30 @@ export function AppShell({ children }) {
 
   const shellSidebarHidden = pdfWorkspacePage || (homePage && !mobileViewport && !homeNavigationOpen) || (!revampedPage && sidebarHidden);
 
-  return <div className={`app-shell ${shellSidebarHidden ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${pdfWorkspacePage && !sidebarHidden ? "pdf-menu-open" : ""} ${homePage ? "home-page-shell" : ""} ${pdfWorkspacePage ? "pdf-editor-page-shell" : ""} ${revampedPage ? "revamped-shell" : ""}`} style={shellStyle}>
+  return <>
+    {!adminPage && <style jsx global>{`
+      html:has(.design2-public-shell),
+      body:has(.design2-public-shell) {
+        background: #101513 !important;
+      }
+
+      body:has(.design2-public-shell) {
+        color: #f4efe4 !important;
+      }
+
+      .app-shell.design2-public-shell {
+        background:
+          radial-gradient(circle at 50% 42%, rgba(177, 137, 65, 0.18), transparent 36rem),
+          linear-gradient(115deg, #0f1412 0%, #1e211b 48%, #111514 100%) !important;
+      }
+
+      .app-shell.design2-public-shell .app-body,
+      .app-shell.design2-public-shell .main-area,
+      .app-shell.design2-public-shell .content-wrap {
+        background: transparent !important;
+      }
+    `}</style>}
+    <div className={`app-shell ${!adminPage ? "design2-public-shell" : ""} ${shellSidebarHidden ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${pdfWorkspacePage && !sidebarHidden ? "pdf-menu-open" : ""} ${homePage ? "home-page-shell" : ""} ${pdfWorkspacePage ? "pdf-editor-page-shell" : ""} ${revampedPage ? "revamped-shell" : ""}`} style={shellStyle}>
     {revampedPage && <div className="home-announcement" aria-label="Private media workspace"><span>Private media workspace · Browser first</span><span>Local power when you need it →</span></div>}
     <WorkspaceTopbar
       topbarRef={revampedPage ? homeTopbarRef : undefined}
@@ -330,5 +354,6 @@ export function AppShell({ children }) {
       </main>
     </div>
     <FreeAccessModal pathname={currentPath} localAgentStatus={localAgentStatus} />
-  </div>;
+    </div>
+  </>;
 }
