@@ -27,7 +27,7 @@ test("PDF text editor is exposed as a dedicated tool with history navigation", a
   assert.doesNotMatch(navigation, /sidebar-context/);
   assert.doesNotMatch(navigation, /<div className="sidebar-label">Workspace<\/div>/);
   assert.match(navigation, /import \{ WorkspaceTopbar \} from "\.\/workspace-topbar\.jsx"/);
-  assert.match(navigation, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.match(navigation, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{publicPage\}/);
   assert.match(topbar, /<Link href="\/" className="topbar-brand" aria-label="NativeMedia Agent home"[^>]*>/);
   assert.match(topbar, /<div className="topbar-brand-main">/);
   assert.match(topbar, /<img className="brand-logo" src="\/media-toolbox-logo-64\.png" srcSet="\/media-toolbox-logo-64\.png 64w, \/media-toolbox-logo-128\.png 128w" sizes="\(max-width: 680px\) 34px, 58px" width="58" height="58" decoding="async" alt="NativeMedia Agent logo" title="NativeMedia Agent" \/>/);
@@ -42,7 +42,7 @@ test("PDF text editor is exposed as a dedicated tool with history navigation", a
   assert.match(navigation, /mobileOpen \? "mobile-menu-open" : ""/);
   assert.match(navigation, /type="button"/);
   assert.match(topbar, /aria-expanded=\{menuExpanded\}/);
-  assert.match(navigation, /const menuExpanded = mobileViewport \? mobileOpen : homePage \? homeNavigationOpen : !sidebarHidden/);
+  assert.match(navigation, /const menuExpanded = publicPage \? publicMenuOpen : !sidebarHidden/);
   assert.match(topbar, /aria-controls="app-sidebar"/);
   assert.match(topbar, /<Menu size=\{21\} strokeWidth=\{2\.5\} aria-hidden="true" \/>/);
   assert.doesNotMatch(topbar, /PanelLeft(Open|Close)/);

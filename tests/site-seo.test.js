@@ -86,7 +86,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(home, /className="home-guide-banner"/);
   assert.match(home, /href="\/pdf-editor" prefetch=\{false\}/);
   assert.doesNotMatch(home, /href="\/coming-soon"/);
-  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{publicPage\}/);
   assert.match(topbar, /<header className="topbar"[^>]*>[\s\S]*<button className="topbar-menu-button"/);
   assert.match(topbar, /<header className="topbar"[^>]*>[\s\S]*<\/header>/);
   assert.match(styles, /\.home-page-shell \.topbar \{ position: relative; z-index: 30;/);

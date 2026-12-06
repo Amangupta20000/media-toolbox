@@ -118,6 +118,7 @@ export function AppShell({ children }) {
   const currentPath = normalizeSitePath(asPath || pathname);
   const homePage = currentPath === "/";
   const adminPage = currentPath === "/admin" || currentPath === "/license-admin";
+  const publicPage = !adminPage;
   const pdfEditorPage = currentPath === "/pdf-editor";
   const pdfTextEditorPage = currentPath === "/pdf-text-editor";
   const pdfWorkspacePage = pdfEditorPage || pdfTextEditorPage;
@@ -187,7 +188,7 @@ export function AppShell({ children }) {
   }, [authorization?.expiresAt]);
 
   useEffect(() => {
-    if (!revampedPage) {
+    if (!publicPage) {
       setHomeDrawerTop(null);
       return undefined;
     }
@@ -211,7 +212,7 @@ export function AppShell({ children }) {
       window.removeEventListener("resize", scheduleDrawerPosition);
       window.removeEventListener("scroll", scheduleDrawerPosition);
     };
-  }, [revampedPage]);
+  }, [publicPage]);
 
   const toggleSidebar = () => {
     if (window.matchMedia("(max-width: 680px)").matches) {
@@ -229,7 +230,7 @@ export function AppShell({ children }) {
     setMobileOpen(false);
     setHomeNavigationOpen(false);
     setHomeHeaderMenu(null);
-    if (pdfWorkspacePage) setSidebarHidden(true);
+    if (publicPage && !homePage) setSidebarHidden(true);
   };
 
   const openHomeHeaderMenu = (menu) => setHomeHeaderMenu(menu);
@@ -254,11 +255,15 @@ export function AppShell({ children }) {
     };
   }, [homeHeaderMenu]);
 
-  const menuExpanded = mobileViewport ? mobileOpen : homePage ? homeNavigationOpen : !sidebarHidden;
+  const publicDesktopMenuOpen = homePage ? homeNavigationOpen : !sidebarHidden;
+  const publicMenuOpen = mobileViewport ? mobileOpen : publicDesktopMenuOpen;
+  const menuExpanded = publicPage ? publicMenuOpen : !sidebarHidden;
   const menuLabel = menuExpanded ? "Hide tools" : "Show tools";
   const shellStyle = homeDrawerTop == null ? undefined : { "--home-drawer-top-runtime": `${homeDrawerTop}px` };
 
-  const shellSidebarHidden = pdfWorkspacePage || (homePage && !mobileViewport && !homeNavigationOpen) || (!revampedPage && sidebarHidden);
+  const shellSidebarHidden = publicPage
+    ? (!mobileViewport && !publicDesktopMenuOpen)
+    : sidebarHidden;
 
   return <>
     {!adminPage && <style jsx global>{`
@@ -315,12 +320,12 @@ export function AppShell({ children }) {
         z-index: 1;
       }
     `}</style>}
-    <div className={`app-shell ${!adminPage ? "design2-public-shell" : ""} ${shellSidebarHidden ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${pdfWorkspacePage && !sidebarHidden ? "pdf-menu-open" : ""} ${homePage ? "home-page-shell" : ""} ${pdfWorkspacePage ? "pdf-editor-page-shell" : ""} ${revampedPage ? "revamped-shell" : ""}`} style={shellStyle}>
+    <div className={`app-shell ${publicPage ? "design2-public-shell" : ""} ${shellSidebarHidden ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${publicMenuOpen ? "public-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${pdfWorkspacePage && !sidebarHidden ? "pdf-menu-open" : ""} ${homePage ? "home-page-shell" : ""} ${pdfWorkspacePage ? "pdf-editor-page-shell" : ""} ${publicPage ? "revamped-shell" : ""}`} style={shellStyle}>
     {revampedPage && <div className="home-announcement" aria-label="Private media workspace"><span>Private media workspace · Browser first</span><span>Local power when you need it →</span></div>}
     <WorkspaceTopbar
-      topbarRef={revampedPage ? homeTopbarRef : undefined}
+      topbarRef={publicPage ? homeTopbarRef : undefined}
       brandSubtitle={PRODUCT_TAGLINE}
-      showWorkspaceNavigation={revampedPage}
+      showWorkspaceNavigation={publicPage}
       menuLabel={menuLabel}
       menuExpanded={menuExpanded}
       onToggleSidebar={toggleSidebar}
@@ -335,7 +340,7 @@ export function AppShell({ children }) {
       accessTimer={accessTimer}
     />
     <div className="app-body">
-      <div className={`mobile-scrim ${mobileOpen || homeNavigationOpen || (pdfWorkspacePage && !sidebarHidden) ? "visible" : ""}`} onClick={closeNavigation} />
+      <div className={`mobile-scrim ${publicMenuOpen ? "visible" : ""}`} onClick={closeNavigation} />
       <aside id="app-sidebar" className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}>
         <nav className="tool-nav" aria-label="Tools">
           {navigation.map((item) => {

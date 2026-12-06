@@ -2219,7 +2219,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   transform: translateX(calc(-100% - 40px)) !important;
   transition: transform .32s cubic-bezier(.22, .61, .36, 1), opacity .18s ease, visibility .18s ease !important;
 }
-.revamped-shell:not(.home-menu-open):not(.mobile-menu-open):not(.pdf-menu-open) .sidebar {
+.revamped-shell:not(.home-menu-open):not(.mobile-menu-open):not(.pdf-menu-open):not(.public-menu-open) .sidebar {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -2227,7 +2227,8 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 }
 .revamped-shell.home-menu-open .sidebar,
 .revamped-shell.mobile-menu-open .sidebar,
-.revamped-shell.pdf-menu-open .sidebar {
+.revamped-shell.pdf-menu-open .sidebar,
+.revamped-shell.public-menu-open .sidebar {
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;
@@ -2235,7 +2236,8 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 }
 .revamped-shell.home-menu-open .sidebar > *,
 .revamped-shell.mobile-menu-open .sidebar > *,
-.revamped-shell.pdf-menu-open .sidebar > * {
+.revamped-shell.pdf-menu-open .sidebar > *,
+.revamped-shell.public-menu-open .sidebar > * {
   opacity: 1 !important;
   transform: translateX(0) !important;
   pointer-events: auto !important;
@@ -7829,84 +7831,46 @@ body { font-size: 14px; }
   background: #d3b071 !important;
 }
 
-/* Design 2 final consistency layer. The legacy application stylesheet still
-   contains dark-theme blue selectors for secondary pages. Keep this scoped to
-   the public Design 2 shell so admin screens and processing logic are untouched. */
-.design2-public-shell:not(.revamped-shell) {
-  --border: rgba(216, 180, 111, .38) !important;
-  --line: rgba(216, 180, 111, .28) !important;
-  --panel: rgba(29, 33, 30, .96) !important;
-  --surface: rgba(39, 43, 39, .78) !important;
-  --navy: #f4efe4 !important;
-  --muted: #bbb8ad !important;
-  --teal: #9ed6bd !important;
-  --teal-dark: #d8b46f !important;
-  --accent: #efff4f !important;
-  color: #f4efe4 !important;
+/* All public routes use the same shell geometry. Home and PDF editor keep
+   their intentionally denser inner grids; every other public page fills the
+   shared shell without inheriting the legacy sidebar gutter or an extra
+   nested width subtraction. */
+.revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding: 42px 0 44px !important;
+  background: transparent !important;
 }
 
-.design2-public-shell:not(.revamped-shell) .topbar {
-  background: rgba(244, 241, 231, .97) !important;
-  border-color: rgba(216, 180, 111, .6) !important;
-  color: #262923 !important;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, .2) !important;
+.revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap > :where(.design2-page, .design2-tool-page) {
+  width: min(1240px, calc(100% - 7vw)) !important;
+  max-width: 1240px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
 }
 
-.design2-public-shell:not(.revamped-shell) .topbar-brand .brand-copy,
-.design2-public-shell:not(.revamped-shell) .topbar-title {
-  color: #252b27 !important;
+.revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .breadcrumb-wrap {
+  width: min(1240px, calc(100% - 7vw)) !important;
+  max-width: 1240px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
 }
 
-.design2-public-shell:not(.revamped-shell) .topbar-brand-subtitle {
-  color: #777a72 !important;
-}
+@media (max-width: 680px) {
+  .revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap {
+    padding: 30px 0 28px !important;
+  }
 
-.design2-public-shell:not(.revamped-shell) .topbar-menu-button {
-  color: #4c514b !important;
-  background: #eeece5 !important;
-  border-color: rgba(25, 30, 29, .15) !important;
-}
-
-.design2-public-shell:not(.revamped-shell) .topbar-menu-button:hover,
-.design2-public-shell:not(.revamped-shell) .topbar-menu-button:focus-visible,
-.design2-public-shell:not(.revamped-shell) .topbar-menu-button[aria-expanded="true"] {
-  color: #252b27 !important;
-  background: #e9f7b0 !important;
-  border-color: rgba(25, 30, 29, .3) !important;
-}
-
-.design2-public-shell:not(.revamped-shell) .topbar-status,
-.design2-public-shell:not(.revamped-shell) .agent-access-timer {
-  color: #666963 !important;
-  background: rgba(244, 241, 231, .55) !important;
-  border-color: rgba(25, 30, 29, .14) !important;
-}
-
-.design2-public-shell:not(.revamped-shell) .topbar-status.connected,
-.design2-public-shell:not(.revamped-shell) .agent-access-timer.admin {
-  color: #19745f !important;
-  background: rgba(224, 247, 238, .76) !important;
-  border-color: rgba(69, 189, 150, .42) !important;
-}
-
-.design2-public-shell:not(.revamped-shell) .topbar-status:hover,
-.design2-public-shell:not(.revamped-shell) .agent-access-timer:hover {
-  color: #252b27 !important;
-  background: #f5edc9 !important;
-  border-color: rgba(216, 180, 111, .72) !important;
-}
-
-.design2-public-shell:not(.revamped-shell) .app-footer {
-  background: linear-gradient(135deg, rgba(244, 241, 231, .98), rgba(221, 208, 168, .98)) !important;
-  border-color: rgba(216, 180, 111, .55) !important;
-  color: #343630 !important;
-}
-
-.design2-public-shell:not(.revamped-shell) .app-footer a,
-.design2-public-shell:not(.revamped-shell) .app-footer button,
-.design2-public-shell:not(.revamped-shell) .app-footer p,
-.design2-public-shell:not(.revamped-shell) .app-footer span {
-  color: #45483f !important;
+  .revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap > :where(.design2-page, .design2-tool-page),
+  .revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .breadcrumb-wrap {
+    width: calc(100% - 24px) !important;
+    max-width: none !important;
+    margin-left: 12px !important;
+    margin-right: 12px !important;
+  }
 }
 
 /* Mock API: replace the older blue panel tokens and nested surfaces. */

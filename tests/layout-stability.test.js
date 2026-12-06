@@ -61,18 +61,20 @@ test("homepage hamburger keeps the logo anchored and exposes its drawer state", 
   const styles = await read("styles/globals.css");
 
   assert.match(shell, /import \{ WorkspaceTopbar \} from "\.\/workspace-topbar\.jsx"/);
-  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{publicPage\}/);
   assert.doesNotMatch(shell, /<header className="topbar"/);
   assert.match(topbar, /className="topbar-menu-button"[^>]*aria-label=\{menuLabel\}[^>]*aria-controls="app-sidebar"[^>]*aria-expanded=\{menuExpanded\}/);
   assert.match(topbar, /<div className="topbar-leading">[\s\S]*className="topbar-menu-button"[\s\S]*className="topbar-brand"/);
   assert.match(topbar, /className="topbar-brand" aria-label="NativeMedia Agent home"/);
-  assert.match(shell, /className=\{`mobile-scrim \$\{mobileOpen \|\| homeNavigationOpen \|\| \(pdfWorkspacePage && !sidebarHidden\) \? "visible" : ""\}`\} onClick=\{closeNavigation\}/);
+  assert.match(shell, /className=\{`mobile-scrim \$\{publicMenuOpen \? "visible" : ""\}`\} onClick=\{closeNavigation\}/);
   assert.match(shell, /const closeNavigation = \(\) => \{[\s\S]*?setMobileOpen\(false\);[\s\S]*?setHomeNavigationOpen\(false\);[\s\S]*?setHomeHeaderMenu\(null\);/);
   assert.match(styles, /\.home-page-shell \.topbar-leading \{[\s\S]*?flex: 0 0 auto;/);
   assert.match(styles, /\.home-page-shell \.topbar-leading \.topbar-brand \{[\s\S]*?margin-left: 0;/);
   assert.match(shell, /const revampedPage = homePage \|\| pdfWorkspacePage/);
-  assert.match(shell, /const shellSidebarHidden = pdfWorkspacePage \|\| \(homePage && !mobileViewport && !homeNavigationOpen\) \|\| \(!revampedPage && sidebarHidden\)/);
-  assert.match(shell, /\$\{revampedPage \? "revamped-shell" : ""\}/);
+  assert.match(shell, /const publicPage = !adminPage/);
+  assert.match(shell, /const publicMenuOpen = mobileViewport \? mobileOpen : publicDesktopMenuOpen/);
+  assert.match(shell, /const shellSidebarHidden = publicPage[\s\S]*?publicDesktopMenuOpen/);
+  assert.match(shell, /\$\{publicPage \? "revamped-shell" : ""\}/);
 });
 
 test("homepage Tools and Resources menus open on hover and close outside their menu surface", async () => {
@@ -367,7 +369,7 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(shell, /const \[sidebarHidden, setSidebarHidden\] = useState\(true\)/);
   assert.match(shell, /pdfWorkspacePage \? "pdf-editor-page-shell"/);
   assert.match(shell, /revampedPage && <div className="home-announcement"/);
-  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{publicPage\}/);
   assert.match(shell, /setSidebarHidden\(true\)/);
   assert.match(styles, /\.pdf-editor-page-shell \{[\s\S]*--pdf-lime: #efff59/);
   assert.match(styles, /\.pdf-editor-page-shell \.topbar \{[\s\S]*position: sticky/);
@@ -386,7 +388,7 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(styles, /\.pdf-editor-page-shell \.page-heading \.section-kicker \.kicker-line,[\s\S]*?\.pdf-capacity-note svg \{[\s\S]*background: #d3b071 !important;[\s\S]*color: #d3b071 !important/);
   assert.match(styles, /\.revamped-shell \.topbar \{[\s\S]*position: sticky !important;[\s\S]*width: min\(1240px, calc\(100% - 7vw\)\) !important/);
   assert.match(styles, /\.revamped-shell \.sidebar \{[\s\S]*position: fixed !important;[\s\S]*background: linear-gradient\(155deg, rgba\(59, 56, 43, \.99\), rgba\(38, 37, 30, \.99\)\) !important/);
-  assert.match(styles, /\.revamped-shell\.home-menu-open \.sidebar,[\s\S]*\.revamped-shell\.pdf-menu-open \.sidebar \{[\s\S]*transform: translateX\(0\) !important/);
+  assert.match(styles, /\.revamped-shell\.home-menu-open \.sidebar,[\s\S]*\.revamped-shell\.pdf-menu-open \.sidebar,[\s\S]*\.revamped-shell\.public-menu-open \.sidebar \{[\s\S]*transform: translateX\(0\) !important/);
   assert.match(styles, /\.revamped-shell \.app-footer \{[\s\S]*width: min\(1240px, calc\(100% - 7vw\)\) !important[\s\S]*background: rgba\(247, 245, 239, \.97\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell \{[\s\S]*--pdf-bg: #1b1c18 !important[\s\S]*--pdf-surface: #292a24 !important[\s\S]*--pdf-gold: #d3b071 !important/);
   assert.match(styles, /\.pdf-editor-page-shell::before \{[\s\S]*background: transparent !important/);
@@ -405,6 +407,22 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(pdfEditor, /<AdsterraNativeBanner \/>/);
   assert.match(placement, /responsive: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
   assert.match(placement, /secondary: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
+});
+
+test("public routes share one shell chrome and secondary content grid", async () => {
+  const shell = await read("components/app-shell.jsx");
+  const design2Page = await read("components/design2-page.jsx");
+  const toolPage = await read("components/tool-page.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.match(shell, /const publicPage = !adminPage/);
+  assert.match(shell, /showWorkspaceNavigation=\{publicPage\}/);
+  assert.match(shell, /className=\{`mobile-scrim \$\{publicMenuOpen \? "visible" : ""\}`\}/);
+  assert.match(styles, /\.revamped-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.content-wrap/);
+  assert.match(styles, /\.revamped-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.breadcrumb-wrap/);
+  assert.doesNotMatch(styles, /\.design2-public-shell:not\(\.revamped-shell\)/);
+  assert.doesNotMatch(design2Page, /\.app-shell:has\(\.design2-page\) \.topbar/);
+  assert.doesNotMatch(toolPage, /\.app-shell:has\(\.design2-tool-page\) \.topbar/);
 });
 
 test("revamped PDF zoom controls do not inherit the legacy white toolbar buttons", async () => {
@@ -550,7 +568,7 @@ test("homepage and PDF editor use one canonical revamped topbar contract", async
   const topbar = await read("components/workspace-topbar.jsx");
   const styles = await read("styles/globals.css");
 
-  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{revampedPage\}/);
+  assert.match(shell, /<WorkspaceTopbar[\s\S]*showWorkspaceNavigation=\{publicPage\}/);
   assert.match(topbar, /return <header className="topbar"/);
   assert.match(styles, /Canonical shared workspace topbar/);
   assert.match(styles, /\.revamped-shell \{[\s\S]*?--home-font-sans: "DM Sans"[\s\S]*?--home-font-mono: "DM Mono"[\s\S]*?--home-font-display: "Instrument Serif"[\s\S]*?font-family: var\(--home-font-sans\) !important;/);

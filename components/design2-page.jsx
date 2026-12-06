@@ -29,33 +29,6 @@ export function Design2PageStyles() {
       background: transparent !important;
     }
 
-    .app-shell:has(.design2-page) .topbar {
-      background: rgba(244, 241, 231, 0.97) !important;
-      border-color: rgba(216, 180, 111, 0.6) !important;
-      color: #262923 !important;
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.2) !important;
-    }
-
-    .app-shell:has(.design2-page) .topbar a,
-    .app-shell:has(.design2-page) .topbar button,
-    .app-shell:has(.design2-page) .topbar-brand-subtitle,
-    .app-shell:has(.design2-page) .topbar-actions {
-      color: #343630 !important;
-    }
-
-    .app-shell:has(.design2-page) .app-footer {
-      background: rgba(244, 241, 231, 0.98) !important;
-      border-color: rgba(216, 180, 111, 0.55) !important;
-      color: #343630 !important;
-    }
-
-    .app-shell:has(.design2-page) .app-footer a,
-    .app-shell:has(.design2-page) .app-footer button,
-    .app-shell:has(.design2-page) .app-footer p,
-    .app-shell:has(.design2-page) .app-footer span {
-      color: #45483f !important;
-    }
-
     .design2-page {
       width: min(1240px, calc(100% - 7vw));
       margin: 0 auto;

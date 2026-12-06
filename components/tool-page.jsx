@@ -44,26 +44,6 @@ export function NonPdfDesign2Styles() {
       background: #0b1719 !important;
     }
     .app-shell:has(.design2-tool-page) .content-wrap { background: transparent !important; }
-    .app-shell:has(.design2-tool-page) .topbar {
-      background: rgba(244, 241, 231, 0.97) !important;
-      border-color: rgba(216, 180, 111, 0.6) !important;
-      color: #262923 !important;
-      box-shadow: 0 18px 50px rgba(0, 0, 0, .2) !important;
-    }
-    .app-shell:has(.design2-tool-page) .topbar a,
-    .app-shell:has(.design2-tool-page) .topbar button,
-    .app-shell:has(.design2-tool-page) .topbar-brand-subtitle,
-    .app-shell:has(.design2-tool-page) .topbar-actions { color: #343630 !important; }
-    .app-shell:has(.design2-tool-page) .app-footer {
-      background: rgba(244, 241, 231, .98) !important;
-      border-color: rgba(216, 180, 111, .55) !important;
-      color: #343630 !important;
-    }
-    .app-shell:has(.design2-tool-page) .app-footer a,
-    .app-shell:has(.design2-tool-page) .app-footer button,
-    .app-shell:has(.design2-tool-page) .app-footer p,
-    .app-shell:has(.design2-tool-page) .app-footer span { color: #45483f !important; }
-
     .design2-tool-page {
       --tool2-ink: #f4f0e7;
       --tool2-muted: #c5c5b9;
