@@ -7698,6 +7698,14 @@ body { font-size: 14px; }
 .revamped-shell .home-topbar-dropdown a:focus-visible { background: #e9f7b0 !important; }
 .revamped-shell .home-topbar-dropdown strong { color: #252b27 !important; font-size: 11px !important; }
 .revamped-shell .home-topbar-dropdown small { color: #71766d !important; font-size: 9px !important; line-height: 1.35 !important; }
+.revamped-shell .home-topbar-dropdown a:hover strong,
+.revamped-shell .home-topbar-dropdown a:focus-visible strong,
+.revamped-shell .home-topbar-dropdown a:hover small,
+.revamped-shell .home-topbar-dropdown a:focus-visible small,
+.revamped-shell .home-topbar-dropdown a:hover svg,
+.revamped-shell .home-topbar-dropdown a:focus-visible svg {
+  color: #1d261b !important;
+}
 .revamped-shell .home-topbar-dropdown-group + .home-topbar-dropdown-group { margin-top: 14px !important; }
 .revamped-shell .home-topbar-dropdown-group h4 { color: #767a71 !important; }
 

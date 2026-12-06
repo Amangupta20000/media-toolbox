@@ -91,6 +91,13 @@ test("homepage Tools and Resources menus open on hover and close outside their m
   assert.match(styles, /\.revamped-shell \.home-topbar-menu::after \{[\s\S]*top: 100%;[\s\S]*height: 13px;/);
 });
 
+test("homepage tool-menu hover keeps title and supporting text readable", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /\.revamped-shell \.home-topbar-dropdown a:hover strong,[\s\S]*?\.revamped-shell \.home-topbar-dropdown a:hover small,[\s\S]*?color: #1d261b !important;/);
+  assert.match(styles, /\.revamped-shell \.home-topbar-dropdown a:focus-visible strong,[\s\S]*?\.revamped-shell \.home-topbar-dropdown a:focus-visible small,[\s\S]*?\.revamped-shell \.home-topbar-dropdown a:focus-visible svg/);
+});
+
 test("homepage hamburger drawer uses the warm homepage palette", async () => {
   const styles = await read("styles/globals.css");
 
