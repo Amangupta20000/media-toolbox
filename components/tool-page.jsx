@@ -128,28 +128,23 @@ export function NonPdfDesign2Styles() {
       margin: 0 !important;
       padding: 5px;
       overflow-x: auto;
-      background: rgba(23, 29, 26, .9);
-      border: 1px solid var(--tool2-line);
+      background:
+        radial-gradient(ellipse 130% 180% at 50% 0%, rgba(183, 137, 62, .18) 0%, rgba(110, 80, 36, .08) 32%, transparent 72%),
+        linear-gradient(145deg, rgba(16, 21, 19, .98), rgba(16, 21, 19, .96));
+      border: 1px solid rgba(211, 176, 113, .55);
       border-radius: 999px;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+      box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .05), 0 8px 20px rgba(0, 0, 0, .2);
     }
     .design2-tool-page .tool-view-tabs button {
       min-width: 108px;
       min-height: 38px;
       padding: 0 17px;
-      color: var(--tool2-muted);
-      background: transparent;
       border: 1px solid transparent;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
       white-space: nowrap;
-      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
     }
-    .design2-tool-page .tool-view-tabs button:hover,
-    .design2-tool-page .tool-view-tabs button:focus-visible { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); transform: translateY(-1px); }
-    .design2-tool-page .tool-view-tabs button.active { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); box-shadow: 0 7px 15px rgba(239,255,89,.14); }
-    .design2-tool-page .tool-view-tabs button:disabled { color: #737b73; background: transparent; border-color: transparent; opacity: .55; transform: none; }
 
     .design2-tool-page .tool-quick-start,
     .design2-tool-page .capability-strip,

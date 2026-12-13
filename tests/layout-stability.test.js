@@ -111,6 +111,35 @@ test("homepage tool-menu hover keeps title and supporting text readable", async 
   assert.match(styles, /\.revamped-shell \.home-topbar-dropdown a:focus-visible strong,[\s\S]*?\.revamped-shell \.home-topbar-dropdown a:focus-visible small,[\s\S]*?\.revamped-shell \.home-topbar-dropdown a:focus-visible svg/);
 });
 
+test("Design 2 topbar menu triggers have no default button fill", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.home-topbar-trigger,[\s\S]*?background-color: transparent !important;[\s\S]*?border-color: transparent !important;[\s\S]*?box-shadow: none !important;/);
+});
+
+test("Design 2 topbar dropdown keeps its surface and item text readable", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.home-topbar-dropdown \{[\s\S]*?radial-gradient\(ellipse at 50% 46%, rgba\(211, 176, 113, \.16\)/);
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.home-topbar-dropdown::before \{[\s\S]*?background: #25261f !important;/);
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.home-topbar-dropdown a small \{[\s\S]*?color: #b7b1a3 !important;/);
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.home-topbar-dropdown a:hover,[\s\S]*?background: #efff59 !important;/);
+});
+
+test("Design 2 compare-modes link is readable", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.home-panel-link \{[\s\S]*?font-size: clamp\(13px, 1vw, 15px\) !important;[\s\S]*?line-height: 1\.2 !important;/);
+});
+
+test("homepage recommended tools keeps the dark Design 2 theme", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /\.home-page-shell \.home-recommended \{\n  background:\n    radial-gradient\(ellipse at 50% 46%, rgba\(211, 176, 113, \.17\)/);
+  assert.match(styles, /\.home-page-shell \.home-recommended-card \{\n  background: rgba\(16, 21, 19, \.82\) !important;\n  border-color: rgba\(211, 176, 113, \.32\) !important;\n\}/);
+  assert.match(styles, /\.home-page-shell \.home-recommended-card\[data-virtual-card\]\[data-relative="0"\] \{\n  background: linear-gradient\(145deg, rgba\(30, 38, 31, \.98\)/);
+});
+
 test("homepage hamburger drawer uses the warm homepage palette", async () => {
   const styles = await read("styles/globals.css");
 
@@ -242,7 +271,8 @@ test("all shared helpful guides use the reusable Design 2 visual system", async 
   assert.match(toolPage, /\.design2-tool-page \.design2-guide-content::before\s*\{[\s\S]*?display: none !important;/);
   assert.doesNotMatch(styles, /\.design2-guide-content\s*\{[^}]*radial-gradient\(ellipse at 50% 46%, rgba\(211, 176, 113/);
   assert.doesNotMatch(toolPage, /\.design2-tool-page \.design2-guide-content\s*\{[^}]*radial-gradient\(ellipse at 50% 46%, rgba\(211,176,113/);
-  assert.match(styles, /\.design2-guide-content \.tool-seo-related-link:hover,[\s\S]*?color: var\(--guide-lime\) !important/);
+  assert.match(styles, /\.design2-guide-content \.tool-seo-related-link:hover,[\s\S]*?color: #25291f !important[\s\S]*?background: var\(--guide-lime\) !important/);
+  assert.match(styles, /\.design2-guide-content \.tool-seo-related-link:hover :is\(strong, small, span:last-child\),[\s\S]*?color: #25291f !important[\s\S]*?-webkit-text-fill-color: #25291f !important/);
   assert.match(styles, /\.design2-guide-content \.tool-seo-faq-question svg \{ color: var\(--guide-gold\) !important; \}/);
   assert.match(styles, /@media \(max-width: 780px\) \{[\s\S]*?\.design2-guide-content \{ padding: 20px !important/);
 });
@@ -533,6 +563,19 @@ test("PDF editor view tabs use the warm palette in inactive and active states", 
   assert.match(styles, /\.pdf-editor-page-shell \.tool-seo-content \.section-kicker \.kicker-line \{[\s\S]*background: #d3b071 !important/);
 });
 
+test("shared non-PDF view tabs keep hover distinct from the active state", async () => {
+  const toolPage = await read("components/tool-page.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.match(toolPage, /<ToolViewTabs value=\{activeView\} onChange=\{setActiveView\}/);
+  assert.match(styles, /Shared Design 2 tab contract[\s\S]*?\.tool-page-layout \.tool-view-tabs\.tool-view-tabs[\s\S]*?rgba\(183, 137, 62, \.18\)/);
+  const hoverRule = styles.match(/html body \.app-shell \.tool-page-layout \.tool-view-tabs\.tool-view-tabs button:hover:not\(:disabled\)[\s\S]*?\n\}/)?.[0] ?? "";
+  const activeRule = styles.match(/html body \.app-shell \.tool-page-layout \.tool-view-tabs\.tool-view-tabs button\.active[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(hoverRule, /background: rgba\(235, 250, 86, \.12\) !important;/);
+  assert.match(activeRule, /background: #ebfa56 !important;/);
+  assert.doesNotMatch(hoverRule, /background: #ebfa56 !important;/);
+});
+
 test("PDF processing options keep the comparison table in the warm palette", async () => {
   const styles = await read("styles/globals.css");
 
@@ -581,6 +624,8 @@ test("all public processing-location cards share the readable Design 2 selected 
   assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.unavailable:not\(\.selected\) \{[\s\S]*?opacity: \.58 !important;/);
   assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected:hover:not\(:disabled\),[\s\S]*?background: #efff59 !important;[\s\S]*?transform: none !important;/);
   assert.doesNotMatch(styles, /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) :is\([\s\S]*?\.processing-mode-option:hover:not\(:disabled\)/);
+  assert.match(styles, /ProcessingMode is shared by every tool[\s\S]*?body \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 62% 125% at 50% 50%, rgba\(183, 137, 62, \.24\)/);
+  assert.match(styles, /ProcessingMode is shared by every tool[\s\S]*?body \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
 });
 
 test("public file-picker actions keep readable contrast in Design 2", async () => {
@@ -674,4 +719,21 @@ test("homepage and PDF editor use one canonical revamped topbar contract", async
   assert.match(styles, /\.revamped-shell \.topbar-brand \{[\s\S]*?grid-template-columns: 48px minmax\(0, 1fr\) !important;[\s\S]*?min-width: 265px !important;/);
   assert.match(styles, /\.revamped-shell \.topbar-menu-button \{[\s\S]*?width: 36px !important;[\s\S]*?height: 36px !important;/);
   assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*?\.revamped-shell \.topbar \{[\s\S]*?width: calc\(100% - 24px\) !important;[\s\S]*?height: 64px !important;/);
+});
+
+test("common controls, footer, and ad shells keep one authoritative Design 2 contract", async () => {
+  const styles = await read("styles/globals.css");
+  const contractStart = styles.lastIndexOf("Shared Design 2 common component contract");
+
+  assert.ok(contractStart >= 0, "the shared Design 2 contract should be the final common-component layer");
+  const contract = styles.slice(contractStart);
+
+  assert.match(contract, /html body \.app-shell \.app-footer/);
+  assert.match(contract, /background: linear-gradient\(145deg, rgba\(29, 33, 30, \.97\), rgba\(16, 21, 19, \.99\)\) !important/);
+  assert.match(contract, /color: #f4efe4 !important/);
+  assert.match(contract, /background: #efff59 !important/);
+  assert.match(contract, /\.app-footer-start-link:hover/);
+  assert.match(contract, /\.adsterra-standard-ad, \.adsterra-native-ad/);
+  assert.doesNotMatch(contract, /rgba\(247,\s*245,\s*239/);
+  assert.doesNotMatch(contract, /#9ed6bd;/);
 });

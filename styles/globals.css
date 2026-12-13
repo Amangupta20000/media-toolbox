@@ -4183,17 +4183,23 @@ body { font-size: 14px; }
 }
 .home-page-shell .adsterra-standard-ad-label { color: #b9bab0 !important; }
 .home-page-shell .home-recommended {
-  background: rgba(239, 255, 89, .56) !important;
-  border-color: rgba(255, 255, 255, .19) !important;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(211, 176, 113, .17), transparent 40%),
+    radial-gradient(ellipse at 8% 8%, rgba(158, 213, 193, .07), transparent 30%),
+    linear-gradient(145deg, rgba(16, 21, 19, .96), rgba(20, 26, 23, .96) 52%, rgba(16, 21, 19, .96)) !important;
+  border-color: rgba(211, 176, 113, .42) !important;
 }
 .home-page-shell .home-recommended .home-section-heading h2,
 .home-page-shell .home-category-card strong,
 .home-page-shell .home-process-card strong,
 .home-page-shell .home-guide-banner strong { font-family: "Instrument Serif", Georgia, "Times New Roman", serif; }
-.home-page-shell .home-recommended-card { background: linear-gradient(145deg, rgba(255, 255, 255, .13), rgba(239, 255, 89, .84)) !important; }
+.home-page-shell .home-recommended-card {
+  background: rgba(16, 21, 19, .82) !important;
+  border-color: rgba(211, 176, 113, .32) !important;
+}
 .home-page-shell .home-recommended-card[data-virtual-card][data-relative="0"] {
-  background: linear-gradient(145deg, #efff59, #101513 78%) !important;
-  border-color: rgba(235, 250, 86, .42) !important;
+  background: linear-gradient(145deg, rgba(30, 38, 31, .98), rgba(16, 21, 19, .98) 78%) !important;
+  border-color: rgba(235, 250, 86, .52) !important;
   box-shadow: 0 18px 30px rgba(0, 0, 0, .28);
   isolation: isolate;
   z-index: 4 !important;
@@ -9463,10 +9469,15 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
 }
 .design2-guide-content .tool-seo-related-link:hover,
 .design2-guide-content .tool-seo-related-link:focus-visible {
-  color: var(--guide-lime) !important;
-  background: rgba(239, 255, 89, .08) !important;
-  border-color: rgba(239, 255, 89, .48) !important;
+  color: #25291f !important;
+  background: var(--guide-lime) !important;
+  border-color: var(--guide-lime) !important;
   transform: translateY(-2px);
+}
+.design2-guide-content .tool-seo-related-link:hover :is(strong, small, span:last-child),
+.design2-guide-content .tool-seo-related-link:focus-visible :is(strong, small, span:last-child) {
+  color: #25291f !important;
+  -webkit-text-fill-color: #25291f !important;
 }
 .design2-guide-content .tool-seo-related-link small { color: var(--guide-subtle) !important; }
 .design2-guide-content .tool-seo-related-link > span:last-child { color: var(--guide-gold) !important; }
@@ -10830,6 +10841,15 @@ body .app-shell.design2-public-shell :where(
   -webkit-text-fill-color: #efff59 !important;
 }
 
+/* Keep the mode comparison affordance readable at the bottom of the
+ * workspace card. The shared homepage typography previously reduced this
+ * text to the compact mono scale used by metadata labels. */
+body .app-shell.design2-public-shell .home-panel-link {
+  font-size: clamp(13px, 1vw, 15px) !important;
+  line-height: 1.2 !important;
+  letter-spacing: .04em !important;
+}
+
 /* Browser/local guide uses the Design 2 surface as its default, not the old
  * light guide palette. Keep the guide self-contained so it cannot regress
  * when the page is rendered without a data-theme attribute. */
@@ -11112,6 +11132,10 @@ body .app-shell.design2-public-shell :where(
 
 .app-shell.design2-public-shell .home-topbar-trigger {
   color: #bbb8ad !important;
+  appearance: none !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 
 .app-shell.design2-public-shell .home-topbar-trigger:hover,
@@ -11735,4 +11759,482 @@ body .app-shell.design2-public-shell .processing-options-note svg {
   body .app-shell.design2-public-shell .processing-format-table {
     min-width: 660px !important;
   }
+}
+
+/* Final Design 2 topbar contract: menu triggers stay part of the chrome,
+   while the floating menu carries the visible surface and contrast. */
+body .app-shell.design2-public-shell .home-topbar-trigger,
+body .app-shell.design2-public-shell .home-topbar-trigger:hover,
+body .app-shell.design2-public-shell .home-topbar-trigger:focus-visible,
+body .app-shell.design2-public-shell .home-topbar-trigger[aria-expanded="true"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  color: #d0cbbf !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-trigger:hover,
+body .app-shell.design2-public-shell .home-topbar-trigger:focus-visible,
+body .app-shell.design2-public-shell .home-topbar-trigger[aria-expanded="true"] {
+  color: #f4efe4 !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-dropdown {
+  color: #f4efe4 !important;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(211, 176, 113, .16), transparent 58%),
+    linear-gradient(145deg, #25261f, #161a18) !important;
+  border-color: rgba(211, 176, 113, .58) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .42) !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-dropdown::before {
+  background: #25261f !important;
+  border-top-color: rgba(211, 176, 113, .58) !important;
+  border-left-color: rgba(211, 176, 113, .58) !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-dropdown-group h4 {
+  color: #d3b071 !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-dropdown a,
+body .app-shell.design2-public-shell .home-topbar-dropdown a strong {
+  color: #f4efe4 !important;
+  -webkit-text-fill-color: #f4efe4 !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-dropdown a small {
+  color: #b7b1a3 !important;
+  -webkit-text-fill-color: #b7b1a3 !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-dropdown a:hover,
+body .app-shell.design2-public-shell .home-topbar-dropdown a:focus-visible {
+  color: #25291f !important;
+  background: #efff59 !important;
+}
+
+body .app-shell.design2-public-shell .home-topbar-dropdown a:hover strong,
+body .app-shell.design2-public-shell .home-topbar-dropdown a:focus-visible strong,
+body .app-shell.design2-public-shell .home-topbar-dropdown a:hover small,
+body .app-shell.design2-public-shell .home-topbar-dropdown a:focus-visible small,
+body .app-shell.design2-public-shell .home-topbar-dropdown a:hover svg,
+body .app-shell.design2-public-shell .home-topbar-dropdown a:focus-visible svg {
+  color: #25291f !important;
+  -webkit-text-fill-color: #25291f !important;
+}
+
+/*
+ * ProcessingMode is shared by every tool. Keep its visual contract on the
+ * component itself so a tool shell or a legacy page rule cannot reintroduce
+ * the blue palette or make a selected unavailable mode unreadable.
+ */
+body .processing-mode {
+  position: relative !important;
+  z-index: 1 !important;
+  min-height: 0 !important;
+  margin: 0 0 18px !important;
+  padding: 20px !important;
+  overflow: visible !important;
+  color: #f4efe4 !important;
+  background:
+    radial-gradient(ellipse 62% 125% at 50% 50%, rgba(183, 137, 62, .24), transparent 66%),
+    linear-gradient(145deg, rgba(16, 21, 19, .98), rgba(16, 21, 19, .96)) !important;
+  border: 1px solid rgba(211, 176, 113, .46) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, .2) !important;
+}
+
+body .processing-mode-heading,
+body .processing-mode-heading span,
+body .processing-mode-current,
+body .processing-mode-current strong {
+  color: #f4efe4 !important;
+  -webkit-text-fill-color: #f4efe4 !important;
+}
+
+body .processing-mode-heading > span,
+body .processing-mode-heading > span svg {
+  color: #9ed6bd !important;
+  -webkit-text-fill-color: #9ed6bd !important;
+}
+
+body .processing-mode-current {
+  color: #b7b1a3 !important;
+  -webkit-text-fill-color: #b7b1a3 !important;
+}
+
+body .processing-mode-current strong {
+  color: #f4efe4 !important;
+  -webkit-text-fill-color: #f4efe4 !important;
+}
+
+body .processing-mode-current button,
+body .processing-mode-help,
+body .processing-mode-help a {
+  color: #9ed6bd !important;
+  -webkit-text-fill-color: #9ed6bd !important;
+}
+
+body .processing-mode-options {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)) !important;
+  gap: 14px !important;
+}
+
+body .processing-mode-option,
+body .processing-mode-option:hover,
+body .processing-mode-option:focus-visible {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  min-width: 0 !important;
+  min-height: 72px !important;
+  padding: 16px !important;
+  color: #d0cbbf !important;
+  background: rgba(16, 21, 19, .72) !important;
+  border: 1px solid rgba(216, 180, 111, .35) !important;
+  border-radius: 18px !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: #d0cbbf !important;
+  transform: none !important;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease !important;
+}
+
+body .processing-mode-option:not(.selected):not(:disabled):hover,
+body .processing-mode-option:not(.selected):not(:disabled):focus-visible {
+  color: #fff8e9 !important;
+  background: rgba(216, 180, 111, .16) !important;
+  border-color: #d8b46f !important;
+  -webkit-text-fill-color: #fff8e9 !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .18) !important;
+  transform: translateY(-1px) !important;
+}
+
+body .processing-mode-option > svg {
+  flex: 0 0 auto !important;
+  color: #9ed6bd !important;
+  -webkit-text-fill-color: #9ed6bd !important;
+}
+
+body .processing-mode-option > span {
+  min-width: 0 !important;
+  color: #f4efe4 !important;
+}
+
+body .processing-mode-option > span strong {
+  color: #f4efe4 !important;
+  -webkit-text-fill-color: #f4efe4 !important;
+}
+
+body .processing-mode-option > span small {
+  color: #b7b1a3 !important;
+  -webkit-text-fill-color: #b7b1a3 !important;
+}
+
+body .processing-mode-option > em {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  color: #d8b46f !important;
+  -webkit-text-fill-color: #d8b46f !important;
+}
+
+body .processing-mode-option.selected,
+body .processing-mode-option.selected:hover,
+body .processing-mode-option.selected:focus-visible,
+body .processing-mode-option.selected:disabled {
+  color: #25291f !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: #25291f !important;
+  transform: none !important;
+}
+
+body .processing-mode-option.selected > svg,
+body .processing-mode-option.selected > span,
+body .processing-mode-option.selected > span strong,
+body .processing-mode-option.selected > span small,
+body .processing-mode-option.selected > em {
+  color: #25291f !important;
+  -webkit-text-fill-color: #25291f !important;
+  opacity: 1 !important;
+}
+
+body .processing-mode-option.unavailable:not(.selected) {
+  opacity: .58 !important;
+}
+
+/* Shared Design 2 tab contract: the active tab is the only solid lime tab;
+   hover/focus uses a restrained wash so every tool matches PDF editor. */
+html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs,
+html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs {
+  background:
+    radial-gradient(ellipse 130% 180% at 50% 0%, rgba(183, 137, 62, .18) 0%, rgba(110, 80, 36, .08) 32%, transparent 72%),
+    linear-gradient(145deg, rgba(16, 21, 19, .98), rgba(16, 21, 19, .96)) !important;
+  border-color: rgba(211, 176, 113, .55) !important;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .05), 0 8px 20px rgba(0, 0, 0, .2) !important;
+}
+
+html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button,
+html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button {
+  color: #b7b1a3 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transition: color .18s ease, background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:hover:not(:disabled),
+html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:focus-visible:not(:disabled),
+html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:hover:not(:disabled),
+html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:focus-visible:not(:disabled) {
+  color: #f4f0e7 !important;
+  background: rgba(235, 250, 86, .12) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 1px rgba(235, 250, 86, .24) !important;
+  transform: translateY(-1px);
+}
+
+html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button.active,
+html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button.active {
+  color: #20271c !important;
+  background: #ebfa56 !important;
+  border-color: #d3b071 !important;
+  box-shadow: 0 6px 15px rgba(166, 145, 47, .2) !important;
+}
+
+html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:active:not(:disabled),
+html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:active:not(:disabled) {
+  transform: translateY(0) scale(.98);
+}
+
+html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:disabled,
+html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:disabled {
+  color: #737b73 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  opacity: .55;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button,
+  html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button {
+    transition: none;
+  }
+
+  html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:hover:not(:disabled),
+  html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:focus-visible:not(:disabled),
+  html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:active:not(:disabled),
+  html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:hover:not(:disabled),
+  html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:focus-visible:not(:disabled),
+  html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (max-width: 680px) {
+  body .processing-mode {
+    padding: 16px !important;
+    border-radius: 20px !important;
+  }
+
+  body .processing-mode-options {
+    grid-template-columns: 1fr !important;
+  }
+
+  body .processing-mode-option {
+    min-height: 64px !important;
+    padding: 14px !important;
+  }
+}
+
+/* Shared Design 2 common component contract.
+   Keep common controls, footer, and ad shells identical on every route. */
+html body .app-shell .app-footer {
+  color: #f4efe4 !important;
+  background: linear-gradient(145deg, rgba(29, 33, 30, .97), rgba(16, 21, 19, .99)) !important;
+  border: 1px solid rgba(216, 180, 111, .46) !important;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, .32) !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell .app-footer :is(
+  .app-footer-brand-link,
+  .app-footer-brand-link strong,
+  .app-footer-link-group a,
+  .app-footer-utility a,
+  .app-footer-utility button
+) {
+  color: #f4efe4 !important;
+  -webkit-text-fill-color: #f4efe4 !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell .app-footer :is(
+  .app-footer-brand p,
+  .app-footer-start p
+) {
+  color: #c8c4b8 !important;
+  -webkit-text-fill-color: #c8c4b8 !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell .app-footer :is(
+  .app-footer-brand-note,
+  .app-footer-link-group h3,
+  .app-footer-start h3,
+  .app-footer-copyright
+) {
+  color: #d8b46f !important;
+  -webkit-text-fill-color: #d8b46f !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell .app-footer :is(.app-footer-start, .app-footer-bottom) {
+  border-color: rgba(216, 180, 111, .32) !important;
+}
+
+html body .app-shell .app-footer :is(
+  .app-footer-brand-link:hover,
+  .app-footer-brand-link:focus-visible,
+  .app-footer-link-group a:hover,
+  .app-footer-link-group a:focus-visible,
+  .app-footer-utility a:hover,
+  .app-footer-utility a:focus-visible,
+  .app-footer-utility button:hover,
+  .app-footer-utility button:focus-visible
+) {
+  color: #efff59 !important;
+  -webkit-text-fill-color: #efff59 !important;
+}
+
+html body .app-shell .app-footer .app-footer-start-link {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 10px 24px rgba(166, 145, 47, .22) !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell .app-footer .app-footer-start-link:hover,
+html body .app-shell .app-footer .app-footer-start-link:focus-visible {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #f8ff91 !important;
+  border-color: #f8ff91 !important;
+  transform: translateY(-1px);
+}
+
+html body .app-shell :is(.primary-button, .mock-send-button) {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #efff59 !important;
+  border-color: rgba(216, 180, 111, .72) !important;
+  box-shadow: 0 10px 24px rgba(166, 145, 47, .22) !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell :is(.primary-button, .mock-send-button):hover:not(:disabled),
+html body .app-shell :is(.primary-button, .mock-send-button):focus-visible:not(:disabled) {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #f8ff91 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 12px 28px rgba(166, 145, 47, .28) !important;
+  transform: translateY(-1px);
+}
+
+html body .app-shell :is(.secondary-button, .history-edit-button) {
+  color: #f4efe4 !important;
+  -webkit-text-fill-color: #f4efe4 !important;
+  background: rgba(16, 21, 19, .82) !important;
+  border-color: rgba(216, 180, 111, .58) !important;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .04) !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell :is(.secondary-button, .history-edit-button):hover:not(:disabled),
+html body .app-shell :is(.secondary-button, .history-edit-button):focus-visible:not(:disabled) {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #d8b46f !important;
+  border-color: #f3d28b !important;
+  box-shadow: 0 8px 20px rgba(166, 145, 47, .2) !important;
+  transform: translateY(-1px);
+}
+
+html body .app-shell :is(.primary-button, .secondary-button, .history-edit-button):disabled {
+  color: #8d917e !important;
+  -webkit-text-fill-color: #8d917e !important;
+  background: rgba(42, 43, 38, .72) !important;
+  border-color: rgba(216, 180, 111, .22) !important;
+  box-shadow: none !important;
+  opacity: .62 !important;
+  transform: none !important;
+}
+
+html body .app-shell :is(
+  .icon-button,
+  .mock-new-project-button,
+  .mock-new-api-button
+):not(.history-delete-button):not(.delete-page-button) {
+  color: #f4efe4 !important;
+  -webkit-text-fill-color: #f4efe4 !important;
+  background: rgba(16, 21, 19, .78) !important;
+  border-color: rgba(216, 180, 111, .58) !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell :is(
+  .icon-button,
+  .mock-new-project-button,
+  .mock-new-api-button
+):not(.history-delete-button):not(.delete-page-button):hover,
+html body .app-shell :is(
+  .icon-button,
+  .mock-new-project-button,
+  .mock-new-api-button
+):not(.history-delete-button):not(.delete-page-button):focus-visible {
+  color: #efff59 !important;
+  -webkit-text-fill-color: #efff59 !important;
+  background: rgba(216, 180, 111, .16) !important;
+  border-color: #d8b46f !important;
+  box-shadow: 0 8px 20px rgba(166, 145, 47, .18) !important;
+  transform: translateY(-1px);
+}
+
+html body .app-shell :is(.adsterra-standard-ad, .adsterra-native-ad) {
+  color: #c8c4b8 !important;
+  background: linear-gradient(145deg, rgba(16, 21, 19, .95), rgba(29, 33, 30, .88)) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell :is(.adsterra-standard-ad-label, .adsterra-native-ad-label) {
+  color: #d8b46f !important;
+  -webkit-text-fill-color: #d8b46f !important;
+  opacity: 1 !important;
+}
+
+html body .app-shell :is(
+  .adsterra-standard-ad[data-ad-state="idle"],
+  .adsterra-standard-ad[data-ad-state="empty"],
+  .adsterra-native-ad[data-ad-state="idle"],
+  .adsterra-native-ad[data-ad-state="empty"]
+) {
+  background: transparent !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
 }
