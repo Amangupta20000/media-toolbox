@@ -123,6 +123,15 @@ test("homepage hamburger drawer uses the warm homepage palette", async () => {
   assert.match(styles, /\.home-page-shell \.privacy-card \{[\s\S]*?background: rgba\(16, 22, 20, \.46\) !important;[\s\S]*?border-color: rgba\(211, 176, 113, \.24\) !important;/);
 });
 
+test("shared Design 2 drawer stays above the scrim and remains interactive", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /\.revamped-shell \.sidebar \{[\s\S]*?z-index: 40 !important;[\s\S]*?filter: none !important;[\s\S]*?mix-blend-mode: normal !important;/);
+  assert.match(styles, /\.revamped-shell \.mobile-scrim \{ z-index: 29 !important; \}/);
+  assert.match(styles, /\.revamped-shell\.public-menu-open \.sidebar \{[\s\S]*?pointer-events: auto !important;/);
+  assert.match(styles, /\.revamped-shell\.home-menu-open \.sidebar,\s*\.revamped-shell\.mobile-menu-open \.sidebar,\s*\.revamped-shell\.pdf-menu-open \.sidebar,\s*\.revamped-shell\.public-menu-open \.sidebar \{[\s\S]*?pointer-events: auto !important;/);
+});
+
 test("homepage drawer shares the header left edge", async () => {
   const styles = await read("styles/globals.css");
 
@@ -216,6 +225,18 @@ test("homepage controls and icons use consistent Oslo-inspired hover motion", as
   assert.match(styles, /\.home-page-shell \.home-mode-icon,[\s\S]*?\.home-page-shell \.nav-icon,[\s\S]*?transition: color \.2s ease, background-color \.2s ease, box-shadow \.2s ease,/);
   assert.match(styles, /\.home-page-shell \.home-hero-modes > div:hover \.home-mode-icon,[\s\S]*?\.home-page-shell \.tool-nav-item:hover \.nav-icon,[\s\S]*?transform: translateY\(-2px\) rotate\(-5deg\) scale\(1\.05\);/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.home-page-shell \.home-actions \.primary-button,[\s\S]*?transition: none;/);
+});
+
+test("all shared helpful guides use the reusable Design 2 visual system", async () => {
+  const styles = await read("styles/globals.css");
+  const seoContent = await read("components/tool-seo-content.jsx");
+
+  assert.match(seoContent, /className="tool-seo-content design2-guide-content"/);
+  assert.match(seoContent, /className="tool-seo-content tool-faq-content design2-guide-content"/);
+  assert.match(styles, /\.design2-guide-content\s*\{[\s\S]*?radial-gradient\(ellipse at 50% 46%, rgba\(211, 176, 113/);
+  assert.match(styles, /\.design2-guide-content \.tool-seo-related-link:hover,[\s\S]*?color: var\(--guide-lime\) !important/);
+  assert.match(styles, /\.design2-guide-content \.tool-seo-faq-question svg \{ color: var\(--guide-gold\) !important; \}/);
+  assert.match(styles, /@media \(max-width: 780px\) \{[\s\S]*?\.design2-guide-content \{ padding: 20px !important/);
 });
 
 test("homepage footer CTA overrides broad footer link contrast rules", async () => {
@@ -418,6 +439,29 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(pdfEditor, /<AdsterraNativeBanner \/>/);
   assert.match(placement, /responsive: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
   assert.match(placement, /secondary: Boolean\(showResponsiveAd && !isLocalAgentPage\)/);
+});
+
+test("image converter export rows use the Design 2 palette", async () => {
+  const toolPage = await read("components/tool-page.jsx");
+
+  assert.match(toolPage, /\.design2-tool-page \.batch-job-row \{/);
+  assert.match(toolPage, /\.design2-tool-page \.batch-job-row\.complete \{/);
+  assert.match(toolPage, /\.design2-tool-page \.batch-job-row-copy strong \{ color: var\(--tool2-ink\); \}/);
+  assert.match(toolPage, /\.design2-tool-page \.result-filename-input-wrap input \{/);
+  assert.match(toolPage, /background: rgba\(16, 21, 19, \.72\)/);
+});
+
+test("shared media guides use the reusable Design 2 widget system", async () => {
+  const seoContent = await read("components/tool-seo-content.jsx");
+  const toolPage = await read("components/tool-page.jsx");
+
+  assert.match(seoContent, /className="tool-seo-content design2-guide-content"/);
+  assert.match(seoContent, /className="tool-seo-content tool-faq-content design2-guide-content"/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content \{/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content \.tool-seo-panel,/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content \.tool-seo-comparison table/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content \.tool-seo-faq-question svg \{ color: var\(--tool2-gold\)/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content \.adsterra-standard-ad/);
 });
 
 test("public routes share one shell chrome and secondary content grid", async () => {

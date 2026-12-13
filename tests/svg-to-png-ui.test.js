@@ -41,6 +41,13 @@ test("SVG to PNG is exposed as a tool with crawlable SEO metadata", async () => 
   assert.match(tool, /Local agent supports custom output/);
   assert.match(tool, /Export size/);
   assert.match(tool, /Background/);
+  const sharedStyles = await read("components/tool-page.jsx");
+  assert.match(sharedStyles, /\.design2-tool-page \.svg-scale-grid \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(sharedStyles, /\.design2-tool-page \.svg-scale-grid \.format-option\.selected/);
+  assert.match(sharedStyles, /\.design2-tool-page \.svg-background-options \.format-option/);
+  assert.match(sharedStyles, /\.design2-tool-page \.svg-scale-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  assert.match(sharedStyles, /\.design2-tool-page \.svg-source-card \.upload-symbol/);
+  assert.match(sharedStyles, /\.design2-tool-page \.svg-source-card \.dropzone \{ border-color: rgba\(211,176,113/);
   assert.match(tool, /const \[livePreviewUrl, setLivePreviewUrl\]/);
   assert.match(tool, /processBrowserSvg\(source, options\)/);
   assert.match(tool, /const customScaleAvailable = processingMode !== "browser";/);

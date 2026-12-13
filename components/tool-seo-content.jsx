@@ -105,7 +105,7 @@ export function ToolSeoContent({ pathname, showResponsiveAd = true }) {
   const nativeAdAfter = guideWidgets.some(({ key }) => key === "practical-checks") ? "practical-checks" : "overview";
   const adPlan = toolSeoAdPlan(normalizedPath, { showResponsiveAd });
 
-  return <section id="tool-guide" className="tool-seo-content" aria-labelledby="tool-seo-title">
+  return <section id="tool-guide" className="tool-seo-content design2-guide-content" aria-labelledby="tool-seo-title">
     {adPlan.responsive && <AdsterraResponsiveBanner />}
     <div className="tool-seo-intro">
       <div className="section-kicker"><span className="kicker-line" /> Helpful guide</div>
@@ -143,7 +143,7 @@ export function ToolFaqContent({ pathname }) {
   const content = TOOL_SEO_CONTENT[normalizedPath];
   if (!content?.faqs?.length) return null;
 
-  return <section className="tool-seo-content tool-faq-content" aria-label={`${content.name} frequently asked questions`}>
+  return <section className="tool-seo-content tool-faq-content design2-guide-content" aria-label={`${content.name} frequently asked questions`}>
     <FaqSection content={content} />
   </section>;
 }

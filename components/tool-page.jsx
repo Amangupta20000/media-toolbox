@@ -258,6 +258,20 @@ export function NonPdfDesign2Styles() {
     .design2-tool-page .clear-file { color: var(--tool2-gold); background: rgba(211,176,113,.1); border-color: rgba(211,176,113,.35); }
     .design2-tool-page .clear-file:hover { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); }
 
+    /* The SVG source card is a gold-accented Design 2 control. Keep the
+       upload affordance from inheriting the old mint/blue dropzone treatment. */
+    .design2-tool-page .svg-source-card .dropzone { border-color: rgba(211,176,113,.62); }
+    .design2-tool-page .svg-source-card .dropzone:hover,
+    .design2-tool-page .svg-source-card .dropzone.dragging,
+    .design2-tool-page .svg-source-card .dropzone.paste-ready { border-color: var(--tool2-lime); }
+    .design2-tool-page .svg-source-card .upload-symbol,
+    .design2-tool-page .svg-source-card .file-symbol {
+      color: var(--tool2-gold);
+      background: rgba(211,176,113,.14);
+      border-color: rgba(211,176,113,.22);
+    }
+    .design2-tool-page .svg-source-card .selected-file { border-color: rgba(211,176,113,.42); background: rgba(211,176,113,.08); }
+
     .design2-tool-page .format-option,
     .design2-tool-page .method-option,
     .design2-tool-page .input-mode-toggle button {
@@ -281,6 +295,77 @@ export function NonPdfDesign2Styles() {
     .design2-tool-page .method-option.selected small { color: #394331; }
     .design2-tool-page .format-radio { background: rgba(211,176,113,.7); }
     .design2-tool-page .format-option.selected .format-radio { background: #1b241b; }
+
+    /* SVG output choices need their own responsive grid. The legacy dark-theme
+       rules target .format-option directly, so keep these controls explicitly
+       inside the Design 2 palette and prevent the scale choices from collapsing
+       into a single, clipped column on narrow screens. */
+    .design2-tool-page .svg-scale-grid,
+    .design2-tool-page .svg-background-options {
+      display: grid;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+    }
+    .design2-tool-page .svg-scale-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
+    .design2-tool-page .svg-background-options { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; }
+    .design2-tool-page .svg-scale-grid .format-option,
+    .design2-tool-page .svg-background-options .format-option {
+      min-width: 0;
+      min-height: 78px;
+      padding: 13px 14px 12px;
+      overflow: hidden;
+      color: var(--tool2-muted) !important;
+      background: rgba(16, 21, 19, .72) !important;
+      border: 1px solid var(--tool2-line-soft) !important;
+      border-radius: 16px;
+    }
+    .design2-tool-page .svg-scale-grid .format-option:hover:not(:disabled),
+    .design2-tool-page .svg-background-options .format-option:hover:not(:disabled) {
+      color: var(--tool2-ink) !important;
+      background: rgba(211, 176, 113, .14) !important;
+      border-color: var(--tool2-gold) !important;
+    }
+    .design2-tool-page .svg-scale-grid .format-option.selected,
+    .design2-tool-page .svg-background-options .format-option.selected {
+      color: #1b241b !important;
+      background: var(--tool2-lime) !important;
+      border-color: var(--tool2-lime) !important;
+      box-shadow: 0 0 0 2px rgba(239, 255, 89, .12);
+    }
+    .design2-tool-page .svg-scale-grid .format-option strong,
+    .design2-tool-page .svg-background-options .format-option strong {
+      max-width: 100%;
+      padding-right: 14px;
+      color: inherit !important;
+      font-size: 13px;
+      line-height: 1.15;
+    }
+    .design2-tool-page .svg-scale-grid .format-option small,
+    .design2-tool-page .svg-background-options .format-option small {
+      max-width: 100%;
+      color: var(--tool2-subtle) !important;
+      font-size: 10px;
+      line-height: 1.35;
+      white-space: normal;
+    }
+    .design2-tool-page .svg-scale-grid .format-option.selected small,
+    .design2-tool-page .svg-background-options .format-option.selected small { color: #394331 !important; }
+    .design2-tool-page .svg-scale-grid .format-option .format-radio,
+    .design2-tool-page .svg-background-options .format-option .format-radio {
+      background: rgba(211, 176, 113, .78) !important;
+      box-shadow: none;
+    }
+    .design2-tool-page .svg-scale-grid .format-option.selected .format-radio,
+    .design2-tool-page .svg-background-options .format-option.selected .format-radio {
+      background: #1b241b !important;
+      box-shadow: 0 0 0 3px rgba(27, 36, 27, .16);
+    }
+    .design2-tool-page .svg-background-options .format-option > svg { color: var(--tool2-mint) !important; }
+    .design2-tool-page .svg-background-options .format-option.selected > svg { color: #1b241b !important; }
+    .design2-tool-page .svg-scale-grid .format-option.unavailable { opacity: .52; }
+    .design2-tool-page .svg-gradient-swatch { background: linear-gradient(135deg, var(--tool2-mint), var(--tool2-gold)); }
+
     .design2-tool-page .field-label { color: var(--tool2-muted); font-size: 11px; }
     .design2-tool-page .field-label span { color: var(--tool2-subtle); }
     .design2-tool-page .select-input,
@@ -344,6 +429,31 @@ export function NonPdfDesign2Styles() {
     .design2-tool-page .job-message,
     .design2-tool-page .conversion-progress-meta { color: var(--tool2-muted); }
     .design2-tool-page .job-icon { color: var(--tool2-mint); background: rgba(158,213,193,.12); }
+    .design2-tool-page .batch-job-list { gap: 10px; }
+    .design2-tool-page .batch-job-row {
+      color: var(--tool2-ink);
+      background: rgba(16, 21, 19, .72);
+      border-color: var(--tool2-line-soft);
+      border-radius: 15px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
+    }
+    .design2-tool-page .batch-job-row.complete { background: rgba(158,213,193,.09); border-color: rgba(158,213,193,.35); }
+    .design2-tool-page .batch-job-row.failed { color: #ffd6c6; background: rgba(118,44,35,.22); border-color: rgba(232,144,113,.45); }
+    .design2-tool-page .batch-job-row-status { color: var(--tool2-mint); }
+    .design2-tool-page .batch-job-row.failed .batch-job-row-status { color: #e89071; }
+    .design2-tool-page .batch-job-row-status span { color: var(--tool2-gold); }
+    .design2-tool-page .batch-job-row-copy strong { color: var(--tool2-ink); }
+    .design2-tool-page .batch-job-row-copy span { color: var(--tool2-subtle); }
+    .design2-tool-page .batch-job-row.failed .batch-job-row-copy span { color: #f0b09b; }
+    .design2-tool-page .result-filename-field > span { color: var(--tool2-gold); }
+    .design2-tool-page .result-filename-field small { color: var(--tool2-subtle); }
+    .design2-tool-page .result-filename-input-wrap input {
+      color: var(--tool2-ink);
+      background: rgba(16, 21, 19, .72);
+      border-color: var(--tool2-line-soft);
+    }
+    .design2-tool-page .result-filename-input-wrap input:focus { border-color: var(--tool2-mint); box-shadow: 0 0 0 3px rgba(158,213,193,.14); }
+    .design2-tool-page .result-filename-input-wrap strong { color: var(--tool2-subtle); background: rgba(158,213,193,.1); border-color: var(--tool2-line-soft); }
     .design2-tool-page .progress-track,
     .design2-tool-page .conversion-progress-track { background: rgba(255,255,255,.1); }
     .design2-tool-page .progress-track span,
@@ -368,6 +478,183 @@ export function NonPdfDesign2Styles() {
     .design2-tool-page .tool-seo-content a:hover,
     .design2-tool-page .tool-faq-content a:hover { color: var(--tool2-lime); }
 
+    /* Shared Design 2 guide system. The SEO guide is one component used by
+       every media tool, so all of its widgets stay on the same editorial
+       surface instead of falling back to the legacy blue cards. */
+    .design2-tool-page .design2-guide-content {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 46%, rgba(211,176,113,.17), transparent 40%),
+        radial-gradient(ellipse at 8% 8%, rgba(158,213,193,.07), transparent 30%),
+        linear-gradient(145deg, rgba(16,21,19,.97), rgba(28,31,27,.94)) !important;
+      border-color: rgba(211,176,113,.42) !important;
+      box-shadow: 0 20px 48px rgba(0,0,0,.2), inset 0 1px 0 rgba(244,240,231,.08) !important;
+    }
+    .design2-tool-page .design2-guide-content::before {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+      opacity: .25;
+      background-image: radial-gradient(rgba(244,240,231,.45) .4px, transparent .6px);
+      background-size: 6px 6px;
+      mix-blend-mode: soft-light;
+    }
+    .design2-tool-page .design2-guide-content > * { position: relative; z-index: 1; }
+    .design2-tool-page .design2-guide-content .tool-seo-intro {
+      max-width: 900px;
+      margin: 0 0 26px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--tool2-line-soft);
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-intro .section-kicker,
+    .design2-tool-page .design2-guide-content .tool-seo-guide-widget .section-kicker {
+      color: var(--tool2-gold) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-intro .kicker-line,
+    .design2-tool-page .design2-guide-content .tool-seo-guide-widget .kicker-line {
+      background: var(--tool2-gold) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-intro h2,
+    .design2-tool-page .design2-guide-content .tool-seo-panel h2,
+    .design2-tool-page .design2-guide-content .tool-seo-context-card h2,
+    .design2-tool-page .design2-guide-content .tool-seo-worked-example h2,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison h2,
+    .design2-tool-page .design2-guide-content .tool-seo-related h2,
+    .design2-tool-page .design2-guide-content .tool-seo-faq > h2 {
+      color: transparent !important;
+      background: linear-gradient(105deg, var(--tool2-ink) 8%, var(--tool2-gold) 95%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-intro h2 {
+      margin: 9px 0 10px;
+      font-family: var(--home-font-display, "Instrument Serif", Georgia, serif);
+      font-size: clamp(30px, 4vw, 48px);
+      font-weight: 400;
+      letter-spacing: -.045em;
+      line-height: 1;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-intro p,
+    .design2-tool-page .design2-guide-content .tool-seo-panel-description,
+    .design2-tool-page .design2-guide-content .tool-seo-context-card p,
+    .design2-tool-page .design2-guide-content .tool-seo-worked-example p,
+    .design2-tool-page .design2-guide-content .tool-seo-example-details > div,
+    .design2-tool-page .design2-guide-content .tool-seo-panel ol,
+    .design2-tool-page .design2-guide-content .tool-seo-panel ul,
+    .design2-tool-page .design2-guide-content .tool-seo-faq-answer {
+      color: var(--tool2-muted) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-intro p { font-size: 14px; line-height: 1.7; }
+    .design2-tool-page .design2-guide-content .tool-seo-byline,
+    .design2-tool-page .design2-guide-content .tool-seo-byline strong { color: var(--tool2-subtle) !important; }
+    .design2-tool-page .design2-guide-content .tool-seo-byline strong { color: var(--tool2-gold) !important; }
+    .design2-tool-page .design2-guide-content .tool-seo-guide-widget { margin: 0 0 14px; }
+    .design2-tool-page .design2-guide-content .tool-seo-guide-widget > :last-child { margin-bottom: 0; }
+    .design2-tool-page .design2-guide-content .tool-seo-grid,
+    .design2-tool-page .design2-guide-content .tool-seo-context,
+    .design2-tool-page .design2-guide-content .tool-seo-worked-example,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison,
+    .design2-tool-page .design2-guide-content .tool-seo-related { margin-bottom: 0; }
+    .design2-tool-page .design2-guide-content .tool-seo-panel,
+    .design2-tool-page .design2-guide-content .tool-seo-context-card,
+    .design2-tool-page .design2-guide-content .tool-seo-worked-example,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison,
+    .design2-tool-page .design2-guide-content .tool-seo-related,
+    .design2-tool-page .design2-guide-content .tool-seo-faq {
+      color: var(--tool2-ink);
+      background: rgba(255,255,255,.035) !important;
+      border-color: rgba(211,176,113,.28) !important;
+      box-shadow: none !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-panel,
+    .design2-tool-page .design2-guide-content .tool-seo-context-card,
+    .design2-tool-page .design2-guide-content .tool-seo-worked-example,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison,
+    .design2-tool-page .design2-guide-content .tool-seo-related,
+    .design2-tool-page .design2-guide-content .tool-seo-faq { border-radius: 18px; }
+    .design2-tool-page .design2-guide-content .tool-seo-context-card,
+    .design2-tool-page .design2-guide-content .tool-seo-worked-example {
+      background: linear-gradient(125deg, rgba(158,213,193,.08), rgba(211,176,113,.08)) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-example-details > div {
+      background: rgba(16,21,19,.54) !important;
+      border-color: var(--tool2-line-soft) !important;
+      border-radius: 13px;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-example-details strong { color: var(--tool2-gold); }
+    .design2-tool-page .design2-guide-content .tool-seo-panel li::marker,
+    .design2-tool-page .design2-guide-content .tool-seo-example-details li::marker,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-table li::marker { color: var(--tool2-gold) !important; }
+    .design2-tool-page .design2-guide-content .tool-seo-trust li::marker { content: "✓  "; }
+    .design2-tool-page .design2-guide-content .tool-seo-comparison table,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-table {
+      color: var(--tool2-muted) !important;
+      background: rgba(16,21,19,.68) !important;
+      border-color: var(--tool2-line-soft) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-comparison th,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison td,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-table th,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-table td {
+      color: var(--tool2-muted) !important;
+      border-color: var(--tool2-line-soft) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-comparison thead th,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-table thead th {
+      color: var(--tool2-ink) !important;
+      background: rgba(211,176,113,.12) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-comparison tbody th,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-table tbody th {
+      color: var(--tool2-ink) !important;
+      background: rgba(255,255,255,.025) !important;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-table-wrap,
+    .design2-tool-page .design2-guide-content .tool-seo-comparison-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--tool2-line-soft) !important;
+      border-radius: 13px;
+      background: rgba(16,21,19,.42);
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-related-grid { gap: 12px; }
+    .design2-tool-page .design2-guide-content .tool-seo-related-link {
+      color: var(--tool2-ink) !important;
+      background: rgba(16,21,19,.54) !important;
+      border-color: var(--tool2-line-soft) !important;
+      border-radius: 14px;
+      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-related-link:hover,
+    .design2-tool-page .design2-guide-content .tool-seo-related-link:focus-visible {
+      color: var(--tool2-lime) !important;
+      background: rgba(239,255,89,.08) !important;
+      border-color: rgba(239,255,89,.48) !important;
+      transform: translateY(-2px);
+    }
+    .design2-tool-page .design2-guide-content .tool-seo-related-link small { color: var(--tool2-subtle) !important; }
+    .design2-tool-page .design2-guide-content .tool-seo-related-link > span:last-child { color: var(--tool2-gold) !important; }
+    .design2-tool-page .design2-guide-content .tool-seo-faq { padding: 23px 25px; }
+    .design2-tool-page .design2-guide-content .tool-seo-faq-item { border-color: var(--tool2-line-soft); }
+    .design2-tool-page .design2-guide-content .tool-seo-faq-question { color: var(--tool2-ink) !important; }
+    .design2-tool-page .design2-guide-content .tool-seo-faq-question:hover,
+    .design2-tool-page .design2-guide-content .tool-seo-faq-question:focus-visible { color: var(--tool2-lime) !important; }
+    .design2-tool-page .design2-guide-content .tool-seo-faq-question svg { color: var(--tool2-gold) !important; }
+    .design2-tool-page .design2-guide-content .adsterra-standard-ad,
+    .design2-tool-page .design2-guide-content .adsterra-native-ad {
+      color: var(--tool2-subtle);
+      background: rgba(16,21,19,.68);
+      border-color: rgba(211,176,113,.32);
+      border-radius: 18px;
+      box-shadow: inset 0 1px 0 rgba(244,240,231,.04);
+    }
+    .design2-tool-page .design2-guide-content .adsterra-standard-ad-label,
+    .design2-tool-page .design2-guide-content .adsterra-native-ad-label { color: var(--tool2-gold); }
+
     @media (max-width: 780px) {
       .design2-tool-page .page-heading { padding: 22px 20px; border-radius: 21px; }
       .design2-tool-page .page-heading h1 { font-size: clamp(40px, 11vw, 58px); }
@@ -385,6 +672,17 @@ export function NonPdfDesign2Styles() {
       .design2-tool-page .trust-row { align-items: flex-start; flex-direction: column; gap: 9px; }
       .design2-tool-page .tool-seo-content,
       .design2-tool-page .tool-faq-content { padding: 20px; border-radius: 20px; }
+      .design2-tool-page .design2-guide-content .tool-seo-intro { margin-bottom: 20px; padding-bottom: 18px; }
+      .design2-tool-page .design2-guide-content .tool-seo-intro h2 { font-size: clamp(29px, 9vw, 42px); }
+      .design2-tool-page .design2-guide-content .tool-seo-intro p { font-size: 13px; }
+      .design2-tool-page .design2-guide-content .tool-seo-grid,
+      .design2-tool-page .design2-guide-content .tool-seo-context,
+      .design2-tool-page .design2-guide-content .tool-seo-worked-example { grid-template-columns: 1fr; }
+      .design2-tool-page .svg-scale-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .design2-tool-page .svg-background-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .design2-tool-page .svg-scale-grid .format-option,
+      .design2-tool-page .svg-background-options .format-option { min-height: 72px; padding: 12px; }
+      .design2-tool-page .design2-guide-content .tool-seo-faq { padding: 19px 18px; }
     }
     @media (max-width: 520px) {
       .design2-tool-page .tool-view-tabs { align-self: stretch; }

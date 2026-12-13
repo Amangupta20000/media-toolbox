@@ -47,6 +47,10 @@ test("Design 2 keeps the shared overlay treatment scoped and preserves route pol
 
   assert.match(analytics, /Design2OverlayStyles/);
   assert.match(analytics, /design2-analytics-consent/);
+  assert.match(design2, /radial-gradient\(ellipse at 50% 42%, rgba\(216, 180, 111, 0\.2\)/);
+  assert.match(design2, /\.design2-analytics-consent \.secondary-button \{[\s\S]*?background: rgba\(16, 21, 19, 0\.72\)/);
+  assert.match(design2, /\.design2-analytics-consent \.analytics-consent-icon \{[\s\S]*?color: #9ed6bd/);
+  assert.doesNotMatch(design2, /\.design2-analytics-consent \{[\s\S]*?background: linear-gradient\(135deg, #f4f1e7/);
   assert.match(offers, /Design2OverlayStyles/);
   assert.match(offers, /design2-free-access-modal/);
   assert.doesNotMatch(processingGuide, /#6aa9ee|#55c8c0/);
@@ -55,4 +59,18 @@ test("Design 2 keeps the shared overlay treatment scoped and preserves route pol
 
   assert.equal(metadataForPathname("/sign-pdf-online").noIndex, true);
   assert.equal(metadataForPathname("/sign-pdf-online").noFollow, true);
+});
+
+test("public pages remap legacy blue UI tokens to the Design 2 palette", async () => {
+  const styles = await read("styles/globals.css");
+
+  for (const token of [
+    ".app-shell.design2-public-shell {",
+    "--navy: #f4f0e7 !important",
+    "--teal-dark: #d3b071 !important",
+    ".app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell)",
+    ".app-shell.design2-public-shell .mock-api-page",
+    ".mock-api-tabs button.active",
+    ".app-footer-logo",
+  ]) assert.match(styles, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 });

@@ -2198,6 +2198,10 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 
 .revamped-shell .sidebar {
   position: fixed !important;
+  /* Keep the drawer above the dimming layer. The generic sidebar z-index is
+     lower than the shared scrim, which made the drawer look blurred and
+     prevented pointer events from reaching its links. */
+  z-index: 40 !important;
   top: var(--home-drawer-top-runtime, calc(var(--topbar-height) + 52px)) !important;
   right: auto !important;
   bottom: 18px !important;
@@ -2213,6 +2217,8 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   border: 1px solid rgba(216, 180, 111, .42) !important;
   border-radius: 22px !important;
   box-shadow: 18px 22px 45px rgba(0, 0, 0, .48) !important;
+  filter: none !important;
+  mix-blend-mode: normal !important;
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -2399,6 +2405,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   .revamped-shell .app-footer-link-group:last-child { grid-column: auto !important; }
   .revamped-shell .app-footer-link-group:last-child nav { grid-template-columns: 1fr !important; }
 }
+
 .pdf-editor-page-shell .result-download-note {
   color: #b7beb5 !important;
   background: rgba(38, 62, 53, .5) !important;
@@ -7829,6 +7836,599 @@ body { font-size: 14px; }
 
 .pdf-editor-page-shell .history-panel-heading .section-kicker .kicker-line {
   background: #d3b071 !important;
+}
+
+/*
+ * Design 2 palette bridge
+ *
+ * A few older tool surfaces still inherit the original blue tokens from the
+ * base stylesheet. Keep those tokens available for the admin/legacy shell,
+ * but remap them whenever a public page is using the Design 2 shell. This is
+ * intentionally scoped to the app shell so document previews and exported
+ * file content are never recoloured.
+ */
+.app-shell.design2-public-shell {
+  --ink: #f4f0e7 !important;
+  --muted: #c5c5b9 !important;
+  --subtle: #9fa79d !important;
+  --line: rgba(241, 239, 224, .18) !important;
+  --surface: #1d211e !important;
+  --surface-strong: #272b27 !important;
+  --canvas: #101513 !important;
+  --navy: #f4f0e7 !important;
+  --teal: #9ed5c1 !important;
+  --teal-dark: #d3b071 !important;
+  --teal-soft: rgba(158, 213, 193, .12) !important;
+  --blue-soft: rgba(211, 176, 113, .12) !important;
+  --warning: #d3b071 !important;
+  --warning-bg: rgba(211, 176, 113, .12) !important;
+  --danger: #e89071 !important;
+  --danger-bg: rgba(118, 44, 35, .24) !important;
+  --border: rgba(211, 176, 113, .38) !important;
+  --panel: #1d211e !important;
+  --accent: #d3b071 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap {
+  color: #f4f0e7 !important;
+  background: transparent !important;
+}
+
+/* Shared controls that predate the Design 2 component styles. */
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .primary-button,
+  .secondary-button,
+  .icon-button,
+  .tool-view-tabs,
+  .processing-options-panel,
+  .processing-mode,
+  .tool-card,
+  .job-card,
+  .result,
+  .result-summary,
+  .recovery-summary,
+  .capability-strip,
+  .tool-seo-content,
+  .tool-faq-content,
+  .history-panel,
+  .history-filters,
+  .history-item,
+  .history-empty,
+  .selected-file,
+  .dropzone,
+  .format-option,
+  .method-option,
+  .input-mode-toggle button,
+  .input-with-suffix,
+  .select-input,
+  .url-input,
+  .svg-code-input,
+  .svg-preview-frame,
+  .action-card
+) {
+  border-color: rgba(211, 176, 113, .38) !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .tool-view-tabs,
+  .processing-options-panel,
+  .processing-mode,
+  .tool-card,
+  .job-card,
+  .result,
+  .result-summary,
+  .recovery-summary,
+  .capability-strip,
+  .tool-seo-content,
+  .tool-faq-content,
+  .history-panel,
+  .history-filters,
+  .history-item,
+  .history-empty,
+  .action-card
+) {
+  color: #f4f0e7 !important;
+  background: linear-gradient(122deg, rgba(38, 43, 40, .94), rgba(16, 21, 19, .9)) !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .page-heading h1,
+  .card-heading h2,
+  .action-copy h2,
+  .job-card h2,
+  .tool-seo-content h2,
+  .tool-seo-content h3,
+  .tool-faq-content h2,
+  .tool-faq-content h3
+) { color: #f4f0e7 !important; }
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .page-heading p,
+  .card-description,
+  .action-copy p,
+  .info-note,
+  .limit-row,
+  .keep-result-check,
+  .tool-seo-content p,
+  .tool-seo-content li,
+  .tool-faq-content p,
+  .tool-faq-content li,
+  .history-panel p,
+  .history-item small,
+  .history-empty,
+  .dropzone-empty span,
+  .selected-file-copy span
+) { color: #c5c5b9 !important; }
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .section-kicker,
+  .card-index,
+  .required-label,
+  .optional-label,
+  .tool-quick-start-note strong,
+  .job-status-pill,
+  .history-panel-heading .section-kicker
+) { color: #d3b071 !important; }
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .kicker-line,
+  .history-panel-heading .section-kicker .kicker-line
+) { background: #d3b071 !important; }
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  input,
+  select,
+  textarea,
+  .input-with-suffix,
+  .select-input,
+  .url-input,
+  .svg-code-input
+) {
+  color: #f4f0e7 !important;
+  background: rgba(16, 21, 19, .78) !important;
+  border-color: rgba(211, 176, 113, .38) !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(input, select, textarea)::placeholder {
+  color: #9fa79d !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .tool-view-tabs button:hover,
+  .tool-view-tabs button:focus-visible,
+  .format-option:hover:not(:disabled),
+  .method-option:hover:not(:disabled),
+  .input-mode-toggle button:hover:not(:disabled),
+  .icon-button:hover,
+  .secondary-button:hover
+) {
+  color: #1b241b !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .tool-view-tabs button.active,
+  .format-option.selected,
+  .method-option.selected,
+  .input-mode-toggle button.selected,
+  .primary-button
+) {
+  color: #1b241b !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .section-kicker svg,
+  .info-note svg,
+  .action-icon,
+  .upload-symbol,
+  .file-symbol,
+  .processing-mode-heading svg,
+  .capability-strip svg
+) { color: #9ed5c1 !important; }
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .dropzone,
+  .selected-file,
+  .tool-quick-start,
+  .processing-mode-option,
+  .format-option,
+  .method-option
+) { background: rgba(16, 21, 19, .58) !important; }
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .dropzone:hover,
+  .dropzone.dragging,
+  .dropzone.paste-ready,
+  .processing-mode-option:hover:not(:disabled),
+  .format-option:hover:not(:disabled),
+  .method-option:hover:not(:disabled)
+) {
+  background: rgba(211, 176, 113, .11) !important;
+  border-color: #efff59 !important;
+}
+
+/* The Mock API predates the public theme and contains direct blue literals. */
+.app-shell.design2-public-shell .mock-api-page {
+  --border: rgba(211, 176, 113, .38) !important;
+  --muted: #c5c5b9 !important;
+  --surface: #1d211e !important;
+  --panel: #1d211e !important;
+  --ink: #f4f0e7 !important;
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-api-hero,
+  .mock-api-tabs,
+  .mock-api-workspace,
+  .mock-api-guide,
+  .mock-postman-shell,
+  .mock-api-panel,
+  .mock-api-section,
+  .mock-api-sidebar,
+  .mock-response,
+  .mock-response-empty,
+  .mock-curl-card,
+  .mock-db-records,
+  .mock-api-response,
+  .mock-tab-empty,
+  .json-beautifier-tree
+) {
+  color: #f4f0e7 !important;
+  background: linear-gradient(122deg, rgba(38, 43, 40, .96), rgba(16, 21, 19, .92)) !important;
+  border-color: rgba(211, 176, 113, .38) !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  label,
+  .mock-api-summary,
+  .mock-api-note,
+  .mock-api-page small,
+  .mock-api-section-heading p,
+  .mock-curl-card p,
+  .mock-curl-card small,
+  .mock-agent-status p,
+  .mock-sidebar-endpoint small,
+  .mock-sidebar-empty,
+  .mock-field-hint,
+  .mock-tab-empty p,
+  .mock-postman-response .mock-response-status small
+) { color: #c5c5b9 !important; }
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-api-tabs button.active,
+  .mock-request-tabs button:hover,
+  .mock-request-tabs button.active,
+  .mock-response-tabs button.active,
+  .mock-workspace-tabs button:hover,
+  .mock-workspace-tabs button.active,
+  .mock-new-api-button:hover,
+  .mock-new-project-button:hover
+) {
+  color: #1b241b !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-api-tabs button,
+  .mock-request-tabs button,
+  .mock-response-tabs button,
+  .mock-workspace-tabs button,
+  .mock-method,
+  .mock-sidebar-list-heading,
+  .mock-panel-heading,
+  .mock-api-code code,
+  .mock-url,
+  .mock-saved-inline > div,
+  .mock-sidebar-endpoint strong
+) { color: #9ed5c1 !important; }
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-api-tabs button.active,
+  .mock-request-tabs button:hover,
+  .mock-request-tabs button.active,
+  .mock-response-tabs button.active,
+  .mock-workspace-tabs button:hover,
+  .mock-workspace-tabs button.active
+) {
+  color: #1b241b !important;
+  border-bottom-color: #d3b071 !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-api-diagram-mobile-step,
+  .mock-collection-card,
+  .mock-request-url,
+  .mock-local-badge,
+  .mock-request-line,
+  .mock-request-options details,
+  .mock-curl-import,
+  .mock-saved-inline,
+  .mock-api-code,
+  .mock-postman-response pre
+) {
+  background: rgba(16, 21, 19, .72) !important;
+  border-color: rgba(211, 176, 113, .32) !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-diagram-card,
+  .mock-diagram-line,
+  .mock-diagram-dot,
+  .mock-diagram-label,
+  .mock-diagram-copy
+) { stroke: #d3b071 !important; fill: #f4f0e7 !important; }
+.app-shell.design2-public-shell .mock-api-page .mock-diagram-line { fill: none !important; }
+.app-shell.design2-public-shell .mock-api-page .mock-diagram-dot { fill: #efff59 !important; stroke: none !important; }
+.app-shell.design2-public-shell .mock-api-page .mock-diagram-card { fill: #242923 !important; stroke: rgba(211, 176, 113, .6) !important; }
+
+/* Public footer and shell controls must not fall back to the old blue chrome. */
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
+  .app-footer,
+  .app-footer-brand p,
+  .app-footer-start p,
+  .app-footer-copyright,
+  .app-footer-brand-note,
+  .app-footer-link-group h3,
+  .app-footer-start h3,
+  .app-footer-link-group a
+) { color: #c5c5b9 !important; }
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer-logo {
+  background: #172522 !important;
+  border: 1px solid rgba(211, 176, 113, .38);
+}
+
+/* Navigation overlay stacking contract. Keep this shared rule after the
+   route-specific drawer rules. The drawer must sit above the scrim or its
+   backdrop blur will affect the drawer and the scrim will steal its clicks. */
+.revamped-shell .sidebar {
+  z-index: 40 !important;
+  filter: none !important;
+  mix-blend-mode: normal !important;
+}
+.revamped-shell .mobile-scrim { z-index: 29 !important; }
+
+/* Keep route-specific PDF guide rules from reintroducing a different guide
+   treatment after the shared Design 2 layer above. */
+html body .design2-guide-content .tool-seo-intro h2,
+html body .design2-guide-content .tool-seo-panel h2,
+html body .design2-guide-content .tool-seo-context-card h2,
+html body .design2-guide-content .tool-seo-worked-example h2,
+html body .design2-guide-content .tool-seo-comparison h2,
+html body .design2-guide-content .tool-seo-related h2,
+html body .design2-guide-content .tool-seo-faq > h2 {
+  color: transparent !important;
+  background: linear-gradient(105deg, #f4f0e7 8%, #d3b071 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html body .design2-guide-content .tool-seo-panel,
+html body .design2-guide-content .tool-seo-context-card,
+html body .design2-guide-content .tool-seo-worked-example,
+html body .design2-guide-content .tool-seo-comparison,
+html body .design2-guide-content .tool-seo-related,
+html body .design2-guide-content .tool-seo-faq {
+  color: #f4f0e7 !important;
+  background: rgba(255, 255, 255, .035) !important;
+  border-color: rgba(211, 176, 113, .28) !important;
+}
+
+html body .design2-guide-content .tool-seo-panel ol,
+html body .design2-guide-content .tool-seo-panel ul,
+html body .design2-guide-content .tool-seo-context-card p,
+html body .design2-guide-content .tool-seo-worked-example p,
+html body .design2-guide-content .tool-seo-panel-description,
+html body .design2-guide-content .tool-seo-comparison td,
+html body .design2-guide-content .tool-seo-comparison th,
+html body .design2-guide-content .tool-seo-related-link small,
+html body .design2-guide-content .tool-seo-faq-answer {
+  color: #c5c5b9 !important;
+}
+
+html body .design2-guide-content .tool-seo-faq-question svg,
+html body .design2-guide-content .tool-seo-panel li::marker,
+html body .design2-guide-content .tool-seo-example-details li::marker {
+  color: #d3b071 !important;
+}
+
+/* Shared Design 2 guide surface.  ToolSeoContent is reused by every tool
+   route, including pages whose main shell is not the generic tool shell. */
+.design2-guide-content {
+  --guide-ink: #f4f0e7;
+  --guide-muted: #c5c5b9;
+  --guide-subtle: #a7aa9e;
+  --guide-mint: #9ed5c1;
+  --guide-lime: #efff59;
+  --guide-gold: #d3b071;
+  --guide-line: rgba(241, 239, 224, .18);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--guide-ink) !important;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(211, 176, 113, .17), transparent 40%),
+    radial-gradient(ellipse at 8% 8%, rgba(158, 213, 193, .07), transparent 30%),
+    linear-gradient(145deg, rgba(16, 21, 19, .97), rgba(28, 31, 27, .94)) !important;
+  border-color: rgba(211, 176, 113, .42) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(244, 240, 231, .08) !important;
+}
+
+.design2-guide-content::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+  opacity: .25;
+  background-image: radial-gradient(rgba(244, 240, 231, .45) .4px, transparent .6px);
+  background-size: 6px 6px;
+  mix-blend-mode: soft-light;
+}
+
+.design2-guide-content > * { position: relative; z-index: 1; }
+.design2-guide-content .tool-seo-intro {
+  max-width: 900px;
+  margin: 0 0 26px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--guide-line);
+}
+.design2-guide-content .tool-seo-intro .section-kicker,
+.design2-guide-content .tool-seo-guide-widget .section-kicker {
+  color: var(--guide-gold) !important;
+}
+.design2-guide-content .tool-seo-intro .kicker-line,
+.design2-guide-content .tool-seo-guide-widget .kicker-line {
+  background: var(--guide-gold) !important;
+}
+.design2-guide-content .tool-seo-intro h2,
+.design2-guide-content .tool-seo-panel h2,
+.design2-guide-content .tool-seo-context-card h2,
+.design2-guide-content .tool-seo-worked-example h2,
+.design2-guide-content .tool-seo-comparison h2,
+.design2-guide-content .tool-seo-related h2,
+.design2-guide-content .tool-seo-faq > h2 {
+  color: transparent !important;
+  background: linear-gradient(105deg, var(--guide-ink) 8%, var(--guide-gold) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.design2-guide-content .tool-seo-intro h2 {
+  margin: 9px 0 10px;
+  font-family: var(--home-font-display, "Instrument Serif", Georgia, serif);
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 400;
+  letter-spacing: -.045em;
+  line-height: 1;
+}
+.design2-guide-content .tool-seo-intro p,
+.design2-guide-content .tool-seo-panel-description,
+.design2-guide-content .tool-seo-context-card p,
+.design2-guide-content .tool-seo-worked-example p,
+.design2-guide-content .tool-seo-example-details > div,
+.design2-guide-content .tool-seo-panel ol,
+.design2-guide-content .tool-seo-panel ul,
+.design2-guide-content .tool-seo-faq-answer {
+  color: var(--guide-muted) !important;
+}
+.design2-guide-content .tool-seo-intro p { font-size: 14px; line-height: 1.7; }
+.design2-guide-content .tool-seo-byline,
+.design2-guide-content .tool-seo-byline strong { color: var(--guide-subtle) !important; }
+.design2-guide-content .tool-seo-byline strong { color: var(--guide-gold) !important; }
+.design2-guide-content .tool-seo-guide-widget { margin: 0 0 14px; }
+.design2-guide-content .tool-seo-guide-widget > :last-child { margin-bottom: 0; }
+.design2-guide-content .tool-seo-grid,
+.design2-guide-content .tool-seo-context,
+.design2-guide-content .tool-seo-worked-example,
+.design2-guide-content .tool-seo-comparison,
+.design2-guide-content .tool-seo-related { margin-bottom: 0; }
+.design2-guide-content .tool-seo-panel,
+.design2-guide-content .tool-seo-context-card,
+.design2-guide-content .tool-seo-worked-example,
+.design2-guide-content .tool-seo-comparison,
+.design2-guide-content .tool-seo-related,
+.design2-guide-content .tool-seo-faq {
+  color: var(--guide-ink) !important;
+  background: rgba(255, 255, 255, .035) !important;
+  border-color: rgba(211, 176, 113, .28) !important;
+  border-radius: 18px;
+  box-shadow: none !important;
+}
+.design2-guide-content .tool-seo-context-card,
+.design2-guide-content .tool-seo-worked-example {
+  background: linear-gradient(125deg, rgba(158, 213, 193, .08), rgba(211, 176, 113, .08)) !important;
+}
+.design2-guide-content .tool-seo-example-details > div {
+  background: rgba(16, 21, 19, .54) !important;
+  border-color: var(--guide-line) !important;
+  border-radius: 13px;
+}
+.design2-guide-content .tool-seo-example-details strong { color: var(--guide-gold) !important; }
+.design2-guide-content .tool-seo-panel li::marker,
+.design2-guide-content .tool-seo-example-details li::marker,
+.design2-guide-content .tool-seo-comparison-table li::marker { color: var(--guide-gold) !important; }
+.design2-guide-content .tool-seo-trust li::marker { content: "✓  "; }
+.design2-guide-content .tool-seo-comparison table,
+.design2-guide-content .tool-seo-comparison-table {
+  color: var(--guide-muted) !important;
+  background: rgba(16, 21, 19, .68) !important;
+  border-color: var(--guide-line) !important;
+}
+.design2-guide-content .tool-seo-comparison th,
+.design2-guide-content .tool-seo-comparison td,
+.design2-guide-content .tool-seo-comparison-table th,
+.design2-guide-content .tool-seo-comparison-table td {
+  color: var(--guide-muted) !important;
+  border-color: var(--guide-line) !important;
+}
+.design2-guide-content .tool-seo-comparison thead th,
+.design2-guide-content .tool-seo-comparison-table thead th {
+  color: var(--guide-ink) !important;
+  background: rgba(211, 176, 113, .12) !important;
+}
+.design2-guide-content .tool-seo-comparison tbody th,
+.design2-guide-content .tool-seo-comparison-table tbody th {
+  color: var(--guide-ink) !important;
+  background: rgba(255, 255, 255, .025) !important;
+}
+.design2-guide-content .tool-seo-comparison-table-wrap,
+.design2-guide-content .tool-seo-comparison-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--guide-line) !important;
+  border-radius: 13px;
+  background: rgba(16, 21, 19, .42);
+}
+.design2-guide-content .tool-seo-related-grid { gap: 12px; }
+.design2-guide-content .tool-seo-related-link {
+  color: var(--guide-ink) !important;
+  background: rgba(16, 21, 19, .54) !important;
+  border-color: var(--guide-line) !important;
+  border-radius: 14px;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.design2-guide-content .tool-seo-related-link:hover,
+.design2-guide-content .tool-seo-related-link:focus-visible {
+  color: var(--guide-lime) !important;
+  background: rgba(239, 255, 89, .08) !important;
+  border-color: rgba(239, 255, 89, .48) !important;
+  transform: translateY(-2px);
+}
+.design2-guide-content .tool-seo-related-link small { color: var(--guide-subtle) !important; }
+.design2-guide-content .tool-seo-related-link > span:last-child { color: var(--guide-gold) !important; }
+.design2-guide-content .tool-seo-faq { padding: 23px 25px; }
+.design2-guide-content .tool-seo-faq-item { border-color: var(--guide-line); }
+.design2-guide-content .tool-seo-faq-question { color: var(--guide-ink) !important; }
+.design2-guide-content .tool-seo-faq-question:hover,
+.design2-guide-content .tool-seo-faq-question:focus-visible { color: var(--guide-lime) !important; }
+.design2-guide-content .tool-seo-faq-question svg { color: var(--guide-gold) !important; }
+.design2-guide-content .adsterra-standard-ad,
+.design2-guide-content .adsterra-native-ad {
+  color: var(--guide-subtle) !important;
+  background: rgba(16, 21, 19, .68) !important;
+  border-color: rgba(211, 176, 113, .32) !important;
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(244, 240, 231, .04) !important;
+}
+.design2-guide-content .adsterra-standard-ad-label,
+.design2-guide-content .adsterra-native-ad-label { color: var(--guide-gold) !important; }
+
+@media (max-width: 780px) {
+  .design2-guide-content { padding: 20px !important; border-radius: 20px !important; }
+  .design2-guide-content .tool-seo-intro { margin-bottom: 20px; padding-bottom: 18px; }
+  .design2-guide-content .tool-seo-intro h2 { font-size: clamp(29px, 9vw, 42px); }
+  .design2-guide-content .tool-seo-intro p { font-size: 13px; }
+  .design2-guide-content .tool-seo-grid,
+  .design2-guide-content .tool-seo-context,
+  .design2-guide-content .tool-seo-worked-example { grid-template-columns: 1fr; }
+  .design2-guide-content .tool-seo-faq { padding: 19px 18px; }
 }
 
 /* All public routes use the same shell geometry. Home and PDF editor keep

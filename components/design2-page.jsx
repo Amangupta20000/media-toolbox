@@ -277,13 +277,51 @@ export function Design2PageStyles() {
     }
 
     .design2-analytics-consent {
-      background: linear-gradient(135deg, #f4f1e7, #ddd0a8) !important;
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(216, 180, 111, 0.2), transparent 58%),
+        linear-gradient(135deg, #171b18 0%, #2b2a20 52%, #151a17 100%) !important;
       border-color: var(--design2-gold) !important;
-      color: #242822 !important;
+      color: var(--design2-ink) !important;
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.28) !important;
     }
 
-    .design2-analytics-consent :where(strong, p, small, button, a) { color: #242822 !important; }
-    .design2-analytics-consent .primary-button { background: var(--design2-lime) !important; color: #242822 !important; }
+    .design2-analytics-consent :where(strong, p, small, button, a) { color: var(--design2-ink) !important; }
+    .design2-analytics-consent .analytics-consent-icon {
+      color: var(--design2-mint) !important;
+      background: rgba(158, 214, 189, 0.16) !important;
+      border: 1px solid rgba(216, 180, 111, 0.28);
+    }
+    .design2-analytics-consent .analytics-consent-close { color: var(--design2-gold) !important; }
+    .design2-analytics-consent .analytics-consent-close:hover {
+      color: var(--design2-lime) !important;
+      background: rgba(216, 180, 111, 0.14) !important;
+      border-color: rgba(216, 180, 111, 0.5) !important;
+    }
+    .design2-analytics-consent > p,
+    .design2-analytics-consent .analytics-consent-current { color: var(--design2-muted) !important; }
+    .design2-analytics-consent .analytics-consent-details {
+      color: var(--design2-muted) !important;
+      background: rgba(16, 21, 19, 0.58) !important;
+      border-color: rgba(216, 180, 111, 0.32) !important;
+    }
+    .design2-analytics-consent .analytics-consent-details a,
+    .design2-analytics-consent .analytics-consent-preferences { color: var(--design2-lime) !important; }
+    .design2-analytics-consent .primary-button {
+      background: var(--design2-lime) !important;
+      border-color: var(--design2-lime) !important;
+      color: #161b17 !important;
+    }
+    .design2-analytics-consent .primary-button:hover { background: #f7ff7d !important; color: #161b17 !important; }
+    .design2-analytics-consent .secondary-button {
+      background: rgba(16, 21, 19, 0.72) !important;
+      border-color: rgba(216, 180, 111, 0.56) !important;
+      color: var(--design2-ink) !important;
+    }
+    .design2-analytics-consent .secondary-button:hover {
+      background: rgba(216, 180, 111, 0.18) !important;
+      border-color: var(--design2-gold) !important;
+      color: var(--design2-ink) !important;
+    }
 
     .design2-free-access-modal {
       background: linear-gradient(135deg, #242822, #171b18) !important;
@@ -338,12 +376,50 @@ export function Design2OverlayStyles() {
     .design2-analytics-consent,
     .design2-free-access-modal { font-family: "DM Sans", system-ui, sans-serif; }
     .design2-analytics-consent {
-      background: linear-gradient(135deg, #f4f1e7, #ddd0a8) !important;
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(216, 180, 111, 0.2), transparent 58%),
+        linear-gradient(135deg, #171b18 0%, #2b2a20 52%, #151a17 100%) !important;
       border-color: #d8b46f !important;
-      color: #242822 !important;
+      color: #f4efe4 !important;
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.28) !important;
     }
-    .design2-analytics-consent :where(strong, p, small, button, a) { color: #242822 !important; }
-    .design2-analytics-consent .primary-button { background: #efff4f !important; color: #242822 !important; }
+    .design2-analytics-consent :where(strong, p, small, button, a) { color: #f4efe4 !important; }
+    .design2-analytics-consent .analytics-consent-icon {
+      color: #9ed6bd !important;
+      background: rgba(158, 214, 189, 0.16) !important;
+      border: 1px solid rgba(216, 180, 111, 0.28);
+    }
+    .design2-analytics-consent .analytics-consent-close { color: #d8b46f !important; }
+    .design2-analytics-consent .analytics-consent-close:hover {
+      color: #efff4f !important;
+      background: rgba(216, 180, 111, 0.14) !important;
+      border-color: rgba(216, 180, 111, 0.5) !important;
+    }
+    .design2-analytics-consent > p,
+    .design2-analytics-consent .analytics-consent-current { color: #bbb8ad !important; }
+    .design2-analytics-consent .analytics-consent-details {
+      color: #bbb8ad !important;
+      background: rgba(16, 21, 19, 0.58) !important;
+      border-color: rgba(216, 180, 111, 0.32) !important;
+    }
+    .design2-analytics-consent .analytics-consent-details a,
+    .design2-analytics-consent .analytics-consent-preferences { color: #efff4f !important; }
+    .design2-analytics-consent .primary-button {
+      background: #efff4f !important;
+      border-color: #efff4f !important;
+      color: #161b17 !important;
+    }
+    .design2-analytics-consent .primary-button:hover { background: #f7ff7d !important; color: #161b17 !important; }
+    .design2-analytics-consent .secondary-button {
+      background: rgba(16, 21, 19, 0.72) !important;
+      border-color: rgba(216, 180, 111, 0.56) !important;
+      color: #f4efe4 !important;
+    }
+    .design2-analytics-consent .secondary-button:hover {
+      background: rgba(216, 180, 111, 0.18) !important;
+      border-color: #d8b46f !important;
+      color: #f4efe4 !important;
+    }
     .design2-free-access-modal {
       background: linear-gradient(135deg, #242822, #171b18) !important;
       border-color: #d8b46f !important;
