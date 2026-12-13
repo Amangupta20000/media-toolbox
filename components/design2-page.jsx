@@ -126,24 +126,25 @@ export function Design2PageStyles() {
       color: #aaa99f !important;
     }
 
-    .design2-page :where(.primary-button, .secondary-button, button:not(.json-beautifier-fold-placeholder)) {
+    .design2-page :where(.primary-button, .secondary-button, .contact-email-link, button:not(.json-beautifier-fold-placeholder)) {
       border-color: rgba(216, 180, 111, 0.56) !important;
       transition: transform 180ms ease, background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
     }
 
-    .design2-page :where(.primary-button, .secondary-button):not(:disabled):hover,
+    .design2-page :where(.primary-button, .secondary-button, .contact-email-link):not(:disabled):hover,
     .design2-page :where(button):not(:disabled):hover {
       transform: translateY(-2px);
       border-color: var(--design2-lime) !important;
       box-shadow: 0 10px 28px rgba(239, 255, 79, 0.16);
     }
 
-    .design2-page :where(.primary-button) {
+    .design2-page :where(.primary-button, .contact-email-link) {
       background: var(--design2-lime) !important;
       color: #25291f !important;
+      border-color: var(--design2-lime) !important;
     }
 
-    .design2-page :where(.primary-button):not(:disabled):hover {
+    .design2-page :where(.primary-button, .contact-email-link):hover {
       background: #fffda0 !important;
       color: #171b16 !important;
     }
@@ -267,6 +268,14 @@ export function Design2PageStyles() {
     .design2-page .about-page,
     .design2-page .legal-document {
       max-width: none !important;
+    }
+
+    /* Keep secondary-page heroes aligned with the content grid used by their
+       cards. The legacy centered 900px cap otherwise pulls the headline and
+       intro paragraph inward on Design 2 pages. */
+    .design2-page :where(.about-hero, .approval-guide-hero) {
+      max-width: none;
+      margin-inline: 0;
     }
 
     .design2-page :where(.mock-api-page, .mode-guide-page, .approval-guides-hub, .approval-guide-page, .about-page, .legal-document, .sign-layout, .agent-guide-platforms, .agent-guide-aftercare-grid, .offer-policy-grid) {

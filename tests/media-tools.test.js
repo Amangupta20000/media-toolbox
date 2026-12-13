@@ -835,7 +835,7 @@ test("PDF editor embeds bundled text-box fonts as searchable PDF text", async ()
     jobDir,
     fields: {
       tool: "pdf-editor",
-      operations: JSON.stringify([{ kind: "blank", width: 420, height: 560, rotation: 0, images: [], textBoxes: [{ id: "title", text: "Roboto export", x: 40, y: 80, width: 220, height: 48, fontSize: 18, fontFamily: "Helvetica", bold: false, italic: false, underline: false, color: "#173b53", backgroundColor: "transparent", runs: [{ start: 0, end: 6, fontFamily: "Roboto", fontSize: 18, bold: true, italic: false, underline: false, color: "#173b53", backgroundColor: "transparent" }] }] }]),
+      operations: JSON.stringify([{ kind: "blank", width: 420, height: 560, rotation: 0, images: [], textBoxes: [{ id: "title", text: "Roboto export", x: 40, y: 80, width: 220, height: 48, fontSize: 18, fontFamily: "Helvetica", bold: false, italic: false, underline: false, color: "#d8b46f", backgroundColor: "transparent", runs: [{ start: 0, end: 6, fontFamily: "Roboto", fontSize: 18, bold: true, italic: false, underline: false, color: "#d8b46f", backgroundColor: "transparent" }] }] }]),
     },
     files: [],
   });

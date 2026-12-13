@@ -36,3 +36,19 @@ test("video repair explains its Local-agent workflow and recovery limits", async
   assert.match(metadata.description, /Browser mode is unavailable/);
   assert.match(metadata.keywords, /repair corrupted video/);
 });
+
+test("video repair uses the shared processing-location component", async () => {
+  const page = await read("components/tool-page.jsx");
+
+  assert.match(page, /import \{ ProcessingMode \} from "\.\/processing-mode\.jsx";/);
+  assert.match(page, /<ProcessingMode value=\{processingMode\}[\s\S]*?locations=\{locations\} tool=\{tool\} \/>/);
+});
+
+test("video repair processing options use the shared Design 2 comparison palette", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.processing-options-panel/);
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.processing-format-table-wrap/);
+  assert.match(styles, /body \.app-shell\.design2-public-shell \.processing-format-action\[aria-pressed="true"\]/);
+  assert.match(styles, /background: #efff59 !important;/);
+});

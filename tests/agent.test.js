@@ -333,7 +333,7 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardCss, /@keyframes agent-status-live/);
   assert.match(dashboardCss, /@keyframes agent-status-alert/);
   assert.match(dashboardCss, /prefers-reduced-motion:reduce/);
-  assert.match(dashboardCss, /\.admin-action\{background:#102c3d;border:1px solid/);
+  assert.match(dashboardCss, /\.admin-action\{background:#1d211e;border:1px solid/);
   assert.match(dashboardCss, /\.brand\{[^}]*color:inherit;text-decoration:none/);
   assert.match(dashboardPreload, /agent:start-license-server/);
   assert.match(dashboardPreload, /agent:get-license-server-state/);

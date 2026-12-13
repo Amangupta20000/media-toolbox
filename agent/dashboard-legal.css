@@ -1,19 +1,19 @@
 .legal-consent {
   margin-top: 22px;
   padding: 15px;
-  border: 1px solid #4a6a76;
+  border: 1px solid #6e6045;
   border-radius: 11px;
-  background: #0b2332;
+  background: #101513;
 }
 
 .legal-consent h3 {
   margin: 0 0 5px;
-  color: #eafafa;
+  color: #d0cbbf;
 }
 
 .legal-consent p {
   margin: 0;
-  color: #9db7c0;
+  color: #9ed6bd;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -26,7 +26,7 @@
 }
 
 .legal-links a {
-  color: #73e7de;
+  color: #9ed6bd;
   font-size: 13px;
   font-weight: 750;
   text-decoration: underline;
@@ -34,7 +34,7 @@
 }
 
 .legal-links a:hover {
-  color: #a3f4ec;
+  color: #d0cbbf;
 }
 
 .consent-check {
@@ -42,7 +42,7 @@
   align-items: flex-start;
   gap: 8px;
   margin: 0 0 13px;
-  color: #bed1d5;
+  color: #d0cbbf;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.45;
@@ -53,7 +53,7 @@
   height: 16px;
   flex: 0 0 auto;
   margin: 0;
-  accent-color: #25a8aa;
+  accent-color: #9ed6bd;
 }
 
 .legal-consent .button:disabled {
@@ -80,9 +80,9 @@
   justify-content: space-between;
   gap: 18px;
   padding: 14px;
-  border: 1px solid #274a59;
+  border: 1px solid #6e6045;
   border-radius: 10px;
-  background: #0b2332;
+  background: #101513;
 }
 
 .license-owner-row strong,
@@ -92,7 +92,7 @@
 
 .license-owner-row small {
   margin-top: 4px;
-  color: #8caab3;
+  color: #bbb8ad;
 }
 
 .license-owner-row .panel-actions {
@@ -107,7 +107,7 @@
 
 .duration-picker legend {
   padding: 0;
-  color: #bed1d5;
+  color: #d8b46f;
   font-size: 12px;
   font-weight: 700;
 }
@@ -120,11 +120,11 @@
 }
 
 .duration-option {
-  border: 1px solid #3d6474;
+  border: 1px solid #6e6045;
   border-radius: 8px;
   padding: 8px 11px;
-  background: #0b2332;
-  color: #a9c4cb;
+  background: #101513;
+  color: #d0cbbf;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -133,9 +133,9 @@
 
 .duration-option.selected,
 .duration-option[aria-pressed="true"] {
-  border-color: #35c4bd;
-  background: #174a4b;
-  color: #d9fffa;
+  border-color: #efff59;
+  background: #efff59;
+  color: #d0cbbf;
 }
 
 @media (max-width: 760px) {
@@ -152,4 +152,9 @@
     width: 100%;
     justify-content: flex-start;
   }
+}
+
+.duration-option.selected,
+.duration-option[aria-pressed="true"] {
+  color: #25291f;
 }

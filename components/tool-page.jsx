@@ -41,14 +41,14 @@ export function NonPdfDesign2Styles() {
   return <style jsx global>{`
     .app-shell:has(.design2-tool-page) {
       color: #f4f0e7 !important;
-      background: #0b1719 !important;
+      background: #101513 !important;
     }
     .app-shell:has(.design2-tool-page) .content-wrap { background: transparent !important; }
     .design2-tool-page {
       --tool2-ink: #f4f0e7;
       --tool2-muted: #c5c5b9;
       --tool2-subtle: #9fa79d;
-      --tool2-mint: #9ed5c1;
+      --tool2-mint: #9ed6bd;
       --tool2-lime: #efff59;
       --tool2-gold: #d3b071;
       --tool2-surface: rgba(38, 43, 40, .92);
@@ -451,23 +451,14 @@ export function NonPdfDesign2Styles() {
       position: relative;
       isolation: isolate;
       overflow: hidden;
-      background:
-        radial-gradient(ellipse at 50% 46%, rgba(211,176,113,.17), transparent 40%),
-        radial-gradient(ellipse at 8% 8%, rgba(158,213,193,.07), transparent 30%),
-        linear-gradient(145deg, rgba(16,21,19,.97), rgba(28,31,27,.94)) !important;
+      background: transparent !important;
+      background-image: none !important;
       border-color: rgba(211,176,113,.42) !important;
       box-shadow: 0 20px 48px rgba(0,0,0,.2), inset 0 1px 0 rgba(244,240,231,.08) !important;
     }
     .design2-tool-page .design2-guide-content::before {
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      content: "";
-      pointer-events: none;
-      opacity: .25;
-      background-image: radial-gradient(rgba(244,240,231,.45) .4px, transparent .6px);
-      background-size: 6px 6px;
-      mix-blend-mode: soft-light;
+      display: none !important;
+      background: none !important;
     }
     .design2-tool-page .design2-guide-content > * { position: relative; z-index: 1; }
     .design2-tool-page .design2-guide-content .tool-seo-intro {

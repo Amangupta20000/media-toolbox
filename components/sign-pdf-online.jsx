@@ -63,7 +63,7 @@ function makeTypedSignature(text) {
   canvas.height = 320;
   const context = canvas.getContext("2d");
   context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#173b53";
+  context.fillStyle = "#1d211e";
   context.font = "italic 150px cursive";
   context.textBaseline = "middle";
   context.fillText(text || "Signature", 48, canvas.height / 2);
@@ -126,7 +126,7 @@ function SignatureCreator({ onCreate }) {
     if (!canvas) return;
     const context = canvas.getContext("2d");
     context.clearRect(0, 0, canvas.width, canvas.height);
-    context.strokeStyle = "#173b53";
+    context.strokeStyle = "#1d211e";
     context.lineWidth = 4;
     context.lineCap = "round";
     context.lineJoin = "round";

@@ -280,7 +280,7 @@ export function AppShell({ children }) {
         position: relative;
         min-height: 100vh;
         overflow-x: clip;
-        background: #0b1719 !important;
+        background: #101513 !important;
       }
 
       .app-shell.design2-public-shell::before {

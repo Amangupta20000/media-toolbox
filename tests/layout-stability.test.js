@@ -120,7 +120,7 @@ test("homepage hamburger drawer uses the warm homepage palette", async () => {
   assert.match(styles, /\.home-page-shell:not\(\.home-menu-open\):not\(\.mobile-menu-open\) \.sidebar \{[\s\S]*?opacity: 0 !important;[\s\S]*?visibility: hidden !important;[\s\S]*?pointer-events: none !important;/);
   assert.match(styles, /\.home-page-shell \.tool-nav-item:hover,[\s\S]*?background: rgba\(235, 250, 86, \.12\) !important;[\s\S]*?border-color: rgba\(235, 250, 86, \.38\) !important;/);
   assert.match(styles, /\.home-page-shell \.nav-icon \{[\s\S]*?color: #d3b071 !important;[\s\S]*?background: rgba\(211, 176, 113, \.14\) !important;/);
-  assert.match(styles, /\.home-page-shell \.privacy-card \{[\s\S]*?background: rgba\(16, 22, 20, \.46\) !important;[\s\S]*?border-color: rgba\(211, 176, 113, \.24\) !important;/);
+  assert.match(styles, /\.home-page-shell \.privacy-card \{[\s\S]*?background: rgba\(16, 21, 19, \.46\) !important;[\s\S]*?border-color: rgba\(211, 176, 113, \.24\) !important;/);
 });
 
 test("shared Design 2 drawer stays above the scrim and remains interactive", async () => {
@@ -230,10 +230,18 @@ test("homepage controls and icons use consistent Oslo-inspired hover motion", as
 test("all shared helpful guides use the reusable Design 2 visual system", async () => {
   const styles = await read("styles/globals.css");
   const seoContent = await read("components/tool-seo-content.jsx");
+  const toolPage = await read("components/tool-page.jsx");
 
   assert.match(seoContent, /className="tool-seo-content design2-guide-content"/);
   assert.match(seoContent, /className="tool-seo-content tool-faq-content design2-guide-content"/);
-  assert.match(styles, /\.design2-guide-content\s*\{[\s\S]*?radial-gradient\(ellipse at 50% 46%, rgba\(211, 176, 113/);
+  assert.match(styles, /\.design2-guide-content\s*\{[\s\S]*?background: transparent !important;/);
+  assert.match(styles, /\.design2-guide-content\s*\{[\s\S]*?background-image: none !important;/);
+  assert.match(styles, /\.design2-guide-content::before\s*\{[\s\S]*?display: none !important;/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content\s*\{[\s\S]*?background: transparent !important;/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content\s*\{[\s\S]*?background-image: none !important;/);
+  assert.match(toolPage, /\.design2-tool-page \.design2-guide-content::before\s*\{[\s\S]*?display: none !important;/);
+  assert.doesNotMatch(styles, /\.design2-guide-content\s*\{[^}]*radial-gradient\(ellipse at 50% 46%, rgba\(211, 176, 113/);
+  assert.doesNotMatch(toolPage, /\.design2-tool-page \.design2-guide-content\s*\{[^}]*radial-gradient\(ellipse at 50% 46%, rgba\(211,176,113/);
   assert.match(styles, /\.design2-guide-content \.tool-seo-related-link:hover,[\s\S]*?color: var\(--guide-lime\) !important/);
   assert.match(styles, /\.design2-guide-content \.tool-seo-faq-question svg \{ color: var\(--guide-gold\) !important; \}/);
   assert.match(styles, /@media \(max-width: 780px\) \{[\s\S]*?\.design2-guide-content \{ padding: 20px !important/);
@@ -405,8 +413,8 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(shell, /setSidebarHidden\(true\)/);
   assert.match(styles, /\.pdf-editor-page-shell \{[\s\S]*--pdf-lime: #efff59/);
   assert.match(styles, /\.pdf-editor-page-shell \.topbar \{[\s\S]*position: sticky/);
-  assert.match(styles, /\.pdf-editor-page-shell \.home-announcement \{[\s\S]*width: 100% !important[\s\S]*background: rgba\(7,12,14,\.64\)/);
-  assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-editor-shell[\s\S]*background: rgba\(21,28,29,\.92\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.home-announcement \{[\s\S]*width: 100% !important[\s\S]*background: rgba\(16, 21, 19, \.64\)/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-editor-shell[\s\S]*background: rgba\(16, 21, 19, \.92\)/);
   assert.match(styles, /\.pdf-editor-page-shell \.theme-toggle \{[\s\S]*display: none/);
   assert.match(shell, /\.app-shell\.design2-public-shell::before \{[\s\S]*radial-gradient\(ellipse at 76% 22%/);
   assert.match(shell, /\.app-shell\.design2-public-shell::after \{[\s\S]*opacity: \.12 !important/);
@@ -426,7 +434,7 @@ test("all routes keep the drawer closed by default and PDF workspaces use the ho
   assert.match(styles, /\.pdf-editor-page-shell::before \{[\s\S]*background: transparent !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-layout,[\s\S]*\.pdf-editor-page-shell \.pdf-text-workspace \{ background: #1b1c18 !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-box-controls,[\s\S]*background: #35352d !important[\s\S]*border-color: rgba\(154, 202, 170, \.45\) !important/);
-  assert.match(styles, /\.pdf-editor-page-shell \.text-box-resize-handle,[\s\S]*border-color: #9acaaa !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.text-box-resize-handle,[\s\S]*border-color: #9ed6bd !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.sidebar \{[\s\S]*position: fixed !important;[\s\S]*transform: translateX\(calc\(-100% - 40px\)\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell\.pdf-menu-open \.sidebar,[\s\S]*\.pdf-editor-page-shell\.mobile-menu-open \.sidebar \{[\s\S]*transform: translateX\(0\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell\.pdf-menu-open \.sidebar > \*,[\s\S]*\.pdf-editor-page-shell\.mobile-menu-open \.sidebar > \* \{[\s\S]*opacity: 1 !important/);
@@ -515,7 +523,7 @@ test("PDF editor view tabs use the warm palette in inactive and active states", 
   const styles = await read("styles/globals.css");
 
   assert.match(styles, /Design 2: keep the view switcher[\s\S]*?\.pdf-editor-page-shell \.tool-view-tabs \{[\s\S]*radial-gradient\(ellipse 130% 180% at 50% 0%, rgba\(183, 137, 62, \.18\)/);
-  assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs \{[\s\S]*linear-gradient\(145deg, rgba\(14, 17, 24, \.98\), rgba\(16, 18, 24, \.96\)\) !important;[\s\S]*border-color: rgba\(211, 176, 113, \.55\) !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs \{[\s\S]*linear-gradient\(145deg, rgba\(16, 21, 19, \.98\), rgba\(16, 21, 19, \.96\)\) !important;[\s\S]*border-color: rgba\(211, 176, 113, \.55\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs button \{[\s\S]*color: #b7b1a3 !important;[\s\S]*background: transparent !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs button:hover,[\s\S]*background: rgba\(235, 250, 86, \.12\) !important;[\s\S]*transform: translateY\(-1px\)/);
   assert.match(styles, /\.pdf-editor-page-shell \.tool-view-tabs button\.active \{[\s\S]*color: #20271c !important;[\s\S]*background: #ebfa56 !important;[\s\S]*border-color: #d3b071 !important/);
@@ -532,7 +540,7 @@ test("PDF processing options keep the comparison table in the warm palette", asy
   assert.match(styles, /\.pdf-editor-page-shell \.processing-format-table-wrap \{[\s\S]*background: #22231f !important;[\s\S]*border-color: rgba\(211, 176, 113, \.32\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.processing-format-table caption \{[\s\S]*color: #f4f0e7 !important;[\s\S]*background: #292a24 !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.processing-format-table thead th \{[\s\S]*color: #f4f0e7 !important;[\s\S]*background: #35352d !important/);
-  assert.match(styles, /\.pdf-editor-page-shell \.processing-recommended \{[\s\S]*color: #20271c !important;[\s\S]*background: #9acaaa !important/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-recommended \{[\s\S]*color: #20271c !important;[\s\S]*background: #9ed6bd !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.processing-available \{[\s\S]*color: #20271c !important;[\s\S]*background: #d3b071 !important/);
   assert.match(styles, /Design 2: remove the remaining blue processing-option accents[\s\S]*?\.pdf-editor-page-shell \.processing-options-panel \.section-kicker \{[\s\S]*color: #d3b071 !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.processing-options-panel \.section-kicker \.kicker-line \{[\s\S]*background: #d3b071 !important/);
@@ -546,7 +554,7 @@ test("PDF processing location widget matches the dark Design 2 surface", async (
   const styles = await read("styles/globals.css");
 
   assert.match(styles, /Design 2 surface: match the processing-location widget[\s\S]*?\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 55% 52% at 50% 50%, rgba\(183, 137, 62, \.24\)/);
-  assert.match(styles, /\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?linear-gradient\(145deg, rgba\(14, 17, 24, \.98\), rgba\(16, 18, 24, \.96\)\) !important;/);
+  assert.match(styles, /\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?linear-gradient\(145deg, rgba\(16, 21, 19, \.98\), rgba\(16, 21, 19, \.96\)\) !important;/);
 });
 
 test("all public processing-location cards share the readable Design 2 selected state", async () => {

@@ -46,7 +46,7 @@ export function SvgToPngTool() {
   const [backgroundColor, setBackgroundColor] = useState("#ffffff");
   const [backgroundOpacity, setBackgroundOpacity] = useState("100");
   const [gradientStartColor, setGradientStartColor] = useState("#ffffff");
-  const [gradientEndColor, setGradientEndColor] = useState("#d9f3f1");
+  const [gradientEndColor, setGradientEndColor] = useState("#d0cbbf");
   const [gradientAngle, setGradientAngle] = useState("135");
   const [preserveAspectRatio, setPreserveAspectRatio] = useState(true);
   const [locations, setLocations] = useState(null);
@@ -209,7 +209,7 @@ export function SvgToPngTool() {
     setBackgroundColor("#ffffff");
     setBackgroundOpacity("100");
     setGradientStartColor("#ffffff");
-    setGradientEndColor("#d9f3f1");
+    setGradientEndColor("#d0cbbf");
     setGradientAngle("135");
     setPreserveAspectRatio(true);
     setUploadProgress(0);

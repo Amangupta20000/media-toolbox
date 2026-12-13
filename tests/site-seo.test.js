@@ -61,8 +61,8 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(seo, /\{!noIndex && <script async src=\{`https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=\$\{ADSENSE_CLIENT_ID\}`\} crossOrigin="anonymous" \/>\}/);
   assert.match(seo, /crossOrigin="anonymous"/);
   assert.equal(adsTxt.trim(), "google.com, pub-8789714270333969, DIRECT, f08c47fec0942fa0");
-  assert.match(styles, /\[data-theme="dark"\] \.section-kicker \{ color: #8fe0d8; \}/);
-  assert.match(styles, /\[data-theme="dark"\] \.tool-nav-item \{ color: #aabccc; \}/);
+  assert.match(styles, /\[data-theme="dark"\] \.section-kicker \{ color: #9ed6bd; \}/);
+  assert.match(styles, /\[data-theme="dark"\] \.tool-nav-item \{ color: #d0cbbf; \}/);
   assert.match(shell, /AppFooter/);
   assert.match(shell, /function AgentSetupPrompt\(\)/);
   assert.match(shell, /className="agent-setup-banner"/);
@@ -376,7 +376,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(processingOptions, /\{!hidden && <AdsterraNativeBanner \/>\}/);
   assert.match(styles, /\.adsterra-native-ad \{[^}]*margin: 24px 0/);
   assert.match(styles, /\.adsterra-native-ad \{[^}]*min-height: 340px/);
-  assert.match(styles, /\.adsterra-native-ad-frame \{[^}]*width: 100%/);
+  assert.match(styles, /\.adsterra-native-ad-frame, \.adsterra-standard-ad-frame \{[^}]*display: block/);
   assert.match(styles, /\.adsterra-standard-ad \{[^}]*margin: 24px 0/);
   assert.match(styles, /\.adsterra-standard-ad \{[^}]*min-height: 101px/);
   assert.match(adsterraResponsive, /4dded9c08ff44c0a1065bbfc746caf0c/);

@@ -164,7 +164,7 @@ function gradientPoint(angle, distance) {
   };
 }
 
-function fillBackground(context, width, height, { background = "transparent", backgroundColor = "#ffffff", backgroundOpacity = 100, gradientStartColor = "#ffffff", gradientEndColor = "#d9f3f1", gradientAngle = 135, flatten = false } = {}) {
+function fillBackground(context, width, height, { background = "transparent", backgroundColor = "#ffffff", backgroundOpacity = 100, gradientStartColor = "#ffffff", gradientEndColor = "#d0cbbf", gradientAngle = 135, flatten = false } = {}) {
   if (flatten || background === "color") {
     context.fillStyle = rgbaColor(backgroundColor, backgroundOpacity);
     context.fillRect(0, 0, width, height);
@@ -182,7 +182,7 @@ function fillBackground(context, width, height, { background = "transparent", ba
   context.fillRect(0, 0, width, height);
 }
 
-function drawImage(source, width, height, { background = "transparent", backgroundColor = "#ffffff", backgroundOpacity = 100, gradientStartColor = "#ffffff", gradientEndColor = "#d9f3f1", gradientAngle = 135, preserveAspectRatio = true, flatten = false } = {}) {
+function drawImage(source, width, height, { background = "transparent", backgroundColor = "#ffffff", backgroundOpacity = 100, gradientStartColor = "#ffffff", gradientEndColor = "#d0cbbf", gradientAngle = 135, preserveAspectRatio = true, flatten = false } = {}) {
   const { canvas, context } = createCanvas(width, height);
   fillBackground(context, width, height, { background, backgroundColor, backgroundOpacity, gradientStartColor, gradientEndColor, gradientAngle, flatten });
   const sourceWidth = source.naturalWidth || source.width || width;

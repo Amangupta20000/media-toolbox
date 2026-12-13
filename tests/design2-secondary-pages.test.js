@@ -55,8 +55,8 @@ test("Design 2 keeps the shared overlay treatment scoped and preserves route pol
   assert.match(offers, /Design2OverlayStyles/);
   assert.match(offers, /design2-free-access-modal/);
   assert.doesNotMatch(processingGuide, /#6aa9ee|#55c8c0/);
-  assert.doesNotMatch(await read("components/agent-setup-guide.jsx"), /#39b9ba|#8fe0d8|#55bfc0/);
-  assert.doesNotMatch(await read("components/mock-api-page.jsx"), /#38d4cf|#81e6c4/);
+  assert.match(await read("components/agent-setup-guide.jsx"), /#(?:9ed6bd|d8b46f)/);
+  assert.match(await read("components/mock-api-page.jsx"), /#(?:9ed6bd|d8b46f)/);
 
   assert.equal(metadataForPathname("/sign-pdf-online").noIndex, true);
   assert.equal(metadataForPathname("/sign-pdf-online").noFollow, true);
@@ -74,6 +74,32 @@ test("public pages remap legacy blue UI tokens to the Design 2 palette", async (
     ".mock-api-tabs button.active",
     ".app-footer-logo",
   ]) assert.match(styles, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+});
+
+test("browser and local-agent guide contains no legacy blue palette tokens", async () => {
+  const styles = await read("styles/globals.css");
+  const guide = await read("components/processing-mode-guide.jsx");
+  const legacyPalette = /#(?:102230|102a43|102c3d|122536|132b3a|173b53|1b4e54|2f4859|315267|4f7c98|6ea8c7|718695|7aa7c3|86c5d5|8ce9d1|8fe0d8|9aafbd|9bf2d9|9ed5c1|a5b6c4|afc4ce|c9e5ef|d8eeee|dcebf2|e5f3fa|55bfc0|168b8e)\b/i;
+
+  assert.match(await read("pages/browser-vs-local-agent.jsx"), /ProcessingModeGuide/);
+  assert.match(guide, /Design2Page className="design2-mode-guide"/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.mode-guide-page \{/);
+  assert.match(styles, /--mode-guide-gold: #d8b46f/);
+  assert.match(styles, /--mode-guide-lime: #efff4f/);
+  assert.doesNotMatch(styles, legacyPalette);
+  assert.doesNotMatch(guide, legacyPalette);
+});
+
+test("production stylesheets contain no legacy blue palette tokens", async () => {
+  const legacyPalette = /#(?:102230|102a43|102c3d|122536|132b3a|173b53|1b4e54|2f4859|315267|4f7c98|6ea8c7|718695|7aa7c3|86c5d5|8ce9d1|8fe0d8|9aafbd|9bf2d9|9ed5c1|a5b6c4|afc4ce|c9e5ef|d8eeee|dcebf2|e5f3fa|55bfc0|168b8e)\b/i;
+  const stylesheets = [
+    "styles/globals.css",
+    "agent/dashboard.css",
+    "agent/dashboard-legal.css",
+    "agent/dashboard-updates.css",
+  ];
+
+  for (const file of stylesheets) assert.doesNotMatch(await read(file), legacyPalette, file);
 });
 
 test("local-agent-specific cards use the shared Design 2 palette", async () => {
@@ -117,11 +143,40 @@ test("helpful guides use the page canvas instead of a second outer background", 
 
   assert.match(
     styles,
-    /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.design2-guide-content \{[\s\S]*?background: transparent !important[\s\S]*?border-color: transparent !important[\s\S]*?box-shadow: none !important/,
+    /\.app-shell\.design2-public-shell \.design2-guide-content \{[\s\S]*?background: transparent !important[\s\S]*?border-color: transparent !important[\s\S]*?box-shadow: none !important/,
   );
   assert.match(
     styles,
-    /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.design2-guide-content::before[\s\S]*?display: none !important/,
+    /\.app-shell\.design2-public-shell \.design2-guide-content::before[\s\S]*?display: none !important/,
+  );
+});
+
+test("About and Guides heroes align with the page content grid", async () => {
+  const styles = await read("components/design2-page.jsx");
+
+  assert.match(
+    styles,
+    /\.design2-page :where\(\.about-hero, \.approval-guide-hero\) \{[\s\S]*?max-width: none;[\s\S]*?margin-inline: 0;/,
+  );
+});
+
+test("Contact CTA uses the shared Design 2 primary action palette", async () => {
+  const styles = await read("components/design2-page.jsx");
+  const contactPage = await read("pages/contact.jsx");
+
+  assert.match(contactPage, /className="contact-email-link"/);
+  assert.ok(
+    styles.includes(
+      ".design2-page :where(.primary-button, .secondary-button, .contact-email-link, button:not(.json-beautifier-fold-placeholder))",
+    ),
+  );
+  assert.match(
+    styles,
+    /\.design2-page :where\(\.primary-button, \.contact-email-link\) \{[\s\S]*?background: var\(--design2-lime\) !important;[\s\S]*?color: #25291f !important;/,
+  );
+  assert.match(
+    styles,
+    /\.design2-page :where\(\.primary-button, \.contact-email-link\):hover \{[\s\S]*?background: #fffda0 !important;[\s\S]*?color: #171b16 !important;/,
   );
 });
 
@@ -136,5 +191,22 @@ test("conditional public states also stay on the Design 2 palette", async () => 
     ".app-shell.design2-public-shell .json-beautifier-actions button:hover",
     ".app-shell.design2-public-shell .mock-api-page :is(\n  .mock-api-section-heading .section-kicker",
     "background: #efff59 !important",
+  ]) assert.ok(styles.includes(token), `missing ${token}`);
+});
+
+test("public controls cannot fall back to the legacy blue palette", async () => {
+  const styles = await read("styles/globals.css");
+
+  for (const token of [
+    "Last-mile Design 2 guard for controls",
+    "body .app-shell.design2-public-shell :where(\n  button:not(.json-beautifier-fold-placeholder)",
+    ".contact-email-link",
+    ".home-panel-link",
+    ".mode-guide-text-link",
+    ".agent-guide-mode-link",
+    ".history-delete-button",
+    ".mock-sidebar-endpoint-delete",
+    "background: #efff59 !important",
+    "color: #d8b46f !important",
   ]) assert.ok(styles.includes(token), `missing ${token}`);
 });

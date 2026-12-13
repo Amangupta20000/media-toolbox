@@ -65,7 +65,7 @@ function escapeHtml(value) {
 
 function textBoxEditorHtml(textBox, scale) {
   return textBoxTextRuns(textBox).map((run) => {
-    const color = validHexColor(run.color) ? run.color : "#173b53";
+    const color = validHexColor(run.color) ? run.color : "#1d211e";
     const backgroundColor = run.backgroundColor === "transparent" || !validHexColor(run.backgroundColor) ? "transparent" : run.backgroundColor;
     const style = `font-family:${escapeHtml(textBoxCssFontFamily(run.fontFamily))};font-size:${Math.max(1, Number(run.fontSize) || 18) * scale}px;font-weight:${run.bold ? 700 : 400};font-style:${run.italic ? "italic" : "normal"};text-decoration:${run.underline ? "underline" : "none"};color:${color};background-color:${backgroundColor};white-space:pre-wrap`;
     return `<span style="${style}">${escapeHtml(run.text)}</span>`;
@@ -199,7 +199,7 @@ function textBoxPreviewStyle(page, textBox, scale = 1) {
     fontWeight: textBox.bold ? 700 : 400,
     fontStyle: textBox.italic ? "italic" : "normal",
     textDecoration: textBox.underline ? "underline" : "none",
-    color: validHexColor(textBox.color) ? textBox.color : "#173b53",
+    color: validHexColor(textBox.color) ? textBox.color : "#1d211e",
     backgroundColor: textBox.backgroundColor === "transparent" ? "transparent" : validHexColor(textBox.backgroundColor) ? textBox.backgroundColor : "transparent",
   };
 }
@@ -321,7 +321,7 @@ function validatePdfProject({ pages, pdfFiles, processingMode }) {
       const values = [textBox?.x, textBox?.y, textBox?.width, textBox?.height, textBox?.fontSize].map(Number);
       const textBoxRotation = textBox?.rotation === undefined ? 0 : Number(textBox.rotation);
       const fontFamily = String(textBox?.fontFamily || "Helvetica");
-      const color = String(textBox?.color || "#173b53");
+      const color = String(textBox?.color || "#1d211e");
       const backgroundColor = String(textBox?.backgroundColor || "transparent");
       if (!textBox || typeof textBox !== "object" || !values.every(Number.isFinite) || !Number.isFinite(textBoxRotation) || values[2] <= 0 || values[3] <= 0 || values[4] < 1 || values[4] > 500 || values[0] < -MAX_IMAGE_COORDINATE || values[1] < -MAX_IMAGE_COORDINATE || values[0] + values[2] > MAX_IMAGE_COORDINATE || values[1] + values[3] > MAX_IMAGE_COORDINATE || !PDF_TEXT_BOX_FONTS.some((font) => font.value === fontFamily) || !validHexColor(color) || (backgroundColor !== "transparent" && !validHexColor(backgroundColor)) || String(textBox.text ?? "").length > 20000) return `Text box ${textBoxIndex + 1} on page ${index + 1} has invalid text or styling.`;
     }
@@ -528,7 +528,7 @@ async function renderThumbnail(pdfDocument, pageNumber, rotation = 0) {
 }
 
 function fallbackThumbnail(label) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="220" viewBox="0 0 160 220"><rect width="160" height="220" fill="white"/><rect x="1" y="1" width="158" height="218" fill="none" stroke="#d8e3e8"/><text x="80" y="104" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#8da0ad">Preview unavailable</text><text x="80" y="125" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#8da0ad">${label}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="220" viewBox="0 0 160 220"><rect width="160" height="220" fill="white"/><rect x="1" y="1" width="158" height="218" fill="none" stroke="#d0cbbf"/><text x="80" y="104" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#9ed6bd">Preview unavailable</text><text x="80" y="125" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#9ed6bd">${label}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
@@ -1749,7 +1749,7 @@ export function PdfEditor() {
     }
     const width = Math.min(280, Math.max(180, selectedPage.width * 0.55));
     const height = Math.min(86, Math.max(52, selectedPage.height * 0.12));
-    const textBox = { id: makeId(), text: "", x: Math.max(0, (selectedPage.width - width) / 2), y: Math.max(0, (selectedPage.height - height) / 2), width, height, rotation: 0, fontSize: 18, fontFamily: "Helvetica", bold: false, italic: false, underline: false, color: "#173b53", backgroundColor: "transparent" };
+    const textBox = { id: makeId(), text: "", x: Math.max(0, (selectedPage.width - width) / 2), y: Math.max(0, (selectedPage.height - height) / 2), width, height, rotation: 0, fontSize: 18, fontFamily: "Helvetica", bold: false, italic: false, underline: false, color: "#1d211e", backgroundColor: "transparent" };
     updatePage(selectedPage.id, { textBoxes: [...getPageTextBoxes(selectedPage), textBox] });
     setSelectedObject({ type: "textBox", id: textBox.id, pageId: selectedPage.id });
     setError("");
@@ -2131,7 +2131,7 @@ function ThumbnailImageOverlayLayer({ page }) {
 }
 
 function ThumbnailTextBoxOverlayLayer({ page }) {
-  return <div className="thumbnail-text-box-overlay-layer">{getPageTextBoxes(page).map((textBox, index) => { const placement = imageDisplayPlacement(page, textBox); const thumbnailScale = Math.min(0.25, 180 / Math.max(1, page.width)); return <div className="thumbnail-text-box-overlay" key={textBox.id || index} style={imageOverlayFrameStyle(placement)}>{textBoxTextRuns(textBox).map((run, runIndex) => <span key={`${textBox.id || index}-${runIndex}`} style={{ fontFamily: textBoxCssFontFamily(run.fontFamily), fontSize: `${Math.max(3, Number(run.fontSize) || 18) * thumbnailScale}px`, fontWeight: run.bold ? 700 : 400, fontStyle: run.italic ? "italic" : "normal", textDecoration: run.underline ? "underline" : "none", color: validHexColor(run.color) ? run.color : "#173b53", backgroundColor: run.backgroundColor === "transparent" ? "transparent" : validHexColor(run.backgroundColor) ? run.backgroundColor : "transparent", whiteSpace: "pre-wrap" }}>{run.text}</span>)}</div>; })}</div>;
+  return <div className="thumbnail-text-box-overlay-layer">{getPageTextBoxes(page).map((textBox, index) => { const placement = imageDisplayPlacement(page, textBox); const thumbnailScale = Math.min(0.25, 180 / Math.max(1, page.width)); return <div className="thumbnail-text-box-overlay" key={textBox.id || index} style={imageOverlayFrameStyle(placement)}>{textBoxTextRuns(textBox).map((run, runIndex) => <span key={`${textBox.id || index}-${runIndex}`} style={{ fontFamily: textBoxCssFontFamily(run.fontFamily), fontSize: `${Math.max(3, Number(run.fontSize) || 18) * thumbnailScale}px`, fontWeight: run.bold ? 700 : 400, fontStyle: run.italic ? "italic" : "normal", textDecoration: run.underline ? "underline" : "none", color: validHexColor(run.color) ? run.color : "#1d211e", backgroundColor: run.backgroundColor === "transparent" ? "transparent" : validHexColor(run.backgroundColor) ? run.backgroundColor : "transparent", whiteSpace: "pre-wrap" }}>{run.text}</span>)}</div>; })}</div>;
 }
 
 function BlankPageMiniature({ page }) {
@@ -2466,7 +2466,7 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
   return <div ref={layerRef} className="pdf-text-box-overlay-layer" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{textBoxes.map((textBox, index) => {
     const placement = imageDisplayPlacement(page, textBox);
     const selectedRuns = selectedRunsFor(textBox);
-    const color = String(styleValueFor(textBox, "color") || "#173b53");
+    const color = String(styleValueFor(textBox, "color") || "#1d211e");
     const backgroundColor = String(styleValueFor(textBox, "backgroundColor") || "transparent");
     const fontFamily = String(styleValueFor(textBox, "fontFamily") || "Helvetica");
     const fontSize = Number(styleValueFor(textBox, "fontSize")) || 18;
@@ -2480,7 +2480,7 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
         <select value={fontFamily} aria-label={`Font for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} title="Font for text box or selection" onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "fontFamily", event.target.value)}>{PDF_TEXT_BOX_FONTS.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}</select>
         <input type="number" min="1" max="500" step="1" value={fontSize} aria-label={`Text size for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} title="Text size for text box or selection" onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "fontSize", Math.max(1, Math.min(500, Number(event.target.value) || 1)))} />
         {formatButton("bold", Bold, "Bold")}{formatButton("italic", Italic, "Italic")}{formatButton("underline", Underline, "Underline")}
-        <label className="pdf-text-box-color" title="Text color for text box or selection"><span className="sr-only">Text color</span><input type="color" value={validHexColor(color) ? color : "#173b53"} aria-label={`Text color for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "color", event.target.value)} /></label>
+        <label className="pdf-text-box-color" title="Text color for text box or selection"><span className="sr-only">Text color</span><input type="color" value={validHexColor(color) ? color : "#1d211e"} aria-label={`Text color for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "color", event.target.value)} /></label>
         <label className="pdf-text-box-color" title="Background color for text box or selection"><span className="sr-only">Background color</span><input type="color" value={validHexColor(backgroundColor) ? backgroundColor : "#ffffff"} aria-label={`Background color for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "backgroundColor", event.target.value)} /></label>
         <button type="button" className="pdf-text-box-clear-background" onMouseDown={(event) => { event.preventDefault(); captureSelection(textBox.id); applyTextBoxStyle(textBox.id, "backgroundColor", "transparent"); }}>Clear</button>
       </div><button type="button" className="text-box-remove-handle" aria-label={`Remove text box ${index + 1}`} title="Remove text box" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRemove?.(textBox.id); }}><X size={11} /></button></>}

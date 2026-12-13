@@ -11,7 +11,7 @@ async function rasterPdf(pageCount = 1) {
   const context = canvas.getContext("2d");
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#102a43";
+  context.fillStyle = "#d8b46f";
   context.font = "700 116px sans-serif";
   context.fillText("OCR TEST", 80, 170);
   context.font = "700 58px sans-serif";

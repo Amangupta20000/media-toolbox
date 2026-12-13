@@ -69,8 +69,12 @@ function SetupFlowDiagram({ platformId = "overview", platformLabel = "your deskt
           <path d="M0,0 L8,4 L0,8 Z" fill="#d8b46f" />
         </marker>
       </defs>
-      <path className="agent-guide-route" d="M145 104 H615" stroke={`url(#agent-guide-route-${platformId})`} markerEnd={`url(#${arrowId})`} />
+      <path className="agent-guide-route" d="M145 104 H211" stroke={`url(#agent-guide-route-${platformId})`} />
+      <path className="agent-guide-route" d="M371 104 H438" stroke={`url(#agent-guide-route-${platformId})`} />
+      <path className="agent-guide-route" d="M565 104 H615" stroke={`url(#agent-guide-route-${platformId})`} markerEnd={`url(#${arrowId})`} />
       <circle className="agent-guide-flow-dot" cx="145" cy="104" r="6" />
+      <circle className="agent-guide-flow-dot agent-guide-flow-dot-second" cx="371" cy="104" r="6" />
+      <circle className="agent-guide-flow-dot agent-guide-flow-dot-third" cx="565" cy="104" r="6" />
       <g className="agent-guide-svg-node">
         <rect x="18" y="55" width="127" height="98" rx="16" />
         <circle cx="81" cy="84" r="15" />
