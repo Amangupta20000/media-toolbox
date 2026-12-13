@@ -7839,6 +7839,370 @@ body { font-size: 14px; }
 }
 
 /*
+ * Design 2 local-agent page.
+ *
+ * The local-agent route already uses Design2Page, but its status/install/
+ * capability/session cards predate that component and were still receiving
+ * the legacy blue/light surfaces from the shared tool stylesheet. Keep this
+ * pass scoped to the route and reuse the same editorial palette as Home and
+ * PDF editor without changing the agent's behaviour or layout contract.
+ */
+.app-shell.design2-public-shell .design2-local-agent {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .page-heading {
+  align-items: flex-end;
+  margin-bottom: 26px;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .page-heading h1 {
+  background: linear-gradient(105deg, #fff8e9 12%, #d8b46f 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .page-heading p,
+.app-shell.design2-public-shell .design2-local-agent .heading-note {
+  color: #b7b1a3 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .heading-note > svg,
+.app-shell.design2-public-shell .design2-local-agent .heading-note .text-link {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .agent-status-card,
+  .agent-pair-card,
+  .agent-capabilities-card,
+  .agent-install-card,
+  .agent-sessions-card
+) {
+  color: #f4f0e7 !important;
+  background:
+    radial-gradient(ellipse 70% 125% at 50% 50%, rgba(211, 176, 113, .13) 0%, rgba(92, 84, 53, .05) 42%, transparent 76%),
+    linear-gradient(145deg, rgba(39, 43, 39, .96), rgba(16, 21, 19, .98)) !important;
+  border: 1px solid rgba(211, 176, 113, .38) !important;
+  border-radius: 20px !important;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .035), 0 18px 48px rgba(0, 0, 0, .2) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-card.connected {
+  background:
+    radial-gradient(ellipse 72% 150% at 50% 50%, rgba(158, 214, 189, .13) 0%, transparent 70%),
+    linear-gradient(145deg, rgba(39, 43, 39, .98), rgba(16, 21, 19, .98)) !important;
+  border-color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-icon {
+  color: #d8b46f !important;
+  background: rgba(216, 180, 111, .12) !important;
+  border: 1px solid rgba(216, 180, 111, .2) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-card.connected .agent-status-icon {
+  color: #9ed6bd !important;
+  background: rgba(158, 214, 189, .13) !important;
+  border-color: rgba(158, 214, 189, .3) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-copy {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-label,
+.app-shell.design2-public-shell .design2-local-agent .card-index {
+  color: #d8b46f !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .agent-status-copy strong,
+  .card-heading h2,
+  .agent-capability-row strong,
+  .agent-session-copy strong,
+  .agent-guide-entry strong,
+  .agent-setup-banner strong
+) {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .agent-status-copy small,
+  .card-description,
+  .agent-open-actions,
+  .agent-session-copy small,
+  .agent-session-note,
+  .agent-guide-entry,
+  .agent-guide-entry small,
+  .agent-setup-banner,
+  .agent-setup-banner span
+) {
+  color: #b7b1a3 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.optional-label, .required-label) {
+  color: #24291f !important;
+  background: #d8b46f !important;
+  border: 1px solid rgba(244, 240, 231, .15) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .required-label {
+  color: #24291f !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-pair-form label, .admin-login-form label) {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-pair-form input, .admin-login-form input) {
+  color: #f4f0e7 !important;
+  background: #151a17 !important;
+  border-color: rgba(216, 180, 111, .45) !important;
+  caret-color: #efff59;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-capability-row, .agent-session-row, .agent-session-empty, .audit-log-row) {
+  color: #f4f0e7 !important;
+  background: rgba(21, 24, 20, .8) !important;
+  border-color: rgba(244, 240, 231, .18) !important;
+  border-radius: 14px !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-capability-row > span:last-child,
+.app-shell.design2-public-shell .design2-local-agent .agent-session-empty {
+  color: #aaa99f !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .capability-dot {
+  background: #77786e !important;
+  box-shadow: 0 0 0 4px rgba(119, 120, 110, .12) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .capability-dot.ready {
+  background: #9ed6bd !important;
+  box-shadow: 0 0 0 4px rgba(158, 214, 189, .14) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .session-current-label {
+  color: #24291f !important;
+  background: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .agent-guide-entry,
+  .agent-setup-banner,
+  .agent-security-note
+) {
+  background: rgba(216, 180, 111, .09) !important;
+  border: 1px solid rgba(216, 180, 111, .3) !important;
+  border-radius: 14px !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-guide-entry > div > svg, .agent-setup-banner-copy > svg, .agent-security-note svg) {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-https-note {
+  color: #c9ded1 !important;
+  background: rgba(158, 214, 189, .1) !important;
+  border: 1px solid rgba(158, 214, 189, .3) !important;
+  border-radius: 14px !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-https-note svg {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-macos-note {
+  color: #e7d5a8 !important;
+  background: rgba(216, 180, 111, .11) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+  border-radius: 14px !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-macos-note svg, .agent-macos-note strong, .agent-macos-note code) {
+  color: #d8b46f !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-macos-note code {
+  background: rgba(216, 180, 111, .16) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.success-banner, .error-banner, .session-error) {
+  color: #f4f0e7 !important;
+  background: rgba(158, 214, 189, .1) !important;
+  border-color: rgba(158, 214, 189, .32) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.error-banner, .session-error) {
+  color: #f0b39c !important;
+  background: rgba(118, 44, 35, .24) !important;
+  border-color: rgba(232, 144, 113, .44) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-status-card, .agent-pair-card, .agent-capabilities-card, .agent-install-card, .agent-sessions-card) .secondary-button {
+  background: rgba(216, 180, 111, .09) !important;
+  color: #f4f0e7 !important;
+  border-color: rgba(216, 180, 111, .52) !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-status-card, .agent-pair-card, .agent-capabilities-card, .agent-install-card, .agent-sessions-card) .secondary-button:hover,
+.app-shell.design2-public-shell .design2-local-agent :is(.agent-status-card, .agent-pair-card, .agent-capabilities-card, .agent-install-card, .agent-sessions-card) .secondary-button:focus-visible {
+  color: #1b241b !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+@media (max-width: 760px) {
+  .app-shell.design2-public-shell .design2-local-agent .page-heading {
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .app-shell.design2-public-shell .design2-local-agent .heading-note {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .app-shell.design2-public-shell .design2-local-agent :is(
+    .agent-status-card,
+    .agent-pair-card,
+    .agent-capabilities-card,
+    .agent-install-card,
+    .agent-sessions-card
+  ) {
+    padding: 18px;
+    border-radius: 18px !important;
+  }
+
+  .app-shell.design2-public-shell .design2-local-agent .agent-capabilities-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/*
+ * Shared Design 2 processing-location component.
+ *
+ * Every public tool renders the same components/processing-mode.jsx markup.
+ * Keep its visual contract here, at the shell level, instead of letting each
+ * route fall back to the legacy blue rules or dim a selected option through
+ * the generic unavailable state.
+ */
+.app-shell.design2-public-shell .processing-mode {
+  color: #f4f0e7 !important;
+  background:
+    radial-gradient(ellipse 62% 125% at 50% 50%, rgba(211, 176, 113, .18) 0%, rgba(92, 84, 53, .06) 42%, transparent 76%),
+    linear-gradient(145deg, #0d1110 0%, #151713 50%, #101211 100%) !important;
+  border: 1px solid rgba(211, 176, 113, .42) !important;
+  border-radius: 20px !important;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .035), 0 14px 30px rgba(0, 0, 0, .22) !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-heading,
+.app-shell.design2-public-shell .processing-mode-heading strong {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-heading svg {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-current,
+.app-shell.design2-public-shell .processing-mode-help {
+  color: #b7b1a3 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-current strong {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-current button,
+.app-shell.design2-public-shell .processing-mode-help a {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option {
+  color: #c5c5b9 !important;
+  background: rgba(21, 24, 20, .78) !important;
+  border-color: rgba(244, 240, 231, .2) !important;
+  border-radius: 15px !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option > svg {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option strong {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option small {
+  color: #b7b1a3 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option em {
+  color: #d3b071 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option:hover:not(:disabled),
+.app-shell.design2-public-shell .processing-mode-option:focus-visible {
+  color: #f4f0e7 !important;
+  background: rgba(211, 176, 113, .12) !important;
+  border-color: #d3b071 !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .16) !important;
+  transform: translateY(-1px);
+}
+
+/* A selected card must remain readable even while its connection probe is
+ * finishing, or when the only configured mode is temporarily unavailable. */
+.app-shell.design2-public-shell .processing-mode-option.selected,
+.app-shell.design2-public-shell .processing-mode-option.selected:disabled {
+  color: #1b241b !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
+  opacity: 1 !important;
+  transform: none;
+}
+
+.app-shell.design2-public-shell .processing-mode-option.selected > svg,
+.app-shell.design2-public-shell .processing-mode-option.selected strong,
+.app-shell.design2-public-shell .processing-mode-option.selected em {
+  color: #1b241b !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option.selected small {
+  color: #394331 !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option.unavailable:not(.selected) {
+  opacity: .58 !important;
+}
+
+/* Keep the shared file-picker action readable on the bright Design 2 accent. */
+.app-shell.design2-public-shell .browse-chip {
+  color: #1b241b !important;
+  background: #efff59 !important;
+  border: 1px solid rgba(27, 36, 27, .18) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .14) !important;
+}
+
+.app-shell.design2-public-shell .dropzone:hover .browse-chip,
+.app-shell.design2-public-shell .dropzone.dragging .browse-chip,
+.app-shell.design2-public-shell .browse-chip:hover,
+.app-shell.design2-public-shell .browse-chip:focus-visible {
+  color: #1b241b !important;
+  background: #f7ff9a !important;
+  border-color: #d3b071 !important;
+}
+
+/*
  * Design 2 palette bridge
  *
  * A few older tool surfaces still inherit the original blue tokens from the

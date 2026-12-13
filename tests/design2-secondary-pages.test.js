@@ -74,3 +74,21 @@ test("public pages remap legacy blue UI tokens to the Design 2 palette", async (
     ".app-footer-logo",
   ]) assert.match(styles, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 });
+
+test("local-agent-specific cards use the shared Design 2 palette", async () => {
+  const styles = await read("styles/globals.css");
+  const localAgent = await read("components/local-agent-setup.jsx");
+
+  assert.match(localAgent, /Design2Page className="design2-local-agent"/);
+  for (const token of [
+    ".app-shell.design2-public-shell .design2-local-agent .agent-status-card",
+    ".app-shell.design2-public-shell .design2-local-agent :is(\n  .agent-status-card",
+    ".agent-session-row",
+    ".app-shell.design2-public-shell .design2-local-agent .agent-https-note",
+    ".app-shell.design2-public-shell .design2-local-agent .agent-macos-note",
+  ]) assert.ok(styles.includes(token), `missing ${token}`);
+
+  assert.match(styles, /\.app-shell\.design2-public-shell \.design2-local-agent[\s\S]*?background:[\s\S]*?rgba\(211, 176, 113/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.design2-local-agent \.agent-status-card\.connected[\s\S]*?border-color: #9ed6bd/);
+  assert.doesNotMatch(styles, /\.app-shell\.design2-public-shell \.design2-local-agent \.agent-status-card\.connected[\s\S]*?background: #f2fbfa/);
+});

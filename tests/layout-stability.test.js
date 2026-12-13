@@ -549,6 +549,25 @@ test("PDF processing location widget matches the dark Design 2 surface", async (
   assert.match(styles, /\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?linear-gradient\(145deg, rgba\(14, 17, 24, \.98\), rgba\(16, 18, 24, \.96\)\) !important;/);
 });
 
+test("all public processing-location cards share the readable Design 2 selected state", async () => {
+  const processingMode = await read("components/processing-mode.jsx");
+  const styles = await read("styles/globals.css");
+
+  assert.match(processingMode, /className=\{`processing-mode \$\{compact \? "compact" : ""\}`\}/);
+  assert.match(processingMode, /className=\{`processing-mode-option \$\{value === mode \? "selected" : ""\} \$\{!available \? "unavailable" : ""\}`\}/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 62% 125% at 50% 50%/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected small \{[\s\S]*?color: #394331 !important;/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.unavailable:not\(\.selected\) \{[\s\S]*?opacity: \.58 !important;/);
+});
+
+test("public file-picker actions keep readable contrast in Design 2", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /\.app-shell\.design2-public-shell \.browse-chip \{[\s\S]*?color: #1b241b !important;[\s\S]*?background: #efff59 !important;/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.dropzone:hover \.browse-chip,[\s\S]*?background: #f7ff9a !important;[\s\S]*?border-color: #d3b071 !important;/);
+});
+
 test("PDF history uses the warm editor surfaces and action states", async () => {
   const history = await read("components/tool-history.jsx");
   const styles = await read("styles/globals.css");
