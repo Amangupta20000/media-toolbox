@@ -315,9 +315,15 @@ export function AppShell({ children }) {
         background: transparent !important;
       }
 
-      .app-shell.design2-public-shell > * {
+      .app-shell.design2-public-shell > *:not(.free-access-backdrop) {
         position: relative;
         z-index: 1;
+      }
+
+      .app-shell.design2-public-shell > .free-access-backdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 1100 !important;
       }
     `}</style>}
     <div className={`app-shell ${publicPage ? "design2-public-shell" : ""} ${shellSidebarHidden ? "sidebar-hidden" : ""} ${mobileOpen ? "mobile-menu-open" : ""} ${publicMenuOpen ? "public-menu-open" : ""} ${homePage && homeNavigationOpen ? "home-menu-open" : ""} ${pdfWorkspacePage && !sidebarHidden ? "pdf-menu-open" : ""} ${homePage ? "home-page-shell" : ""} ${pdfWorkspacePage ? "pdf-editor-page-shell" : ""} ${publicPage ? "revamped-shell" : ""}`} style={shellStyle}>

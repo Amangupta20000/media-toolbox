@@ -77,6 +77,17 @@ test("homepage hamburger keeps the logo anchored and exposes its drawer state", 
   assert.match(shell, /\$\{publicPage \? "revamped-shell" : ""\}/);
 });
 
+test("Design 2 offer popup stays fixed above the shared footer", async () => {
+  const shell = await read("components/app-shell.jsx");
+  const styles = await read("styles/globals.css");
+  const modal = await read("components/free-access-modal.jsx");
+
+  assert.match(modal, /className="free-access-backdrop"/);
+  assert.match(shell, /design2-public-shell > \*:not\(\.free-access-backdrop\)/);
+  assert.match(shell, /design2-public-shell > \.free-access-backdrop \{[\s\S]*position: fixed !important;[\s\S]*z-index: 1100 !important;/);
+  assert.match(styles, /\.free-access-backdrop \{[^}]*position: fixed[^}]*z-index: 1100/);
+});
+
 test("homepage Tools and Resources menus open on hover and close outside their menu surface", async () => {
   const shell = await read("components/app-shell.jsx");
   const topbar = await read("components/workspace-topbar.jsx");
