@@ -552,13 +552,27 @@ test("PDF processing location widget matches the dark Design 2 surface", async (
 test("all public processing-location cards share the readable Design 2 selected state", async () => {
   const processingMode = await read("components/processing-mode.jsx");
   const styles = await read("styles/globals.css");
+  const processingModeConsumers = [
+    "components/tool-page.jsx",
+    "components/local-processing-tool-page.jsx",
+    "components/svg-to-png-tool.jsx",
+    "components/pdf-editor.jsx",
+    "components/pdf-text-editor.jsx",
+    "components/sign-pdf-online.jsx",
+  ];
 
-  assert.match(processingMode, /className=\{`processing-mode \$\{compact \? "compact" : ""\}`\}/);
+  assert.match(processingMode, /className="processing-mode"/);
   assert.match(processingMode, /className=\{`processing-mode-option \$\{value === mode \? "selected" : ""\} \$\{!available \? "unavailable" : ""\}`\}/);
+  for (const file of processingModeConsumers) {
+    assert.match(await read(file), /<ProcessingMode\b/, `${file} should use the shared ProcessingMode component`);
+  }
+  assert.doesNotMatch(await read("components/tool-page.jsx"), /\.design2-tool-page \.processing-mode/);
   assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 62% 125% at 50% 50%/);
   assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
   assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected small \{[\s\S]*?color: #394331 !important;/);
   assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.unavailable:not\(\.selected\) \{[\s\S]*?opacity: \.58 !important;/);
+  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected:hover:not\(:disabled\),[\s\S]*?background: #efff59 !important;[\s\S]*?transform: none !important;/);
+  assert.doesNotMatch(styles, /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) :is\([\s\S]*?\.processing-mode-option:hover:not\(:disabled\)/);
 });
 
 test("public file-picker actions keep readable contrast in Design 2", async () => {

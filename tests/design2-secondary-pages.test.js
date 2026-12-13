@@ -39,6 +39,7 @@ test("Design 2 keeps the shared overlay treatment scoped and preserves route pol
     "--design2-gold",
     "--design2-lime",
     ".design2-page",
+    ".design2-page > :where(.tool-seo-content, .tool-faq-content)",
     ".design2-analytics-consent",
     ".design2-free-access-modal",
     "@media (max-width: 700px)",
@@ -91,4 +92,49 @@ test("local-agent-specific cards use the shared Design 2 palette", async () => {
   assert.match(styles, /\.app-shell\.design2-public-shell \.design2-local-agent[\s\S]*?background:[\s\S]*?rgba\(211, 176, 113/);
   assert.match(styles, /\.app-shell\.design2-public-shell \.design2-local-agent \.agent-status-card\.connected[\s\S]*?border-color: #9ed6bd/);
   assert.doesNotMatch(styles, /\.app-shell\.design2-public-shell \.design2-local-agent \.agent-status-card\.connected[\s\S]*?background: #f2fbfa/);
+});
+
+test("secondary-page copy keeps readable contrast in the final Design 2 cascade", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(styles, /Final cascade guard for public-page contrast/);
+  assert.match(
+    styles,
+    /Final cascade guard for public-page contrast[\s\S]*?\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.app-footer[\s\S]*?\.app-footer-brand p[\s\S]*?color: #596056 !important/,
+  );
+  assert.match(
+    styles,
+    /Final cascade guard for public-page contrast[\s\S]*?\.design2-local-agent :is\([\s\S]*?\.agent-status-copy small[\s\S]*?color: #d0cbbf !important/,
+  );
+  assert.match(
+    styles,
+    /Final cascade guard for public-page contrast[\s\S]*?\.design2-agent-guide :is\([\s\S]*?\.agent-guide-help p[\s\S]*?color: #d0cbbf !important/,
+  );
+});
+
+test("helpful guides use the page canvas instead of a second outer background", async () => {
+  const styles = await read("styles/globals.css");
+
+  assert.match(
+    styles,
+    /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.design2-guide-content \{[\s\S]*?background: transparent !important[\s\S]*?border-color: transparent !important[\s\S]*?box-shadow: none !important/,
+  );
+  assert.match(
+    styles,
+    /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.design2-guide-content::before[\s\S]*?display: none !important/,
+  );
+});
+
+test("conditional public states also stay on the Design 2 palette", async () => {
+  const styles = await read("styles/globals.css");
+
+  for (const token of [
+    "Final Design 2 audit: conditional and low-priority states",
+    ".app-shell.design2-public-shell :is(\n  .conversion-progress-track span",
+    ".app-shell.design2-public-shell :is(\n  .pdf-editor-shell.pdf-drop-active",
+    ".app-shell.design2-public-shell :is(\n  .mock-api-tabs",
+    ".app-shell.design2-public-shell .json-beautifier-actions button:hover",
+    ".app-shell.design2-public-shell .mock-api-page :is(\n  .mock-api-section-heading .section-kicker",
+    "background: #efff59 !important",
+  ]) assert.ok(styles.includes(token), `missing ${token}`);
 });

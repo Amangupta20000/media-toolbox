@@ -7838,6 +7838,765 @@ body { font-size: 14px; }
   background: #d3b071 !important;
 }
 
+/* Final cascade guard for public-page contrast. Keep this at the end of the
+   stylesheet so legacy route rules cannot wash out secondary-page copy. */
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer,
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-link,
+  .app-footer-brand-link strong,
+  .app-footer-link-group a,
+  .app-footer-start-link,
+  .app-footer-utility a,
+  .app-footer-utility button
+) {
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-link,
+  .app-footer-brand-link strong,
+  .app-footer-link-group a
+) {
+  color: #252b27 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand p,
+  .app-footer-start p,
+  .app-footer-copyright,
+  .app-footer-utility a,
+  .app-footer-utility button
+) {
+  color: #596056 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-note,
+  .app-footer-link-group h3,
+  .app-footer-start h3
+) {
+  color: #62685d !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer .app-footer-start-link {
+  color: #26301d !important;
+  background: #efff59 !important;
+  border-color: #d7e74a !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .heading-note,
+  .heading-note > span,
+  .agent-status-copy small
+) {
+  color: #d0cbbf !important;
+  opacity: 1 !important;
+  font-weight: 550 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .heading-note :is(svg, .text-link) {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-copy small {
+  font-size: clamp(.86rem, 1vw, 1rem) !important;
+  line-height: 1.45 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .page-heading > div > p,
+  .card-description,
+  .agent-guide-entry small,
+  .agent-open-actions > span,
+  .agent-session-copy small,
+  .agent-session-note,
+  .agent-https-note span,
+  .agent-security-note span,
+  .agent-macos-note-copy p,
+  .agent-macos-note-copy li,
+  .agent-macos-note-copy small
+) {
+  color: #d0cbbf !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .agent-guide-entry,
+  .agent-https-note,
+  .agent-security-note,
+  .agent-macos-note
+) {
+  border-color: rgba(216, 180, 111, .34) !important;
+  background: rgba(16, 21, 19, .56) !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-hero-copy > p,
+  .agent-guide-section-heading p,
+  .agent-guide-panel-heading p,
+  .agent-guide-steps p,
+  .agent-guide-aftercare-grid article p,
+  .agent-guide-help p,
+  .agent-guide-note,
+  .agent-guide-note span,
+  .agent-guide-diagram-heading small,
+  .agent-guide-diagram figcaption,
+  .agent-install-window small,
+  .agent-install-window-hint,
+  .agent-install-terminal-body,
+  .agent-install-browser-bar,
+  .agent-install-video-progress
+) {
+  color: #d0cbbf !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-hero h1,
+  .agent-guide-section-heading h2,
+  .agent-guide-panel-heading h2,
+  .agent-guide-steps h3,
+  .agent-guide-aftercare-grid article h3,
+  .agent-guide-help h2,
+  .agent-install-window strong,
+  .agent-install-video strong
+) {
+  color: #f4efe4 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .section-kicker,
+  .agent-guide-diagram-heading,
+  .agent-guide-frame-kicker,
+  .agent-install-frame-kicker
+) {
+  color: #d8b46f !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button {
+  color: #d0cbbf !important;
+  background: rgba(16, 21, 19, .86) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button:hover,
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button.active {
+  color: #25291f !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+/* The page already supplies the Design 2 background. Helpful guides should
+   sit directly on that canvas; keep their inner guide cards and ad surfaces,
+   but do not wrap the entire section in a second background layer. */
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .design2-guide-content {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .design2-guide-content::before {
+  display: none !important;
+}
+
+/* Final Design 2 audit: conditional and low-priority states.  A number of
+   older tool rules are shared with the admin surface and therefore still
+   contain the legacy blue palette.  Keep those rules intact for admin, but
+   remap every public-shell state here so hidden, loading, selected, and
+   expanded widgets use the same Design 2 language as the home page. */
+.app-shell.design2-public-shell :is(
+  .svg-range-control input,
+  .svg-aspect-toggle input,
+  .image-settings-sync input,
+  .pdf-quality-range,
+  .mock-header-row > input[type="checkbox"]
+) {
+  accent-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .select-input:focus,
+  .url-input:focus,
+  .result-filename-input-wrap input:focus,
+  .mock-header-row > input[type="text"]:focus
+) {
+  border-color: #9ed6bd !important;
+  box-shadow: 0 0 0 3px rgba(158, 214, 189, .17) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .tool-quick-start,
+  .result-download-note,
+  .svg-output-note,
+  .warning-list > div,
+  .action-icon,
+  .mock-simple-get-copy,
+  .mock-pane-intro,
+  .mock-post-action-intro,
+  .mock-db-use-note,
+  .mock-saved-inline
+) {
+  color: #d0cbbf !important;
+  background: linear-gradient(145deg, rgba(45, 47, 39, .96), rgba(31, 35, 31, .96)) !important;
+  border-color: rgba(211, 176, 113, .34) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .tool-quick-start-heading .section-kicker,
+  .tool-quick-start-note,
+  .tool-quick-start-note strong,
+  .tool-quick-start-note a,
+  .result-download-note-copy svg,
+  .result-download-note-link,
+  .svg-output-note svg,
+  .action-icon,
+  .mock-simple-get-copy strong,
+  .mock-pane-intro strong,
+  .mock-post-action-intro strong,
+  .mock-post-action-section h3,
+  .mock-db-use-note strong,
+  .mock-saved-inline > div
+) {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .tool-quick-start-heading strong,
+  .tool-quick-start-steps strong,
+  .result-download-note-copy code,
+  .selected-file-copy strong,
+  .dropzone-empty strong,
+  .job-message,
+  .mock-tab-empty,
+  .mock-tab-empty p,
+  .mock-saved-inline code
+) {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .tool-quick-start-intro,
+  .tool-quick-start-steps small,
+  .selected-file-copy span,
+  .dropzone-empty span,
+  .result-download-note-copy,
+  .mock-simple-get-copy p,
+  .mock-local-badge,
+  .mock-field-hint,
+  .mock-tab-empty p,
+  .mock-saved-inline small,
+  .mock-curl-import small
+) {
+  color: #b7b1a3 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .tool-quick-start-steps li,
+  .mock-response,
+  .mock-response-empty,
+  .mock-tab-empty,
+  .mock-headers-table,
+  .mock-request-options details,
+  .mock-curl-import,
+  .mock-api-page input,
+  .mock-api-page select,
+  .mock-api-page textarea,
+  .json-beautifier-tree,
+  .mock-history-item,
+  .mock-history-api-item,
+  .mock-source-card,
+  .mock-curl-card,
+  .mock-request-panel,
+  .mock-response-panel
+) {
+  color: #f4f0e7 !important;
+  background: rgba(29, 33, 30, .88) !important;
+  border-color: rgba(211, 176, 113, .34) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .tool-quick-start-steps li > b,
+  .image-settings-page-button.active,
+  .pdf-insert-page-button,
+  .history-status-badge,
+  .mode-guide-steps article > span
+) {
+  color: #26301d !important;
+  background: #d3b071 !important;
+  border-color: #d3b071 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .conversion-progress-track span,
+  .progress-track span,
+  .agent-install-progress span
+) {
+  background: linear-gradient(90deg, #d3b071, #efff59) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .pdf-editor-shell.pdf-drop-active,
+  .pdf-page-thumbnail.selected,
+  .pdf-preview-page.selected,
+  .pdf-text-page:has(.pdf-text-run.selected),
+  .pdf-text-run.selected,
+  .pdf-object-resize-handle,
+  .pdf-object-rotation-handle,
+  .pdf-text-rotation-handle,
+  .pdf-insert-page-button
+) {
+  border-color: #9ed6bd !important;
+  box-shadow: 0 0 0 3px rgba(158, 214, 189, .15) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .pdf-object-rotation-handle::after,
+  .pdf-text-rotation-handle::before,
+  .pdf-text-rotation-handle::after
+) {
+  background: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mode-guide-flow-rail,
+  .mode-guide-flow-line,
+  .mode-guide-flow-shimmer,
+  .mode-guide-flow-packet-ring,
+  .mode-guide-flow-node-glow,
+  .agent-guide-svg-node circle,
+  .agent-guide-svg-node.emphasized rect
+) {
+  stroke: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mode-guide-flow-rail-local,
+  .mode-guide-flow-line-local,
+  .mode-guide-flow-shimmer-local-first,
+  .mode-guide-flow-shimmer-local-second,
+  .agent-guide-route
+) {
+  stroke: #d3b071 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mode-guide-flow-dot,
+  .mode-guide-flow-hub-pulse,
+  .agent-guide-flow-dot
+) {
+  fill: #efff59 !important;
+  stroke: none !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-api-tabs,
+  .mock-api-workspace,
+  .mock-api-guide,
+  .mock-postman-shell,
+  .mock-api-sidebar,
+  .mock-request-tabs,
+  .mock-response-tabs,
+  .mock-workspace-tabs,
+  .mock-api-stepper
+) {
+  background: linear-gradient(145deg, rgba(42, 45, 38, .97), rgba(27, 31, 29, .97)) !important;
+  border-color: rgba(211, 176, 113, .34) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-api-tabs button,
+  .mock-request-tabs button,
+  .mock-response-tabs button,
+  .mock-workspace-tabs button,
+  .mock-api-stepper button
+) {
+  color: #d0cbbf !important;
+  border-color: transparent !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-api-tabs button:hover,
+  .mock-api-tabs button.active,
+  .mock-request-tabs button:hover,
+  .mock-request-tabs button.active,
+  .mock-response-tabs button.active,
+  .mock-workspace-tabs button:hover,
+  .mock-workspace-tabs button.active,
+  .mock-api-stepper button.active
+) {
+  color: #26301d !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-api-tabs button,
+  .mock-request-tabs button,
+  .mock-response-tabs button,
+  .mock-workspace-tabs button
+) {
+  border-bottom-color: rgba(211, 176, 113, .34) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-api-tabs button.active,
+  .mock-request-tabs button.active,
+  .mock-response-tabs button.active,
+  .mock-workspace-tabs button.active
+) {
+  border-bottom-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .json-beautifier-toolbar,
+  .json-beautifier-actions button
+) {
+  color: #d0cbbf !important;
+  background: rgba(20, 24, 22, .96) !important;
+  border-color: rgba(211, 176, 113, .42) !important;
+}
+
+.app-shell.design2-public-shell .json-beautifier-actions button:hover,
+.app-shell.design2-public-shell .json-beautifier-actions button.active {
+  color: #26301d !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .json-beautifier-key,
+  .json-beautifier-key-input,
+  .json-beautifier-arrow,
+  .json-beautifier-actions button,
+  .mock-saved-method,
+  .mock-url,
+  .mock-request-line strong,
+  .mock-panel-heading,
+  .mock-advanced summary,
+  .mock-request-options summary,
+  .mock-curl-import summary,
+  .mock-api-guide th
+) {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-sidebar-endpoint:hover,
+  .mock-sidebar-endpoint.active,
+  .mock-source-card.selected
+) {
+  color: #f4f0e7 !important;
+  background: rgba(211, 176, 113, .14) !important;
+  border-color: #d3b071 !important;
+  box-shadow: 0 0 0 2px rgba(211, 176, 113, .13) !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-new-api-button:hover,
+  .mock-new-project-button:hover,
+  .mock-new-api-button:focus-visible,
+  .mock-new-project-button:focus-visible
+) {
+  color: #26301d !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-sidebar-endpoint strong,
+  .mock-sidebar-endpoint-delete,
+  .mock-sidebar-empty,
+  .mock-sidebar-clear,
+  .mock-api-page label,
+  .mock-api-page small,
+  .mock-api-page p,
+  .mock-api-page .mock-history-item small,
+  .mock-api-page .mock-api-faq p
+) {
+  color: #b7b1a3 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-api-page h1,
+  .mock-api-page h2,
+  .mock-api-page h3,
+  .mock-api-page strong,
+  .mock-api-page .mock-sidebar-endpoint strong,
+  .mock-api-page .mock-response-status strong
+) {
+  color: #f4f0e7 !important;
+}
+
+.app-shell.design2-public-shell :is(
+  .mock-response-status .success,
+  .mock-response-live,
+  .mock-draft-retained,
+  .mock-api-summary strong
+) {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-api-section-heading .section-kicker,
+  .mock-sidebar-heading .section-kicker,
+  .mock-postman-toolbar .section-kicker,
+  .mock-response-heading .section-kicker
+) {
+  color: #d3b071 !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page :is(
+  .mock-api-diagram .mock-diagram-card,
+  .mock-api-diagram .mock-diagram-line,
+  .mock-api-diagram .mock-diagram-dot,
+  .mock-api-diagram .mock-diagram-label
+) {
+  stroke: #d3b071 !important;
+  fill: #d3b071 !important;
+}
+
+.app-shell.design2-public-shell .mock-api-page .mock-api-diagram .mock-diagram-copy {
+  fill: #d0cbbf !important;
+}
+
+/*
+ * Design 2 contrast audit: public secondary pages
+ *
+ * The shared public-shell bridge intentionally normalizes legacy colors, but
+ * its old footer catch-all used a pale gray on the cream footer. That made
+ * links, headings, descriptions, and utility text look disabled. Keep the
+ * footer light and editorial while using distinct readable text roles.
+ */
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer {
+  color: #303631 !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-link,
+  .app-footer-brand-link strong,
+  .app-footer-link-group a,
+  .app-footer-start-link,
+  .app-footer-utility a,
+  .app-footer-utility button
+) {
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-link,
+  .app-footer-brand-link strong,
+  .app-footer-link-group a
+) {
+  color: #252b27 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand p,
+  .app-footer-start p
+) {
+  color: #596056 !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-note,
+  .app-footer-link-group h3,
+  .app-footer-start h3
+) {
+  color: #62685d !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-copyright,
+  .app-footer-utility a,
+  .app-footer-utility button
+) {
+  color: #596056 !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer .app-footer-start-link {
+  color: #26301d !important;
+  background: #efff59 !important;
+  border-color: #d7e74a !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-link-group a,
+  .app-footer-start-link,
+  .app-footer-utility a,
+  .app-footer-utility button
+):hover,
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-link-group a,
+  .app-footer-start-link,
+  .app-footer-utility a,
+  .app-footer-utility button
+):focus-visible {
+  color: #657a18 !important;
+}
+
+/* The local-agent status line and the small heading-note row are supporting
+   copy, not disabled UI. Give them enough weight and contrast to remain
+   legible over the warm dark Design 2 cards. */
+.app-shell.design2-public-shell .design2-local-agent .heading-note,
+.app-shell.design2-public-shell .design2-local-agent .heading-note > span,
+.app-shell.design2-public-shell .design2-local-agent .agent-status-copy small {
+  color: #d0cbbf !important;
+  opacity: 1 !important;
+  font-weight: 550 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .heading-note {
+  line-height: 1.5 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .heading-note .text-link,
+.app-shell.design2-public-shell .design2-local-agent .heading-note > svg {
+  color: #9ed6bd !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-copy small {
+  font-size: clamp(.86rem, 1vw, 1rem) !important;
+  line-height: 1.45 !important;
+}
+
+/* Setup guide contrast pass. The guide predates Design2Page and still has
+   several blue/light theme declarations later in the base stylesheet. These
+   scoped rules keep the page's surfaces, headings, prose, tabs, diagrams, and
+   install walkthrough readable without changing the document content. */
+.app-shell.design2-public-shell .design2-agent-guide {
+  color: #f4efe4 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-hero,
+  .agent-guide-platforms,
+  .agent-guide-aftercare,
+  .agent-guide-help,
+  .agent-guide-tabpanel,
+  .agent-guide-aftercare-grid article,
+  .agent-guide-note,
+  .agent-install-window,
+  .agent-install-video
+) {
+  background:
+    radial-gradient(ellipse 90% 130% at 50% 50%, rgba(183, 137, 62, .15), transparent 72%),
+    linear-gradient(145deg, rgba(39, 43, 39, .97), rgba(16, 21, 19, .98)) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+  color: #f4efe4 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-hero h1,
+  .agent-guide-section-heading h2,
+  .agent-guide-panel-heading h2,
+  .agent-guide-steps h3,
+  .agent-guide-aftercare-grid article h3,
+  .agent-guide-help h2,
+  .agent-install-window strong,
+  .agent-install-video strong
+) {
+  color: #f4efe4 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-hero-copy > p,
+  .agent-guide-section-heading p,
+  .agent-guide-panel-heading p,
+  .agent-guide-steps p,
+  .agent-guide-aftercare-grid article p,
+  .agent-guide-help p,
+  .agent-guide-note,
+  .agent-guide-note span,
+  .agent-guide-diagram-heading small,
+  .agent-guide-diagram figcaption,
+  .agent-install-window small,
+  .agent-install-window-hint,
+  .agent-install-terminal-body,
+  .agent-install-browser-bar,
+  .agent-install-video-progress
+) {
+  color: #d0cbbf !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .section-kicker,
+  .agent-guide-diagram-heading,
+  .agent-guide-frame-kicker,
+  .agent-install-frame-kicker
+) {
+  color: #d8b46f !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .section-kicker .kicker-line,
+  .agent-guide-step-number,
+  .agent-install-online-dot
+) {
+  color: #9ed6bd !important;
+  background-color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button {
+  background: rgba(16, 21, 19, .86) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+  color: #d0cbbf !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button:hover,
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button.active {
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+  color: #25291f !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-panel-icon,
+  .agent-guide-section-heading > svg,
+  .agent-guide-inline-action svg,
+  .agent-install-window svg
+) {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-inline-action,
+  .agent-guide-mode-link,
+  .agent-guide-help a
+) {
+  color: #efff59 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-install-window-bar,
+  .agent-install-browser-bar,
+  .agent-install-file-card,
+  .agent-install-folder-card,
+  .agent-install-settings-side,
+  .agent-install-launch-app,
+  .agent-install-connected,
+  .agent-install-confirm
+) {
+  background: rgba(216, 180, 111, .1) !important;
+  border-color: rgba(216, 180, 111, .34) !important;
+  color: #d0cbbf !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-install-demo-button,
+  .agent-install-confirm button
+) {
+  background: #efff59 !important;
+  border-color: #d8b46f !important;
+  color: #25291f !important;
+}
+
 /*
  * Design 2 local-agent page.
  *
@@ -8406,7 +9165,6 @@ body { font-size: 14px; }
   .dropzone:hover,
   .dropzone.dragging,
   .dropzone.paste-ready,
-  .processing-mode-option:hover:not(:disabled),
   .format-option:hover:not(:disabled),
   .method-option:hover:not(:disabled)
 ) {
@@ -9627,4 +10385,184 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
 
 .pdf-editor-page-shell .history-panel-heading .section-kicker .kicker-line {
   background: #d3b071 !important;
+}
+
+/* Final cascade guard for public-page contrast. Keep this at the end of the
+   stylesheet so legacy route rules cannot wash out secondary-page copy. */
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer,
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-link,
+  .app-footer-brand-link strong,
+  .app-footer-link-group a,
+  .app-footer-start-link,
+  .app-footer-utility a,
+  .app-footer-utility button
+) {
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-link,
+  .app-footer-brand-link strong,
+  .app-footer-link-group a
+) {
+  color: #252b27 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand p,
+  .app-footer-start p,
+  .app-footer-copyright,
+  .app-footer-utility a,
+  .app-footer-utility button
+) {
+  color: #596056 !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer :is(
+  .app-footer-brand-note,
+  .app-footer-link-group h3,
+  .app-footer-start h3
+) {
+  color: #62685d !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .app-footer .app-footer-start-link {
+  color: #26301d !important;
+  background: #efff59 !important;
+  border-color: #d7e74a !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent :is(
+  .heading-note,
+  .heading-note > span,
+  .agent-status-copy small
+) {
+  color: #d0cbbf !important;
+  opacity: 1 !important;
+  font-weight: 550 !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .heading-note :is(svg, .text-link) {
+  color: #9ed6bd !important;
+}
+
+.app-shell.design2-public-shell .design2-local-agent .agent-status-copy small {
+  font-size: clamp(.86rem, 1vw, 1rem) !important;
+  line-height: 1.45 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-hero-copy > p,
+  .agent-guide-section-heading p,
+  .agent-guide-panel-heading p,
+  .agent-guide-steps p,
+  .agent-guide-aftercare-grid article p,
+  .agent-guide-help p,
+  .agent-guide-note,
+  .agent-guide-note span,
+  .agent-guide-diagram-heading small,
+  .agent-guide-diagram figcaption,
+  .agent-install-window small,
+  .agent-install-window-hint,
+  .agent-install-terminal-body,
+  .agent-install-browser-bar,
+  .agent-install-video-progress
+) {
+  color: #d0cbbf !important;
+  opacity: 1 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .agent-guide-hero h1,
+  .agent-guide-section-heading h2,
+  .agent-guide-panel-heading h2,
+  .agent-guide-steps h3,
+  .agent-guide-aftercare-grid article h3,
+  .agent-guide-help h2,
+  .agent-install-window strong,
+  .agent-install-video strong
+) {
+  color: #f4efe4 !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide :is(
+  .section-kicker,
+  .agent-guide-diagram-heading,
+  .agent-guide-frame-kicker,
+  .agent-install-frame-kicker
+) {
+  color: #d8b46f !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button {
+  color: #d0cbbf !important;
+  background: rgba(16, 21, 19, .86) !important;
+  border-color: rgba(216, 180, 111, .42) !important;
+}
+
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button:hover,
+.app-shell.design2-public-shell .design2-agent-guide .agent-guide-tabs button.active {
+  color: #25291f !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+}
+
+/*
+ * ProcessingMode owns this complete visual contract. Every tool uses the
+ * same component, so no route should add a second processing-location theme.
+ */
+.app-shell.design2-public-shell .processing-mode {
+  margin: 0 !important;
+  padding: 20px !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-heading {
+  margin-bottom: 12px !important;
+  font-size: 13px !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-options {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
+  gap: 10px !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option {
+  min-height: 72px !important;
+  padding: 13px !important;
+  transition: color .18s ease, background .18s ease, border-color .18s ease,
+    transform .18s ease, box-shadow .18s ease !important;
+}
+
+/* Generic public hover rules must never erase the selected state. */
+.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled),
+.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible,
+.app-shell.design2-public-shell .processing-mode-option.selected:disabled {
+  color: #1b241b !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) > svg,
+.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) strong,
+.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) small,
+.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) em,
+.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible > svg,
+.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible strong,
+.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible small,
+.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible em {
+  color: #1b241b !important;
+}
+
+@media (max-width: 680px) {
+  .app-shell.design2-public-shell .processing-mode-options {
+    grid-template-columns: 1fr !important;
+  }
+
+  .app-shell.design2-public-shell .processing-mode-option {
+    min-height: 64px !important;
+  }
 }

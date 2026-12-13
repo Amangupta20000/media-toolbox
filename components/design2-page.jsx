@@ -37,6 +37,16 @@ export function Design2PageStyles() {
       font-family: "DM Sans", system-ui, sans-serif;
     }
 
+    /* The shared SEO/FAQ components have a narrower legacy width by default.
+       On Design 2 pages they are page-level sections, so keep their edges
+       aligned with the rest of the page instead of leaving an inner gutter. */
+    .design2-page > :where(.tool-seo-content, .tool-faq-content) {
+      width: 100%;
+      max-width: none;
+      margin-inline: 0;
+      box-sizing: border-box;
+    }
+
     .design2-page :where(h1, h2, h3, h4) {
       color: var(--design2-ink) !important;
       letter-spacing: -0.035em;

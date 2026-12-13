@@ -151,7 +151,6 @@ export function NonPdfDesign2Styles() {
     .design2-tool-page .tool-view-tabs button.active { color: #1b241b; background: var(--tool2-lime); border-color: var(--tool2-lime); box-shadow: 0 7px 15px rgba(239,255,89,.14); }
     .design2-tool-page .tool-view-tabs button:disabled { color: #737b73; background: transparent; border-color: transparent; opacity: .55; transform: none; }
 
-    .design2-tool-page .processing-mode,
     .design2-tool-page .tool-quick-start,
     .design2-tool-page .capability-strip,
     .design2-tool-page .tool-card,
@@ -163,44 +162,11 @@ export function NonPdfDesign2Styles() {
       border: 1px solid var(--tool2-line);
       box-shadow: 0 15px 36px rgba(0, 0, 0, .13), inset 0 1px 0 rgba(255,255,255,.045);
     }
-    .design2-tool-page .processing-mode,
     .design2-tool-page .tool-quick-start,
     .design2-tool-page .tool-seo-content,
     .design2-tool-page .tool-faq-content { border-radius: 24px; }
     .design2-tool-page .tool-card,
     .design2-tool-page .job-card { border-radius: 22px; }
-    .design2-tool-page .processing-mode { margin: 0 !important; padding: 20px; }
-    .design2-tool-page .processing-mode-heading { margin-bottom: 12px; color: var(--tool2-ink); font-size: 13px; }
-    .design2-tool-page .processing-mode-heading svg { color: var(--tool2-gold); }
-    .design2-tool-page .processing-mode-heading small,
-    .design2-tool-page .processing-mode-current,
-    .design2-tool-page .processing-mode-help { color: var(--tool2-subtle); }
-    .design2-tool-page .processing-mode-current strong { color: var(--tool2-ink); }
-    .design2-tool-page .processing-mode-current button,
-    .design2-tool-page .processing-mode-help a { color: var(--tool2-mint); }
-    .design2-tool-page .processing-mode-current button:hover,
-    .design2-tool-page .processing-mode-help a:hover { color: var(--tool2-lime); }
-    .design2-tool-page .processing-mode-options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .design2-tool-page .processing-mode-option {
-      min-height: 72px;
-      padding: 13px;
-      color: var(--tool2-muted);
-      background: rgba(16, 21, 19, .48);
-      border: 1px solid var(--tool2-line-soft);
-      border-radius: 15px;
-      transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
-    }
-    .design2-tool-page .processing-mode-option:hover:not(:disabled) { color: var(--tool2-ink); background: rgba(211, 176, 113, .11); border-color: var(--tool2-gold); transform: translateY(-2px); }
-    .design2-tool-page .processing-mode-option > svg { color: var(--tool2-mint); }
-    .design2-tool-page .processing-mode-option strong { color: var(--tool2-ink); font-size: 12px; }
-    .design2-tool-page .processing-mode-option small { color: var(--tool2-subtle); }
-    .design2-tool-page .processing-mode-option em { color: var(--tool2-gold); }
-    .design2-tool-page .processing-mode-option.selected { color: #1b241b; background: rgba(239, 255, 89, .82); border-color: var(--tool2-lime); box-shadow: 0 0 0 2px rgba(239,255,89,.14); }
-    .design2-tool-page .processing-mode-option.selected > svg,
-    .design2-tool-page .processing-mode-option.selected strong,
-    .design2-tool-page .processing-mode-option.selected em { color: #1b241b; }
-    .design2-tool-page .processing-mode-option.selected small { color: #394331; }
-
     .design2-tool-page .tool-quick-start { gap: 15px; margin: 0 !important; padding: 20px 22px; }
     .design2-tool-page .tool-quick-start-heading strong { color: var(--tool2-ink); font-size: 20px; }
     .design2-tool-page .tool-quick-start-intro { color: var(--tool2-muted); font-size: 13px; }
@@ -659,8 +625,6 @@ export function NonPdfDesign2Styles() {
       .design2-tool-page .page-heading { padding: 22px 20px; border-radius: 21px; }
       .design2-tool-page .page-heading h1 { font-size: clamp(40px, 11vw, 58px); }
       .design2-tool-page .heading-note { align-self: flex-start; }
-      .design2-tool-page .processing-mode-options { grid-template-columns: 1fr; }
-      .design2-tool-page .processing-mode-option { min-height: 64px; }
       .design2-tool-page .tool-quick-start { padding: 18px; }
       .design2-tool-page .tool-quick-start-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .design2-tool-page .capability-strip { align-items: flex-start; flex-direction: column; gap: 4px; }

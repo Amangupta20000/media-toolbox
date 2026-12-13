@@ -11,7 +11,7 @@ const labels = {
   server: ["Server mode", "Files would be processed by a server", Server],
 };
 
-export function ProcessingMode({ value, onChange, onChangeView, locations, tool = "", compact = false }) {
+export function ProcessingMode({ value, onChange, onChangeView, locations, tool = "" }) {
   // Show Server mode only when the deployment reports a configured and ready
   // online worker. An unavailable server should not appear as a dead-end
   // option, and a visible server option is always selectable.
@@ -21,7 +21,7 @@ export function ProcessingMode({ value, onChange, onChangeView, locations, tool 
   const ready = (mode) => Boolean(locations?.[mode]?.connected || locations?.[mode]?.ready);
   const localUnavailable = !Boolean(locations?.local?.available && ready("local"));
   const checkingLocations = !locations;
-  return <div className={`processing-mode ${compact ? "compact" : ""}`}>
+  return <div className="processing-mode">
     <div className="processing-mode-heading"><span><Settings2 size={16} /> Processing location</span></div>
     <div className="processing-mode-current" aria-live="polite"><span>Processing with: <strong>{labels[value]?.[0] || "Choose an option"}</strong></span>{onChangeView && <button type="button" onClick={onChangeView}>How to choose</button>}</div>
     <div className="processing-mode-options">
