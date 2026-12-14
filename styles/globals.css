@@ -12238,3 +12238,30 @@ html body .app-shell :is(
   border-width: 0 !important;
   box-shadow: none !important;
 }
+
+/* Final shared processing-mode selected-state contract. */
+html body .processing-mode-option.selected,
+html body .processing-mode-option.selected:hover,
+html body .processing-mode-option.selected:focus-visible,
+html body .processing-mode-option.selected:disabled,
+html body .processing-mode-option.selected.unavailable {
+  color: #20271c !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
+  opacity: 1 !important;
+  filter: none !important;
+  -webkit-text-fill-color: #20271c !important;
+  transform: none !important;
+}
+
+html body .processing-mode-option.selected > svg,
+html body .processing-mode-option.selected > span,
+html body .processing-mode-option.selected > span strong,
+html body .processing-mode-option.selected > span small,
+html body .processing-mode-option.selected > em {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  opacity: 1 !important;
+  filter: none !important;
+}

@@ -626,6 +626,8 @@ test("all public processing-location cards share the readable Design 2 selected 
   assert.doesNotMatch(styles, /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) :is\([\s\S]*?\.processing-mode-option:hover:not\(:disabled\)/);
   assert.match(styles, /ProcessingMode is shared by every tool[\s\S]*?body \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 62% 125% at 50% 50%, rgba\(183, 137, 62, \.24\)/);
   assert.match(styles, /ProcessingMode is shared by every tool[\s\S]*?body \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
+  assert.match(styles, /Final shared processing-mode selected-state contract[\s\S]*?html body \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?filter: none !important;/);
+  assert.match(styles, /Final shared processing-mode selected-state contract[\s\S]*?html body \.processing-mode-option\.selected > svg,[\s\S]*?color: #20271c !important;[\s\S]*?filter: none !important;/);
 });
 
 test("public file-picker actions keep readable contrast in Design 2", async () => {
