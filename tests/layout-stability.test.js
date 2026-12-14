@@ -12,14 +12,16 @@ async function read(relativePath) {
 test("initial tool layout reserves async processing and capability geometry", async () => {
   const processingMode = await read("components/processing-mode.jsx");
   const toolPage = await read("components/tool-page.jsx");
+  const seoHead = await read("components/seo-head.jsx");
   const styles = await read("styles/globals.css");
 
+  assert.match(seoHead, /<meta name="viewport" content="width=device-width, initial-scale=1" \/>/);
   assert.match(processingMode, /const modes = \["local", \.\.\.\(browserAvailable \? \["browser"\] : \[\]\), \.\.\.\(serverAvailable \? \["server"\] : \[\]\)\];/);
-  assert.match(processingMode, /className="processing-mode-help" aria-live="polite"/);
+  assert.match(processingMode, /className="processing-location-widget__help" aria-live="polite"/);
   assert.match(toolPage, /className=\{`keep-result-slot \$\{processingMode === "local" \? "visible" : ""\}`\}/);
   assert.match(styles, /\.capability-strip \{[^}]*height: 39px[^}]*overflow: hidden/);
-  assert.match(styles, /\.processing-mode-options \{[^}]*grid-template-columns: 1fr/);
-  assert.match(styles, /\.processing-mode-help \{[^}]*min-height: 42px/);
+  assert.match(styles, /\.processing-location-widget__options \{[^}]*grid-template-columns: repeat\(auto-fit/);
+  assert.match(styles, /\.processing-location-widget__help \{[^}]*min-height: 42px/);
   assert.match(styles, /\.keep-result-slot \{[^}]*min-height: 29px/);
 });
 
@@ -593,13 +595,6 @@ test("PDF processing options keep the comparison table in the warm palette", asy
   assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*\.pdf-editor-page-shell \.processing-format-table \{[\s\S]*min-width: 660px;/);
 });
 
-test("PDF processing location widget matches the dark Design 2 surface", async () => {
-  const styles = await read("styles/globals.css");
-
-  assert.match(styles, /Design 2 surface: match the processing-location widget[\s\S]*?\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 55% 52% at 50% 50%, rgba\(183, 137, 62, \.24\)/);
-  assert.match(styles, /\.pdf-editor-page-shell \.processing-mode \{[\s\S]*?linear-gradient\(145deg, rgba\(16, 21, 19, \.98\), rgba\(16, 21, 19, \.96\)\) !important;/);
-});
-
 test("all public processing-location cards share the readable Design 2 selected state", async () => {
   const processingMode = await read("components/processing-mode.jsx");
   const styles = await read("styles/globals.css");
@@ -612,22 +607,18 @@ test("all public processing-location cards share the readable Design 2 selected 
     "components/sign-pdf-online.jsx",
   ];
 
-  assert.match(processingMode, /className="processing-mode"/);
-  assert.match(processingMode, /className=\{`processing-mode-option \$\{value === mode \? "selected" : ""\} \$\{!available \? "unavailable" : ""\}`\}/);
+  assert.match(processingMode, /className="processing-location-widget" data-component="processing-location"/);
+  assert.match(processingMode, /className=\{`processing-location-widget__option \$\{value === mode \? "is-selected" : ""\} \$\{!available \? "is-unavailable" : ""\}`\}/);
   for (const file of processingModeConsumers) {
     assert.match(await read(file), /<ProcessingMode\b/, `${file} should use the shared ProcessingMode component`);
   }
-  assert.doesNotMatch(await read("components/tool-page.jsx"), /\.design2-tool-page \.processing-mode/);
-  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 62% 125% at 50% 50%/);
-  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
-  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected small \{[\s\S]*?color: #394331 !important;/);
-  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.unavailable:not\(\.selected\) \{[\s\S]*?opacity: \.58 !important;/);
-  assert.match(styles, /\.app-shell\.design2-public-shell \.processing-mode-option\.selected:hover:not\(:disabled\),[\s\S]*?background: #efff59 !important;[\s\S]*?transform: none !important;/);
-  assert.doesNotMatch(styles, /\.app-shell\.design2-public-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) :is\([\s\S]*?\.processing-mode-option:hover:not\(:disabled\)/);
-  assert.match(styles, /ProcessingMode is shared by every tool[\s\S]*?body \.processing-mode \{[\s\S]*?radial-gradient\(ellipse 62% 125% at 50% 50%, rgba\(183, 137, 62, \.24\)/);
-  assert.match(styles, /ProcessingMode is shared by every tool[\s\S]*?body \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
-  assert.match(styles, /Final shared processing-mode selected-state contract[\s\S]*?html body \.processing-mode-option\.selected,[\s\S]*?background: #efff59 !important;[\s\S]*?filter: none !important;/);
-  assert.match(styles, /Final shared processing-mode selected-state contract[\s\S]*?html body \.processing-mode-option\.selected > svg,[\s\S]*?color: #20271c !important;[\s\S]*?filter: none !important;/);
+  assert.match(styles, /ProcessingMode owns the processing-location widget completely[\s\S]*?\.processing-location-widget \{/);
+  assert.match(styles, /\.processing-location-widget__option\.is-selected,[\s\S]*?background: #efff59;[\s\S]*?opacity: 1;/);
+  assert.match(styles, /\.processing-location-widget__option\.is-selected > svg,[\s\S]*?color: #20271c;/);
+  assert.match(styles, /\.processing-location-widget__option\.is-unavailable:not\(\.is-selected\) \{[\s\S]*?opacity: \.58;/);
+  assert.match(styles, /\.processing-location-widget__option:not\(\.is-selected\):not\(:disabled\):hover,[\s\S]*?background: rgba\(216, 180, 111, \.16\)/);
+  assert.doesNotMatch(styles, /(?:\.app-shell|\.pdf-editor-page-shell|\.design2-tool-page|body|html body)[^\n{}]*processing-location-widget/);
+  assert.doesNotMatch(styles, /\.processing-location-widget[^\n{}]*\b(?:blue|teal|navy)\b/i);
 });
 
 test("public file-picker actions keep readable contrast in Design 2", async () => {
@@ -737,5 +728,6 @@ test("common controls, footer, and ad shells keep one authoritative Design 2 con
   assert.match(contract, /\.app-footer-start-link:hover/);
   assert.match(contract, /\.adsterra-standard-ad, \.adsterra-native-ad/);
   assert.doesNotMatch(contract, /rgba\(247,\s*245,\s*239/);
-  assert.doesNotMatch(contract, /#9ed6bd;/);
+  assert.match(contract, /ProcessingMode owns the processing-location widget completely/);
+  assert.doesNotMatch(contract, /\.app-shell\.design2-public-shell[^\n{}]*processing-location-widget/);
 });

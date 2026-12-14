@@ -21,10 +21,10 @@ export function ProcessingMode({ value, onChange, onChangeView, locations, tool 
   const ready = (mode) => Boolean(locations?.[mode]?.connected || locations?.[mode]?.ready);
   const localUnavailable = !Boolean(locations?.local?.available && ready("local"));
   const checkingLocations = !locations;
-  return <div className="processing-mode">
-    <div className="processing-mode-heading"><span><Settings2 size={16} /> Processing location</span></div>
-    <div className="processing-mode-current" aria-live="polite"><span>Processing with: <strong>{labels[value]?.[0] || "Choose an option"}</strong></span>{onChangeView && <button type="button" onClick={onChangeView}>How to choose</button>}</div>
-    <div className="processing-mode-options">
+  return <div className="processing-location-widget" data-component="processing-location">
+    <div className="processing-location-widget__heading"><span><Settings2 size={16} /> Processing location</span></div>
+    <div className="processing-location-widget__current" aria-live="polite"><span>Processing with: <strong>{labels[value]?.[0] || "Choose an option"}</strong></span>{onChangeView && <button type="button" onClick={onChangeView}>How to choose</button>}</div>
+    <div className="processing-location-widget__options">
       {modes.map((mode) => {
         const [label, detail, Icon] = labels[mode];
         const available = Boolean(locations?.[mode]?.available && ready(mode));
@@ -32,12 +32,12 @@ export function ProcessingMode({ value, onChange, onChangeView, locations, tool 
           ? mode === "browser" ? "Checking browser support…" : mode === "local" ? "Checking Local agent connection…" : "Checking server connection…"
           : mode === "local" ? "Start and authorize the agent" : mode === "browser" ? browserAvailable ? "Not supported in this browser" : "This tool cannot run in the browser" : "Connect to the server to continue";
         const availabilityLabel = checkingLocations ? "Checking" : available ? "Available" : "Unavailable";
-        return <button type="button" key={mode} className={`processing-mode-option ${value === mode ? "selected" : ""} ${!available ? "unavailable" : ""}`} disabled={!available} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode }); onChange(mode); }}>
+        return <button type="button" key={mode} className={`processing-location-widget__option ${value === mode ? "is-selected" : ""} ${!available ? "is-unavailable" : ""}`} disabled={!available} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode }); onChange(mode); }}>
           <Icon size={18} /><span><strong>{label}</strong><small>{available ? detail : unavailableDetail}</small></span><em>{value === mode ? "Selected" : availabilityLabel}</em>
         </button>;
       })}
     </div>
-    <div className="processing-mode-help" aria-live="polite">
+    <div className="processing-location-widget__help" aria-live="polite">
       {checkingLocations && <span>{browserAvailable ? "Checking browser and Local agent support…" : "Checking processing support…"}</span>}
       {!checkingLocations && localUnavailable && browserAvailable && value === "browser" && <span>Local agent is unavailable; Browser mode is limited to quick conversions in this tool.</span>}
       {!checkingLocations && localUnavailable && (!browserAvailable || value !== "browser") && <><span>Local agent requires Admin login or activation. </span><Link href="/local-agent">Open Local agent setup</Link></>}

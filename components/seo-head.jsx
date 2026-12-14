@@ -122,6 +122,7 @@ export function SeoHead() {
     {!noIndex && <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}`} crossOrigin="anonymous" />}
     <Head>
       <title>{metadata.title}</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
       <meta name="description" content={metadata.description} />
       <meta name="keywords" content={metadata.keywords} />
       <meta name="author" content={AUTHOR_NAME} />

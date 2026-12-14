@@ -557,35 +557,19 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-editor-page-shell .tool-view-tabs button:focus-visible { color: var(--pdf-ink); background: rgba(239, 255, 89, .12); }
 .pdf-editor-page-shell .tool-view-tabs button.active { color: #20271c; background: var(--pdf-lime); box-shadow: 0 4px 12px rgba(239,255,89,.15); }
 .pdf-editor-page-shell .processing-options-panel,
-.pdf-editor-page-shell .processing-mode,
 .pdf-editor-page-shell .pdf-editor-shell,
 .pdf-editor-page-shell .pdf-job-card,
 .pdf-editor-page-shell .tool-seo-panel,
 .pdf-editor-page-shell .tool-seo-faq,
 .pdf-editor-page-shell .tool-seo-comparison,
 .pdf-editor-page-shell .tool-seo-related { color: var(--pdf-ink); background: rgba(16, 21, 19, .88); border-color: var(--pdf-line); box-shadow: 0 18px 40px rgba(0,0,0,.2); }
-.pdf-editor-page-shell .processing-options-panel,
-.pdf-editor-page-shell .processing-mode { padding: 22px; border-radius: 20px; }
+.pdf-editor-page-shell .processing-options-panel { padding: 22px; border-radius: 20px; }
 .pdf-editor-page-shell .processing-options-intro h2,
-.pdf-editor-page-shell .processing-mode-heading,
-.pdf-editor-page-shell .processing-mode-heading strong,
-.pdf-editor-page-shell .processing-mode-current strong { color: var(--pdf-ink); }
+.pdf-editor-page-shell .processing-options-intro h2 { color: var(--pdf-ink); }
 .pdf-editor-page-shell .processing-options-intro p,
-.pdf-editor-page-shell .processing-mode-heading small,
-.pdf-editor-page-shell .processing-mode-current,
-.pdf-editor-page-shell .processing-mode-help { color: var(--pdf-muted); }
+.pdf-editor-page-shell .processing-options-intro p { color: var(--pdf-muted); }
 .pdf-editor-page-shell .processing-options-note { color: var(--pdf-muted); background: rgba(16, 21, 19, .5); border-color: rgba(208, 203, 191, .25); }
 .pdf-editor-page-shell .processing-options-note svg { color: var(--pdf-teal); }
-.pdf-editor-page-shell .processing-mode-option { color: var(--pdf-muted); background: rgba(255,255,255,.045); border-color: var(--pdf-line); }
-.pdf-editor-page-shell .processing-mode-option:hover,
-.pdf-editor-page-shell .processing-mode-option:focus-visible { color: var(--pdf-ink); background: rgba(239, 255, 89, .1); border-color: rgba(239, 255, 89, .55); }
-.pdf-editor-page-shell .processing-mode-option strong { color: var(--pdf-ink); }
-.pdf-editor-page-shell .processing-mode-option small { color: var(--pdf-muted); }
-.pdf-editor-page-shell .processing-mode-option > svg { color: var(--pdf-teal); }
-.pdf-editor-page-shell .processing-mode-option.selected { color: #26321f; background: rgba(239,255,89,.16); border-color: var(--pdf-lime); box-shadow: 0 0 0 2px rgba(239,255,89,.09); }
-.pdf-editor-page-shell .processing-mode-option.selected strong,
-.pdf-editor-page-shell .processing-mode-option.selected > svg,
-.pdf-editor-page-shell .processing-mode-option.selected em { color: var(--pdf-lime); }
 
 .pdf-editor-page-shell .pdf-editor-shell { overflow: hidden; border-radius: 24px; }
 .pdf-editor-page-shell .pdf-editor-toolbar,
@@ -702,8 +686,7 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
   .pdf-editor-page-shell .page-heading h1 { font-size: clamp(40px, 12vw, 58px); line-height: .98; }
   .pdf-editor-page-shell .page-heading p { font-size: 15px; }
   .pdf-editor-page-shell .tool-view-tabs { width: 100%; overflow-x: auto; }
-  .pdf-editor-page-shell .processing-options-panel,
-  .pdf-editor-page-shell .processing-mode { padding: 17px; border-radius: 18px; }
+  .pdf-editor-page-shell .processing-options-panel { padding: 17px; border-radius: 18px; }
   .pdf-editor-page-shell .pdf-editor-shell { border-radius: 18px; }
   .pdf-editor-page-shell .pdf-editor-toolbar { padding: 16px; }
   .pdf-editor-page-shell .pdf-selected-panel { padding: 18px 14px; }
@@ -788,7 +771,6 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-editor-page-shell .privacy-card svg { color: #efff59 !important; }
 
 .pdf-editor-page-shell .processing-options-panel,
-.pdf-editor-page-shell .processing-mode,
 .pdf-editor-page-shell .pdf-editor-shell,
 .pdf-editor-page-shell .pdf-job-card,
 .pdf-editor-page-shell .tool-seo-panel,
@@ -796,9 +778,6 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-editor-page-shell .tool-seo-comparison,
 .pdf-editor-page-shell .tool-seo-related { color: #f4f0e7 !important; background: rgba(16, 21, 19, .92) !important; border-color: rgba(241,239,224,.19) !important; }
 .pdf-editor-page-shell .processing-options-intro h2,
-.pdf-editor-page-shell .processing-mode-heading,
-.pdf-editor-page-shell .processing-mode-heading strong,
-.pdf-editor-page-shell .processing-mode-current strong,
 .pdf-editor-page-shell .pdf-editor-toolbar strong,
 .pdf-editor-page-shell .pdf-retention-heading strong,
 .pdf-editor-page-shell .pdf-selected-heading span,
@@ -809,9 +788,6 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-editor-page-shell .tool-seo-comparison h2,
 .pdf-editor-page-shell .tool-seo-related h2 { color: #f4f0e7 !important; }
 .pdf-editor-page-shell .processing-options-intro p,
-.pdf-editor-page-shell .processing-mode-heading small,
-.pdf-editor-page-shell .processing-mode-current,
-.pdf-editor-page-shell .processing-mode-help,
 .pdf-editor-page-shell .pdf-editor-toolbar-heading > span,
 .pdf-editor-page-shell .pdf-retention-heading > span,
 .pdf-editor-page-shell .pdf-rail-heading small,
@@ -824,14 +800,6 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-editor-page-shell .tool-seo-panel ul,
 .pdf-editor-page-shell .tool-seo-panel-description,
 .pdf-editor-page-shell .tool-seo-faq-answer { color: #bbb8ad !important; }
-.pdf-editor-page-shell .processing-mode-option { color: #bbb8ad !important; background: rgba(255,255,255,.045) !important; border-color: rgba(241,239,224,.19) !important; }
-.pdf-editor-page-shell .processing-mode-option strong { color: #f4f0e7 !important; }
-.pdf-editor-page-shell .processing-mode-option small { color: #bbb8ad !important; }
-.pdf-editor-page-shell .processing-mode-option > svg { color: #d0cbbf !important; }
-.pdf-editor-page-shell .processing-mode-option.selected { background: rgba(239,255,89,.16) !important; border-color: #efff59 !important; }
-.pdf-editor-page-shell .processing-mode-option.selected strong,
-.pdf-editor-page-shell .processing-mode-option.selected > svg,
-.pdf-editor-page-shell .processing-mode-option.selected em { color: #efff59 !important; }
 .pdf-editor-page-shell .pdf-editor-toolbar,
 .pdf-editor-page-shell .pdf-selected-panel { background: rgba(239, 255, 89, .96) !important; border-color: rgba(241,239,224,.19) !important; }
 .pdf-editor-page-shell .pdf-editor-layout { background: #101513 !important; }
@@ -2599,8 +2567,6 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   .pdf-result-preview img { max-height: 390px; }
   .tool-card { padding: 20px; }
   .primary-card, .settings-card { min-height: 0; }
-  .processing-mode-options { grid-template-columns: 1fr; }
-  .processing-mode-help { min-height: 56px; }
   .dropzone { min-height: 184px; }
   .format-grid { grid-template-columns: repeat(3, 1fr); }
   .svg-scale-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2745,9 +2711,6 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .processing-format-heading svg { color: #9ed6bd; }
 [data-theme="dark"] .processing-locked { color: #bbb8ad; }
 [data-theme="dark"] .processing-options-note { color: #bbb8ad; background: #101513; border-color: #6e6045; }
-[data-theme="dark"] .processing-mode-current { color: #bbb8ad; }
-[data-theme="dark"] .processing-mode-current strong { color: #d0cbbf; }
-[data-theme="dark"] .processing-mode-current button { color: #9ed6bd; }
 [data-theme="dark"] .history-panel { background: var(--surface); border-color: var(--line); }
 [data-theme="dark"] .history-filters { background: #1d211e; border-color: #101513; }
 [data-theme="dark"] .history-filters label { color: #bbb8ad; }
@@ -2779,26 +2742,6 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .history-preview-body { background: #101513; }
 [data-theme="dark"] .history-preview-pdf { border-color: #6e6045; }
 [data-theme="dark"] .history-modal-delete { color: #f0abab; background: #3b252c; border-color: #70434b; }
-.processing-mode { margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 22px rgba(16, 21, 19, .04); }
-.processing-mode-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 11px; color: var(--navy); font-size: 12px; font-weight: 750; }
-.processing-mode-heading span { display: flex; align-items: center; gap: 7px; }
-.processing-mode-heading small { color: #9ed6bd; font-size: 10px; font-weight: 600; }
-.processing-mode-current { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 11px; color: #9ed6bd; font-size: 10px; }
-.processing-mode-current strong { color: var(--navy); font-weight: 800; }
-.processing-mode-current button { padding: 0; color: var(--teal-dark); background: transparent; border: 0; font: inherit; font-weight: 800; cursor: pointer; }
-.processing-mode-current button:hover { text-decoration: underline; }
-.processing-mode-options { display: grid; grid-template-columns: 1fr; gap: 9px; }
-.processing-mode-option { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 11px 12px; text-align: left; color: #9ed6bd; background: #d0cbbf; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-.processing-mode-option > svg { flex: 0 0 auto; color: #6e6045; }
-.processing-mode-option span { display: grid; gap: 2px; min-width: 0; }
-.processing-mode-option strong { color: var(--navy); font-size: 12px; }
-.processing-mode-option small { overflow: hidden; color: #9ed6bd; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.processing-mode-option em { margin-left: auto; color: #9ed6bd; font-size: 8px; font-style: normal; font-weight: 750; white-space: nowrap; }
-.processing-mode-option.selected { background: #efff59; border-color: #efff59; box-shadow: 0 0 0 2px rgba(239, 255, 89, .09); }
-.processing-mode-option.selected > svg, .processing-mode-option.selected strong, .processing-mode-option.selected em { color: #efff59; }
-.processing-mode-option.unavailable { opacity: .55; cursor: not-allowed; }
-.processing-mode-help { min-height: 42px; margin-top: 10px; color: #9ed6bd; font-size: 10px; line-height: 1.45; }
-.processing-mode-help a { color: var(--teal); font-weight: 750; }
 .keep-result-slot { min-height: 29px; margin-top: 15px; }
 .keep-result-check { display: flex; align-items: center; gap: 8px; min-height: 29px; color: #9ed6bd; font-size: 12px; font-weight: 650; }
 .keep-result-check input { accent-color: var(--teal); }
@@ -2882,8 +2825,8 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 .agent-https-note svg { flex: 0 0 auto; color: #9ed6bd; }
 .agent-security-note { display: flex; gap: 9px; align-items: flex-start; padding: 12px; color: #9ed6bd; background: #d0cbbf; border-radius: 10px; font-size: 10px; line-height: 1.5; }
 .agent-security-note svg { flex: 0 0 auto; color: #9ed6bd; }
-[data-theme="dark"] .processing-mode, [data-theme="dark"] .agent-status-card, [data-theme="dark"] .agent-pair-card, [data-theme="dark"] .agent-capabilities-card, [data-theme="dark"] .agent-install-card, [data-theme="dark"] .agent-sessions-card { background: #101513; border-color: var(--line); }
-[data-theme="dark"] .processing-mode-option, [data-theme="dark"] .agent-capability-row, [data-theme="dark"] .agent-pair-form input, [data-theme="dark"] .agent-session-row, [data-theme="dark"] .agent-session-empty { color: #9ed6bd; background: #101513; border-color: #6e6045; }
+[data-theme="dark"] .agent-status-card, [data-theme="dark"] .agent-pair-card, [data-theme="dark"] .agent-capabilities-card, [data-theme="dark"] .agent-install-card, [data-theme="dark"] .agent-sessions-card { background: #101513; border-color: var(--line); }
+[data-theme="dark"] .agent-capability-row, [data-theme="dark"] .agent-pair-form input, [data-theme="dark"] .agent-session-row, [data-theme="dark"] .agent-session-empty { color: #9ed6bd; background: #101513; border-color: #6e6045; }
 [data-theme="dark"] .audit-log-row { background: #101513; border-color: #6e6045; }
 [data-theme="dark"] .audit-log-row strong { color: #d0cbbf; }
 .audit-log-controls { display: grid; grid-template-columns: minmax(180px, 1.5fr) minmax(150px, 1fr) minmax(150px, 1fr) auto; align-items: end; gap: 10px; margin: 17px 0 12px; }
@@ -2906,7 +2849,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .audit-device-group { background: #101513; border-color: #6e6045; }
 [data-theme="dark"] .audit-device-summary strong { color: #d0cbbf; }
 [data-theme="dark"] .audit-device-events { border-color: #6e6045; }
-[data-theme="dark"] .processing-mode-heading, [data-theme="dark"] .processing-mode-option strong, [data-theme="dark"] .agent-status-copy strong, [data-theme="dark"] .agent-pair-form label, [data-theme="dark"] .agent-capability-row strong, [data-theme="dark"] .agent-session-copy strong { color: #d0cbbf; }
+[data-theme="dark"] .agent-status-copy strong, [data-theme="dark"] .agent-pair-form label, [data-theme="dark"] .agent-capability-row strong, [data-theme="dark"] .agent-session-copy strong { color: #d0cbbf; }
 [data-theme="dark"] .agent-status-card.connected { background: #101513; }
 [data-theme="dark"] .agent-security-note { background: #101513; color: #25291f; }
 [data-theme="dark"] .agent-guide-entry { color: #bbb8ad; background: #101513; border-color: #6e6045; }
@@ -2926,7 +2869,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   .pdf-retention-name { width: 100%; flex: 0 0 auto; }
   .pdf-retention-row .result-filename-field { margin: 0; }
   .pdf-retention-row .pdf-save-button { width: 100%; }
-  .processing-mode-options, .agent-download-grid { grid-template-columns: 1fr; }
+  .agent-download-grid { grid-template-columns: 1fr; }
   .history-panel-heading { flex-direction: column; }
   .history-heading-actions { width: 100%; justify-content: stretch; }
   .history-heading-actions .secondary-button { flex: 1; }
@@ -4544,7 +4487,6 @@ body { font-size: 14px; }
 .pdf-editor-page-shell .privacy-card strong { color: #f4f0e7 !important; }
 .pdf-editor-page-shell .privacy-card svg { color: #efff59 !important; }
 .pdf-editor-page-shell .processing-options-panel,
-.pdf-editor-page-shell .processing-mode,
 .pdf-editor-page-shell .pdf-editor-shell,
 .pdf-editor-page-shell .pdf-job-card,
 .pdf-editor-page-shell .tool-seo-panel,
@@ -4552,9 +4494,6 @@ body { font-size: 14px; }
 .pdf-editor-page-shell .tool-seo-comparison,
 .pdf-editor-page-shell .tool-seo-related { color: #f4f0e7 !important; background: rgba(16, 21, 19, .92) !important; border-color: rgba(241,239,224,.19) !important; }
 .pdf-editor-page-shell .processing-options-intro h2,
-.pdf-editor-page-shell .processing-mode-heading,
-.pdf-editor-page-shell .processing-mode-heading strong,
-.pdf-editor-page-shell .processing-mode-current strong,
 .pdf-editor-page-shell .pdf-editor-toolbar strong,
 .pdf-editor-page-shell .pdf-retention-heading strong,
 .pdf-editor-page-shell .pdf-selected-heading span,
@@ -4565,9 +4504,6 @@ body { font-size: 14px; }
 .pdf-editor-page-shell .tool-seo-comparison h2,
 .pdf-editor-page-shell .tool-seo-related h2 { color: #f4f0e7 !important; }
 .pdf-editor-page-shell .processing-options-intro p,
-.pdf-editor-page-shell .processing-mode-heading small,
-.pdf-editor-page-shell .processing-mode-current,
-.pdf-editor-page-shell .processing-mode-help,
 .pdf-editor-page-shell .pdf-editor-toolbar-heading > span,
 .pdf-editor-page-shell .pdf-retention-heading > span,
 .pdf-editor-page-shell .pdf-rail-heading small,
@@ -4580,14 +4516,6 @@ body { font-size: 14px; }
 .pdf-editor-page-shell .tool-seo-panel ul,
 .pdf-editor-page-shell .tool-seo-panel-description,
 .pdf-editor-page-shell .tool-seo-faq-answer { color: #bbb8ad !important; }
-.pdf-editor-page-shell .processing-mode-option { color: #bbb8ad !important; background: rgba(255,255,255,.045) !important; border-color: rgba(241,239,224,.19) !important; }
-.pdf-editor-page-shell .processing-mode-option strong { color: #f4f0e7 !important; }
-.pdf-editor-page-shell .processing-mode-option small { color: #bbb8ad !important; }
-.pdf-editor-page-shell .processing-mode-option > svg { color: #d0cbbf !important; }
-.pdf-editor-page-shell .processing-mode-option.selected { background: rgba(239,255,89,.16) !important; border-color: #efff59 !important; }
-.pdf-editor-page-shell .processing-mode-option.selected strong,
-.pdf-editor-page-shell .processing-mode-option.selected > svg,
-.pdf-editor-page-shell .processing-mode-option.selected em { color: #efff59 !important; }
 .pdf-editor-page-shell .pdf-editor-toolbar,
 .pdf-editor-page-shell .pdf-selected-panel { background: rgba(239, 255, 89, .96) !important; border-color: rgba(241,239,224,.19) !important; }
 .pdf-editor-page-shell .pdf-editor-layout { background: #101513 !important; }
@@ -5280,7 +5208,7 @@ body { font-size: 14px; }
   }
 }
 
-/* Keep the processing-mode cards readable and vertically aligned. The
+/* Keep the homepage mode cards readable and vertically aligned. The
    description owns the flexible middle row, so different line counts never
    move the action label or make the two cards feel misregistered. */
 .home-page-shell .home-hero-modes > div {
@@ -5809,7 +5737,7 @@ body { font-size: 14px; }
   color: inherit !important;
 }
 
-/* Keep the processing-mode widget intact on mobile. The two cards remain
+/* Keep the shared processing location widget intact on mobile. The two cards remain
    side-by-side on normal phone widths, but the icon column must not consume
    the space needed by the heading and copy. Very narrow phones use a single
    column so no label can be clipped or forced outside its card. */
@@ -6155,7 +6083,6 @@ body { font-size: 14px; }
 }
 .pdf-editor-page-shell .home-announcement { background: rgba(16, 21, 19, .64) !important; }
 .pdf-editor-page-shell .processing-options-panel,
-.pdf-editor-page-shell .processing-mode,
 .pdf-editor-page-shell .pdf-editor-shell,
 .pdf-editor-page-shell .pdf-job-card,
 .pdf-editor-page-shell .tool-seo-panel,
@@ -7769,14 +7696,6 @@ body { font-size: 14px; }
   .revamped-shell .agent-access-timer { gap: 0 !important; }
 }
 
-/* Design 2 surface: match the processing-location widget to the dark editorial
-   widget surface. Keep the controls, rows, and layout unchanged. */
-.pdf-editor-page-shell .processing-mode {
-  background:
-    radial-gradient(ellipse 55% 52% at 50% 50%, rgba(183, 137, 62, .24) 0%, rgba(110, 80, 36, .13) 31%, transparent 69%),
-    linear-gradient(145deg, rgba(16, 21, 19, .98), rgba(16, 21, 19, .96)) !important;
-}
-
 /* Design 2: remove the remaining blue processing-option accents, including
    the mode table icons, availability badges, and selection buttons. */
 .pdf-editor-page-shell .processing-options-panel .section-kicker {
@@ -8840,106 +8759,6 @@ body { font-size: 14px; }
   }
 }
 
-/*
- * Shared Design 2 processing-location component.
- *
- * Every public tool renders the same components/processing-mode.jsx markup.
- * Keep its visual contract here, at the shell level, instead of letting each
- * route fall back to previous rules or dim a selected option through
- * the generic unavailable state.
- */
-.app-shell.design2-public-shell .processing-mode {
-  color: #f4f0e7 !important;
-  background:
-    radial-gradient(ellipse 62% 125% at 50% 50%, rgba(211, 176, 113, .18) 0%, rgba(92, 84, 53, .06) 42%, transparent 76%),
-    linear-gradient(145deg, #0d1110 0%, #151713 50%, #101211 100%) !important;
-  border: 1px solid rgba(211, 176, 113, .42) !important;
-  border-radius: 20px !important;
-  box-shadow: inset 0 0 0 1px rgba(244, 240, 231, .035), 0 14px 30px rgba(0, 0, 0, .22) !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-heading,
-.app-shell.design2-public-shell .processing-mode-heading strong {
-  color: #f4f0e7 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-heading svg {
-  color: #9ed6bd !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-current,
-.app-shell.design2-public-shell .processing-mode-help {
-  color: #b7b1a3 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-current strong {
-  color: #f4f0e7 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-current button,
-.app-shell.design2-public-shell .processing-mode-help a {
-  color: #9ed6bd !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option {
-  color: #c5c5b9 !important;
-  background: rgba(21, 24, 20, .78) !important;
-  border-color: rgba(244, 240, 231, .2) !important;
-  border-radius: 15px !important;
-  opacity: 1 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option > svg {
-  color: #9ed6bd !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option strong {
-  color: #f4f0e7 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option small {
-  color: #b7b1a3 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option em {
-  color: #d3b071 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option:hover:not(:disabled),
-.app-shell.design2-public-shell .processing-mode-option:focus-visible {
-  color: #f4f0e7 !important;
-  background: rgba(211, 176, 113, .12) !important;
-  border-color: #d3b071 !important;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .16) !important;
-  transform: translateY(-1px);
-}
-
-/* A selected card must remain readable even while its connection probe is
- * finishing, or when the only configured mode is temporarily unavailable. */
-.app-shell.design2-public-shell .processing-mode-option.selected,
-.app-shell.design2-public-shell .processing-mode-option.selected:disabled {
-  color: #1b241b !important;
-  background: #efff59 !important;
-  border-color: #efff59 !important;
-  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
-  opacity: 1 !important;
-  transform: none;
-}
-
-.app-shell.design2-public-shell .processing-mode-option.selected > svg,
-.app-shell.design2-public-shell .processing-mode-option.selected strong,
-.app-shell.design2-public-shell .processing-mode-option.selected em {
-  color: #1b241b !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option.selected small {
-  color: #394331 !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option.unavailable:not(.selected) {
-  opacity: .58 !important;
-}
-
 /* Keep the shared file-picker action readable on the bright Design 2 accent. */
 .app-shell.design2-public-shell .browse-chip {
   color: #1b241b !important;
@@ -8999,7 +8818,6 @@ body { font-size: 14px; }
   .icon-button,
   .tool-view-tabs,
   .processing-options-panel,
-  .processing-mode,
   .tool-card,
   .job-card,
   .result,
@@ -9030,7 +8848,6 @@ body { font-size: 14px; }
 .app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) :is(
   .tool-view-tabs,
   .processing-options-panel,
-  .processing-mode,
   .tool-card,
   .job-card,
   .result,
@@ -9143,7 +8960,6 @@ body { font-size: 14px; }
   .action-icon,
   .upload-symbol,
   .file-symbol,
-  .processing-mode-heading svg,
   .capability-strip svg
 ) { color: #d0cbbf !important; }
 
@@ -9151,7 +8967,6 @@ body { font-size: 14px; }
   .dropzone,
   .selected-file,
   .tool-quick-start,
-  .processing-mode-option,
   .format-option,
   .method-option
 ) { background: rgba(16, 21, 19, .58) !important; }
@@ -9667,7 +9482,7 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
   border-color: rgba(244, 239, 228, .14) !important;
 }
 
-/* Guide cards and the processing-mode SVG previously retained blue fills. */
+/* Guide cards previously retained legacy blue fills. */
 .design2-public-shell .approval-guide-card,
 .design2-public-shell .about-link-grid a,
 .design2-public-shell .planned-tool-card,
@@ -10494,65 +10309,6 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
   color: #25291f !important;
   background: #efff59 !important;
   border-color: #efff59 !important;
-}
-
-/*
- * ProcessingMode owns this complete visual contract. Every tool uses the
- * same component, so no route should add a second processing-location theme.
- */
-.app-shell.design2-public-shell .processing-mode {
-  margin: 0 !important;
-  padding: 20px !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-heading {
-  margin-bottom: 12px !important;
-  font-size: 13px !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-options {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
-  gap: 10px !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option {
-  min-height: 72px !important;
-  padding: 13px !important;
-  transition: color .18s ease, background .18s ease, border-color .18s ease,
-    transform .18s ease, box-shadow .18s ease !important;
-}
-
-/* Generic public hover rules must never erase the selected state. */
-.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled),
-.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible,
-.app-shell.design2-public-shell .processing-mode-option.selected:disabled {
-  color: #1b241b !important;
-  background: #efff59 !important;
-  border-color: #efff59 !important;
-  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
-  opacity: 1 !important;
-  transform: none !important;
-}
-
-.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) > svg,
-.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) strong,
-.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) small,
-.app-shell.design2-public-shell .processing-mode-option.selected:hover:not(:disabled) em,
-.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible > svg,
-.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible strong,
-.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible small,
-.app-shell.design2-public-shell .processing-mode-option.selected:focus-visible em {
-  color: #1b241b !important;
-}
-
-@media (max-width: 680px) {
-  .app-shell.design2-public-shell .processing-mode-options {
-    grid-template-columns: 1fr !important;
-  }
-
-  .app-shell.design2-public-shell .processing-mode-option {
-    min-height: 64px !important;
-  }
 }
 
 /*
@@ -11471,173 +11227,6 @@ body .app-shell.design2-public-shell .home-panel-link {
   30% { opacity: .52; }
 }
 
-/*
- * Final shared ProcessingMode contract.
- *
- * The public Design 2 control sweep above intentionally normalizes generic
- * buttons. Keep this component-specific pass last so that a tool such as
- * Video Repair cannot lose its selected-state contrast when it exposes only
- * the Local agent option or while the connection probe is still pending.
- */
-body .app-shell.design2-public-shell .processing-mode {
-  position: relative;
-  z-index: 1;
-  min-height: 0 !important;
-  margin: 0 !important;
-  padding: 20px !important;
-  overflow: visible !important;
-  color: #f4efe4 !important;
-  background:
-    radial-gradient(ellipse 62% 125% at 50% 50%, rgba(183, 137, 62, .24), transparent 66%),
-    linear-gradient(145deg, rgba(16, 21, 19, .98), rgba(16, 21, 19, .96)) !important;
-  border: 1px solid rgba(211, 176, 113, .46) !important;
-  border-radius: 24px !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-heading,
-body .app-shell.design2-public-shell .processing-mode-current,
-body .app-shell.design2-public-shell .processing-mode-help {
-  color: #d0cbbf !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-heading {
-  margin-bottom: 12px !important;
-  font-size: 13px !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-heading > span,
-body .app-shell.design2-public-shell .processing-mode-current {
-  min-width: 0 !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-heading > span {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-heading svg,
-body .app-shell.design2-public-shell .processing-mode-option > svg {
-  color: #9ed6bd !important;
-  -webkit-text-fill-color: #9ed6bd !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-current strong {
-  color: #f4efe4 !important;
-  -webkit-text-fill-color: #f4efe4 !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-current button,
-body .app-shell.design2-public-shell .processing-mode-help a {
-  color: #9ed6bd !important;
-  -webkit-text-fill-color: #9ed6bd !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-options {
-  display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
-  gap: 12px !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  overflow: visible !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option {
-  display: flex !important;
-  align-items: center !important;
-  gap: 14px !important;
-  min-width: 0 !important;
-  min-height: 72px !important;
-  padding: 16px !important;
-  color: #d0cbbf !important;
-  background: rgba(16, 21, 19, .72) !important;
-  border: 1px solid rgba(216, 180, 111, .35) !important;
-  border-radius: 18px !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: #d0cbbf !important;
-  transition: color .18s ease, background .18s ease, border-color .18s ease,
-    transform .18s ease, box-shadow .18s ease !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option > span {
-  display: grid !important;
-  flex: 1 1 auto !important;
-  gap: 4px !important;
-  min-width: 0 !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option span strong {
-  color: #f4efe4 !important;
-  -webkit-text-fill-color: #f4efe4 !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option span small {
-  overflow: hidden !important;
-  color: #bbb8ad !important;
-  -webkit-text-fill-color: #bbb8ad !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option > em {
-  flex: 0 0 auto !important;
-  margin-left: auto !important;
-  color: #d8b46f !important;
-  -webkit-text-fill-color: #d8b46f !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option:not(.selected):not(:disabled):hover,
-body .app-shell.design2-public-shell .processing-mode-option:not(.selected):not(:disabled):focus-visible {
-  color: #fff8e9 !important;
-  background: rgba(216, 180, 111, .16) !important;
-  border-color: #d8b46f !important;
-  -webkit-text-fill-color: #fff8e9 !important;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .18) !important;
-  transform: translateY(-1px) !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option.selected,
-body .app-shell.design2-public-shell .processing-mode-option.selected:hover,
-body .app-shell.design2-public-shell .processing-mode-option.selected:focus-visible,
-body .app-shell.design2-public-shell .processing-mode-option.selected:disabled {
-  color: #25291f !important;
-  background: #efff59 !important;
-  border-color: #efff59 !important;
-  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: #25291f !important;
-  transform: none !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option.selected > svg,
-body .app-shell.design2-public-shell .processing-mode-option.selected span strong,
-body .app-shell.design2-public-shell .processing-mode-option.selected span small,
-body .app-shell.design2-public-shell .processing-mode-option.selected > em {
-  color: #25291f !important;
-  -webkit-text-fill-color: #25291f !important;
-  opacity: 1 !important;
-}
-
-body .app-shell.design2-public-shell .processing-mode-option.unavailable:not(.selected) {
-  opacity: .58 !important;
-}
-
-@media (max-width: 680px) {
-  body .app-shell.design2-public-shell .processing-mode {
-    padding: 16px !important;
-    border-radius: 20px !important;
-  }
-
-  body .app-shell.design2-public-shell .processing-mode-options {
-    grid-template-columns: 1fr !important;
-  }
-
-  body .app-shell.design2-public-shell .processing-mode-option {
-    min-height: 64px !important;
-    padding: 14px !important;
-  }
-}
-
 /* Final shared Design 2 treatment for the processing-options tab.
  * Keep this outside the PDF-only selectors so every tool, including Video
  * Repair, gets the same warm dark comparison panel and readable states.
@@ -11866,148 +11455,6 @@ body .app-shell.design2-public-shell .home-topbar-dropdown a:focus-visible svg {
   -webkit-text-fill-color: #25291f !important;
 }
 
-/*
- * ProcessingMode is shared by every tool. Keep its visual contract on the
- * component itself so a tool shell or a legacy page rule cannot reintroduce
- * the blue palette or make a selected unavailable mode unreadable.
- */
-body .processing-mode {
-  position: relative !important;
-  z-index: 1 !important;
-  min-height: 0 !important;
-  margin: 0 0 18px !important;
-  padding: 20px !important;
-  overflow: visible !important;
-  color: #f4efe4 !important;
-  background:
-    radial-gradient(ellipse 62% 125% at 50% 50%, rgba(183, 137, 62, .24), transparent 66%),
-    linear-gradient(145deg, rgba(16, 21, 19, .98), rgba(16, 21, 19, .96)) !important;
-  border: 1px solid rgba(211, 176, 113, .46) !important;
-  border-radius: 24px !important;
-  box-shadow: 0 22px 56px rgba(0, 0, 0, .2) !important;
-}
-
-body .processing-mode-heading,
-body .processing-mode-heading span,
-body .processing-mode-current,
-body .processing-mode-current strong {
-  color: #f4efe4 !important;
-  -webkit-text-fill-color: #f4efe4 !important;
-}
-
-body .processing-mode-heading > span,
-body .processing-mode-heading > span svg {
-  color: #9ed6bd !important;
-  -webkit-text-fill-color: #9ed6bd !important;
-}
-
-body .processing-mode-current {
-  color: #b7b1a3 !important;
-  -webkit-text-fill-color: #b7b1a3 !important;
-}
-
-body .processing-mode-current strong {
-  color: #f4efe4 !important;
-  -webkit-text-fill-color: #f4efe4 !important;
-}
-
-body .processing-mode-current button,
-body .processing-mode-help,
-body .processing-mode-help a {
-  color: #9ed6bd !important;
-  -webkit-text-fill-color: #9ed6bd !important;
-}
-
-body .processing-mode-options {
-  display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)) !important;
-  gap: 14px !important;
-}
-
-body .processing-mode-option,
-body .processing-mode-option:hover,
-body .processing-mode-option:focus-visible {
-  display: flex !important;
-  align-items: center !important;
-  gap: 14px !important;
-  min-width: 0 !important;
-  min-height: 72px !important;
-  padding: 16px !important;
-  color: #d0cbbf !important;
-  background: rgba(16, 21, 19, .72) !important;
-  border: 1px solid rgba(216, 180, 111, .35) !important;
-  border-radius: 18px !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: #d0cbbf !important;
-  transform: none !important;
-  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease !important;
-}
-
-body .processing-mode-option:not(.selected):not(:disabled):hover,
-body .processing-mode-option:not(.selected):not(:disabled):focus-visible {
-  color: #fff8e9 !important;
-  background: rgba(216, 180, 111, .16) !important;
-  border-color: #d8b46f !important;
-  -webkit-text-fill-color: #fff8e9 !important;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .18) !important;
-  transform: translateY(-1px) !important;
-}
-
-body .processing-mode-option > svg {
-  flex: 0 0 auto !important;
-  color: #9ed6bd !important;
-  -webkit-text-fill-color: #9ed6bd !important;
-}
-
-body .processing-mode-option > span {
-  min-width: 0 !important;
-  color: #f4efe4 !important;
-}
-
-body .processing-mode-option > span strong {
-  color: #f4efe4 !important;
-  -webkit-text-fill-color: #f4efe4 !important;
-}
-
-body .processing-mode-option > span small {
-  color: #b7b1a3 !important;
-  -webkit-text-fill-color: #b7b1a3 !important;
-}
-
-body .processing-mode-option > em {
-  flex: 0 0 auto !important;
-  margin-left: auto !important;
-  color: #d8b46f !important;
-  -webkit-text-fill-color: #d8b46f !important;
-}
-
-body .processing-mode-option.selected,
-body .processing-mode-option.selected:hover,
-body .processing-mode-option.selected:focus-visible,
-body .processing-mode-option.selected:disabled {
-  color: #25291f !important;
-  background: #efff59 !important;
-  border-color: #efff59 !important;
-  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
-  opacity: 1 !important;
-  -webkit-text-fill-color: #25291f !important;
-  transform: none !important;
-}
-
-body .processing-mode-option.selected > svg,
-body .processing-mode-option.selected > span,
-body .processing-mode-option.selected > span strong,
-body .processing-mode-option.selected > span small,
-body .processing-mode-option.selected > em {
-  color: #25291f !important;
-  -webkit-text-fill-color: #25291f !important;
-  opacity: 1 !important;
-}
-
-body .processing-mode-option.unavailable:not(.selected) {
-  opacity: .58 !important;
-}
-
 /* Shared Design 2 tab contract: the active tab is the only solid lime tab;
    hover/focus uses a restrained wash so every tool matches PDF editor. */
 html body .app-shell .tool-page-layout .tool-view-tabs.tool-view-tabs,
@@ -12075,22 +11522,6 @@ html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool
   html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:focus-visible:not(:disabled),
   html body .app-shell.design2-public-shell .tool-page-layout .tool-view-tabs.tool-view-tabs button:active:not(:disabled) {
     transform: none;
-  }
-}
-
-@media (max-width: 680px) {
-  body .processing-mode {
-    padding: 16px !important;
-    border-radius: 20px !important;
-  }
-
-  body .processing-mode-options {
-    grid-template-columns: 1fr !important;
-  }
-
-  body .processing-mode-option {
-    min-height: 64px !important;
-    padding: 14px !important;
   }
 }
 
@@ -12274,29 +11705,200 @@ html body .app-shell :is(
   box-shadow: none !important;
 }
 
-/* Final shared processing-mode selected-state contract. */
-html body .processing-mode-option.selected,
-html body .processing-mode-option.selected:hover,
-html body .processing-mode-option.selected:focus-visible,
-html body .processing-mode-option.selected:disabled,
-html body .processing-mode-option.selected.unavailable {
-  color: #20271c !important;
-  background: #efff59 !important;
-  border-color: #efff59 !important;
-  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
-  opacity: 1 !important;
-  filter: none !important;
-  -webkit-text-fill-color: #20271c !important;
-  transform: none !important;
+/*
+ * ProcessingMode owns the processing-location widget completely.
+ *
+ * These component-private class names keep the widget independent of every
+ * route-level selector. The widget is rendered by every tool, so its palette
+ * and states are identical on every route without URL or page conditions.
+ */
+.processing-location-widget {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  margin: 0 0 18px;
+  padding: 20px;
+  overflow: visible;
+  color: #f4efe4;
+  background: rgba(16, 21, 19, .92);
+  border: 1px solid rgba(211, 176, 113, .46);
+  border-radius: 24px;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, .2);
 }
 
-html body .processing-mode-option.selected > svg,
-html body .processing-mode-option.selected > span,
-html body .processing-mode-option.selected > span strong,
-html body .processing-mode-option.selected > span small,
-html body .processing-mode-option.selected > em {
-  color: #20271c !important;
-  -webkit-text-fill-color: #20271c !important;
-  opacity: 1 !important;
-  filter: none !important;
+.processing-location-widget__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+  color: #f4efe4;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.processing-location-widget__heading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.processing-location-widget__heading svg {
+  flex: 0 0 auto;
+  color: #9ed6bd;
+}
+
+.processing-location-widget__current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: -2px 0 12px;
+  color: #b7b1a3;
+  font-size: 12px;
+}
+
+.processing-location-widget__current strong {
+  color: #f4efe4;
+  font-weight: 800;
+}
+
+.processing-location-widget__current button,
+.processing-location-widget__help a {
+  padding: 0;
+  color: #9ed6bd;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.processing-location-widget__current button:hover,
+.processing-location-widget__current button:focus-visible,
+.processing-location-widget__help a:hover,
+.processing-location-widget__help a:focus-visible {
+  color: #efff59;
+  text-decoration: underline;
+}
+
+.processing-location-widget__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+.processing-location-widget__option,
+.processing-location-widget__option:hover,
+.processing-location-widget__option:focus-visible {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 16px;
+  color: #d0cbbf;
+  background: rgba(16, 21, 19, .72);
+  border: 1px solid rgba(216, 180, 111, .35);
+  border-radius: 18px;
+  opacity: 1;
+  transform: none;
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease,
+    box-shadow .18s ease, transform .18s ease;
+}
+
+.processing-location-widget__option:not(.is-selected):not(:disabled):hover,
+.processing-location-widget__option:not(.is-selected):not(:disabled):focus-visible {
+  color: #fff8e9;
+  background: rgba(216, 180, 111, .16);
+  border-color: #d8b46f;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .18);
+  transform: translateY(-1px);
+}
+
+.processing-location-widget__option > svg {
+  flex: 0 0 auto;
+  color: #9ed6bd;
+}
+
+.processing-location-widget__option > span {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+}
+
+.processing-location-widget__option > span strong {
+  color: #f4efe4;
+  font-size: 15px;
+}
+
+.processing-location-widget__option > span small {
+  overflow: hidden;
+  color: #b7b1a3;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.processing-location-widget__option > em {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #d8b46f;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.processing-location-widget__option.is-selected,
+.processing-location-widget__option.is-selected:hover,
+.processing-location-widget__option.is-selected:focus-visible,
+.processing-location-widget__option.is-selected:disabled {
+  color: #20271c;
+  background: #efff59;
+  border-color: #efff59;
+  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18);
+  opacity: 1;
+  transform: none;
+}
+
+.processing-location-widget__option.is-selected > svg,
+.processing-location-widget__option.is-selected > span,
+.processing-location-widget__option.is-selected > span strong,
+.processing-location-widget__option.is-selected > span small,
+.processing-location-widget__option.is-selected > em {
+  color: #20271c;
+  opacity: 1;
+}
+
+.processing-location-widget__option.is-unavailable:not(.is-selected) {
+  opacity: .58;
+  cursor: not-allowed;
+}
+
+.processing-location-widget__help {
+  min-height: 42px;
+  margin-top: 10px;
+  color: #9ed6bd;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+@media (max-width: 680px) {
+  .processing-location-widget {
+    padding: 16px;
+    border-radius: 20px;
+  }
+
+  .processing-location-widget__options {
+    grid-template-columns: 1fr;
+  }
+
+  .processing-location-widget__option {
+    min-height: 64px;
+    padding: 14px;
+  }
 }
