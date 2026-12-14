@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Archive, Download, Eye, FileImage, FileMusic, FileText, FileVideo, Film, FolderOpen, Image as ImageIcon, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import { formatBytes } from "./file-dropzone.jsx";
@@ -256,7 +257,14 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
   const result = item.result || {};
   const previewUrl = previewUrlFor(result);
   const [previewError, setPreviewError] = useState(false);
+  const [portalRoot, setPortalRoot] = useState(null);
   const tool = item.tool;
+
+  useEffect(() => {
+    // Mount the preview outside the page shell so the sticky navigation cannot
+    // create a competing stacking context above the dialog controls.
+    setPortalRoot(document.body);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event) => { if (event.key === "Escape") onClose(); };
@@ -273,9 +281,12 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
     onDelete();
   };
 
-  return <div className="history-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="history-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="history-preview-title">
-      <div className="history-preview-header"><div><span>Saved result preview</span><strong id="history-preview-title" title={result.filename}>{result.filename || "Saved result"}</strong><small>{item.storage === "local" ? "Local agent result" : "Saved result"} · {formatBytes(result.bytes || 0)}</small></div><button className="icon-button" type="button" onClick={onClose} aria-label="Close preview" title="Close preview"><X size={20} /></button></div>
+  if (!portalRoot) return null;
+
+  return createPortal(<div className="history-preview-portal pdf-editor-page-shell">
+    <div className="history-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="history-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="history-preview-title">
+      <div className="history-preview-header"><div><span>Saved result preview</span><strong id="history-preview-title" title={result.filename}>{result.filename || "Saved result"}</strong><small>{item.storage === "local" ? "Local agent result" : "Saved result"} · {formatBytes(result.bytes || 0)}</small></div><button className="icon-button history-preview-close" type="button" onClick={onClose} aria-label="Close preview" title="Close preview"><X size={20} /></button></div>
       <div className="history-preview-body">
         {!previewUrl && <DismissibleMessage className="preview-unavailable" resetKey="missing-preview"><AlertTriangle size={18} /><span>This saved result is no longer available for preview.</span></DismissibleMessage>}
         {previewUrl && (tool === "image-converter" || tool === "svg-to-png" || (tool === "sign-images-pdfs" && !/\.pdf$/i.test(result.filename || ""))) && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-image-preview`}><AlertTriangle size={18} /><span>This image cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <img className="history-preview-image" src={previewUrl} alt={`Preview of ${result.filename || "saved image"}`} onError={() => setPreviewError(true)} />)}
@@ -285,6 +296,7 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
         {(previewUrl && (tool === "pdf-editor" || tool === "pdf-text-editor" || tool === "pdf-compressor" || (tool === "sign-images-pdfs" && /\.pdf$/i.test(result.filename || "")))) && <iframe className="history-preview-pdf" src={previewUrl} title={`Preview of ${result.filename || "saved PDF"}`} />}
       </div>
       <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
+      </div>
     </div>
-  </div>;
+  </div>, portalRoot);
 }

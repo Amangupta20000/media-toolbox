@@ -7323,6 +7323,23 @@ body { font-size: 14px; }
   background: rgba(12, 13, 11, .78) !important;
 }
 
+/* The preview is portalled to body so it cannot be trapped below the sticky
+   navigation's stacking context. Keep the wrapper transparent and let the
+   backdrop own the dimming layer. */
+.history-preview-portal.pdf-editor-page-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  min-height: 0;
+  overflow: visible;
+  background: transparent !important;
+  pointer-events: none;
+}
+
+.history-preview-portal .history-preview-backdrop {
+  pointer-events: auto;
+}
+
 .pdf-editor-page-shell .history-preview-dialog {
   background: #292a24 !important;
   border-color: rgba(211, 176, 113, .4) !important;
@@ -7357,6 +7374,24 @@ body { font-size: 14px; }
   color: #20271c !important;
   background: #ebfa56 !important;
   border-color: #ebfa56 !important;
+}
+
+.pdf-editor-page-shell .history-preview-close {
+  flex: 0 0 auto;
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px;
+  color: #f4f0e7 !important;
+  background: #35352d !important;
+  border: 1px solid rgba(211, 176, 113, .55) !important;
+  border-radius: 12px;
+  opacity: 1 !important;
+}
+
+.pdf-editor-page-shell .history-preview-close svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
 }
 
 .pdf-editor-page-shell .history-preview-body {
