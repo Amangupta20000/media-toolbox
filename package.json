@@ -13,10 +13,10 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "predev": "node scripts/copy-pdf-worker.mjs",
+    "predev": "node scripts/copy-pdf-worker.mjs && node scripts/copy-public-styles.mjs",
     "dev": "node scripts/dev.js",
     "dev:web": "next dev",
-    "prebuild": "node scripts/copy-pdf-worker.mjs",
+    "prebuild": "node scripts/copy-pdf-worker.mjs && node scripts/copy-public-styles.mjs",
     "build": "next build",
     "postbuild": "node scripts/prepare-standalone.mjs",
     "test:seo:production": "node scripts/verify-seo-production.mjs",

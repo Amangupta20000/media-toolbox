@@ -6,6 +6,7 @@ export default function Document() {
       <meta name="theme-color" content="#101513" />
       <meta name="color-scheme" content="dark" />
       <meta name="format-detection" content="telephone=no" />
+      <link rel="stylesheet" href="/app.css" data-media-toolbox-styles="fallback" />
       <script dangerouslySetInnerHTML={{ __html: `document.documentElement.dataset.theme = "dark";` }} />
     </Head>
     <body>

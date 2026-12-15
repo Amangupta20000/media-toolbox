@@ -2,6 +2,7 @@ node_modules
 .next
 out
 public/pdf.worker.min.mjs
+public/app.css
 data/*
 !data/.gitkeep
 .env
