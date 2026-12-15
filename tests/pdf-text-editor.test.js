@@ -598,6 +598,22 @@ test("PDF text export resolves a browser-merged run from its operator group", as
   assert.doesNotMatch((await searchableText(output.bytes))[0], /AB/);
 });
 
+test("PDF text export accepts a verified visible run when parser text hashes differ", async () => {
+  const source = await createFixture();
+  const extracted = await extractPdfTextRuns(source);
+  const run = extracted.pages[0].runs[0];
+  const output = await applyPdfTextEdits(source, [{
+    pageIndex: run.pageIndex,
+    operatorOrdinal: 999,
+    runId: "browser-parser-run",
+    originalText: run.text,
+    originalTextHash: "0".repeat(64),
+    replacementText: "Parser-compatible text",
+  }]);
+  assert.match((await searchableText(output.bytes))[0], /Parser-compatible text/);
+  assert.doesNotMatch((await searchableText(output.bytes))[0], /First occurrence/);
+});
+
 test("PDF text editor replaces identical same-position copies together", async () => {
   const document = await PDFDocument.create();
   const page = document.addPage([400, 220]);
