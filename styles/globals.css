@@ -1090,6 +1090,9 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .settings-card .dropzone-empty { transform: scale(.92); }
 .pdf-custom-controls { display: grid; gap: 10px; margin: -2px 0 14px; padding: 12px; background: #d0cbbf; border: 1px solid #d0cbbf; border-radius: 9px; }
 .pdf-custom-controls .field-label { margin: 0; }
+.pdf-custom-target-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.pdf-target-unit-toggle { margin: 0; padding: 3px; }
+.pdf-target-unit-toggle button { min-width: 44px; }
 .pdf-custom-controls .field-label strong { color: #9ed6bd; font-weight: 800; }
 .pdf-quality-range { width: 100%; height: 5px; margin: 1px 0 3px; accent-color: #9ed6bd; cursor: pointer; }
 .pdf-custom-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #9ed6bd; font-size: 10px; line-height: 1.3; cursor: pointer; }
@@ -3345,6 +3348,8 @@ body { font-size: 14px; }
 
 @media (max-width: 680px) {
   .home-section-heading h2 { font-size: 23px; }
+  .pdf-custom-target-row { grid-template-columns: 1fr; }
+  .pdf-target-unit-toggle { width: 100%; }
 }
 
 /* Browser mode vs Local agent guide — Design 2 base styles */

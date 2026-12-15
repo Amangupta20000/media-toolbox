@@ -985,7 +985,7 @@ async function processPdfCompressor(job) {
     pdfSettings: { balanced: "ebook", small: "screen", quality: "prepress", custom: null }[profile],
   };
   const customTargetMb = profile === "custom" && options.customTargetMb !== "" ? Number(options.customTargetMb) : 0;
-  const targetBytes = Number.isFinite(customTargetMb) && customTargetMb >= 1 ? Math.round(customTargetMb * 1000 * 1000) : 0;
+  const targetBytes = Number.isFinite(customTargetMb) && customTargetMb >= 0.01 ? Math.round(customTargetMb * 1000 * 1000) : 0;
   const outputName = safePdfOutputFilename(options.outputFilename, `${stem(job.source_name)}_compressed.pdf`);
   const jobDir = path.dirname(job.source_path);
   const outputPath = path.join(jobDir, outputName);

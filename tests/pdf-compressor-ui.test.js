@@ -23,6 +23,9 @@ test("PDF compressor is available and is not listed as coming soon", async () =>
   assert.match(route, /ToolPage tool="pdf-compressor"/);
   assert.match(toolPage, /pdf-custom-quality/);
   assert.match(toolPage, /pdf-custom-target/);
+  assert.match(toolPage, /pdf-target-unit-toggle/);
+  assert.match(toolPage, /aria-label="Custom target size unit"/);
+  assert.match(toolPage, /Choose a custom target size between 10 KB and 200 MB/);
   assert.match(toolPage, /processingMode === "browser" && value !== "balanced"/);
   assert.match(toolPage, /Browser mode supports the Balanced PDF compression profile only/);
   assert.match(toolPage, /<LockKeyhole size=\{10\} aria-hidden="true" \/> Local agent only/);
@@ -31,7 +34,9 @@ test("PDF compressor is available and is not listed as coming soon", async () =>
   assert.match(history, /tool === "pdf-compressor" \? "\/pdf-compressor"/);
   assert.match(intake, /"pdf-compressor"/);
   assert.match(intake, /"custom"/);
+  assert.match(intake, /customTargetMb < 0\.01/);
   assert.match(worker, /customQuality/);
+  assert.match(worker, /customTargetMb >= 0\.01/);
   assert.match(worker, /targetBytes/);
   assert.match(worker, /removeColor/);
   assert.match(worker, /processPdfCompressor/);
