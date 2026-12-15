@@ -356,6 +356,9 @@ test("PDF text editor supports constrained browser replacement and identity-chec
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-preview-page\.selected \{[\s\S]*background: rgba\(211, 176, 113, \.1\) !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-thumbnail:hover,[\s\S]*border-color: #d3b071 !important/);
   assert.match(styles, /\.pdf-editor-page-shell \.pdf-text-page:has\(\.pdf-text-run\.selected\) \{[\s\S]*border-color: #ebfa56 !important/);
+  assert.match(styles, /PDF text editor hit areas must not paint over the document text/);
+  assert.match(styles, /\.app-shell\.design2-public-shell\.pdf-editor-page-shell \.pdf-text-page-surface \.pdf-text-run \{[\s\S]*background: transparent !important[\s\S]*color: transparent !important/);
+  assert.match(styles, /\.app-shell\.design2-public-shell\.pdf-editor-page-shell \.pdf-text-page-surface \.pdf-text-run\.selected,[\s\S]*background: rgba\(154, 202, 170, \.2\) !important[\s\S]*border: 2px solid #ebfa56 !important/);
   assert.match(intake, /pdf-text-editor/);
   assert.match(intake, /operatorGroups/);
   assert.match(worker, /applyPdfTextEdits/);

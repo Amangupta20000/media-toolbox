@@ -574,6 +574,30 @@ test("PDF text editor replaces grouped text operators without leaving the origin
   assert.doesNotMatch(text, /AB/);
 });
 
+test("PDF text export resolves a browser-merged run from its operator group", async () => {
+  const document = await PDFDocument.create();
+  const page = document.addPage([400, 220]);
+  const context = document.context;
+  const fontReference = context.register(context.obj({ Type: PDFName.Font, Subtype: PDFName.of("Type1"), BaseFont: PDFName.of("Helvetica"), Encoding: PDFName.of("WinAnsiEncoding") }));
+  page.node.Resources().set(PDFName.Font, context.obj({ F1: fontReference }));
+  page.node.set(PDFName.Contents, context.register(context.flateStream(Buffer.from("BT /F1 18 Tf 40 120 Tm (A) Tj 14 0 Td (B) Tj ET", "latin1"))));
+  const source = await document.save({ useObjectStreams: false });
+  const extracted = await extractPdfTextRuns(source);
+  const first = extracted.pages[0].runs[0];
+  const second = extracted.pages[0].runs[1];
+  const output = await applyPdfTextEdits(source, [{
+    pageIndex: 0,
+    operatorOrdinal: 99,
+    operatorOrdinals: [first.ordinal, second.ordinal],
+    runId: "browser-merged-run",
+    originalText: "AB",
+    originalTextHash: first.originalTextHash,
+    replacementText: "CD",
+  }]);
+  assert.match((await searchableText(output.bytes))[0], /CD/);
+  assert.doesNotMatch((await searchableText(output.bytes))[0], /AB/);
+});
+
 test("PDF text editor replaces identical same-position copies together", async () => {
   const document = await PDFDocument.create();
   const page = document.addPage([400, 220]);

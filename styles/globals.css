@@ -11926,3 +11926,39 @@ html body .app-shell :is(
     padding: 14px;
   }
 }
+
+/* PDF text editor hit areas must not paint over the document text.  The
+   Design 2 public-button fallback is intentionally broad and also matches
+   these empty button overlays, which made every selectable text run look
+   like black text on a dark chip.  Keep the hit areas transparent and expose
+   only the shared lime/mint interaction states. */
+html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-surface .pdf-text-run {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 1px solid transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-surface .pdf-text-run:hover:not(.selected),
+html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-surface .pdf-text-run:focus-visible:not(.selected) {
+  background: rgba(235, 250, 86, .14) !important;
+  background-color: rgba(235, 250, 86, .14) !important;
+  border-color: rgba(235, 250, 86, .68) !important;
+  box-shadow: 0 0 0 1px rgba(235, 250, 86, .16) !important;
+}
+
+html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-surface .pdf-text-run.selected,
+html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-surface .pdf-text-run.selected:hover,
+html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-surface .pdf-text-run.selected:focus-visible {
+  background: rgba(154, 202, 170, .2) !important;
+  background-color: rgba(154, 202, 170, .2) !important;
+  border: 2px solid #ebfa56 !important;
+  border-color: #ebfa56 !important;
+  box-shadow: 0 0 0 2px rgba(235, 250, 86, .16) !important;
+}
