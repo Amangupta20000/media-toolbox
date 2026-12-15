@@ -7664,6 +7664,15 @@ body { font-size: 14px; }
   border-color: transparent !important;
   font-family: var(--home-font-mono, "SFMono-Regular", Consolas, monospace) !important;
 }
+.revamped-shell .agent-access-timer {
+  /* Keep the countdown from resizing the action row on every tick. */
+  flex: 0 0 196px !important;
+  width: 196px !important;
+  min-width: 196px !important;
+  box-sizing: border-box !important;
+  justify-content: flex-start !important;
+  font-variant-numeric: tabular-nums;
+}
 
 .revamped-shell .topbar-status:hover,
 .revamped-shell .topbar-status:focus-visible,
@@ -7709,7 +7718,7 @@ body { font-size: 14px; }
   .revamped-shell .topbar-brand-subtitle { display: none !important; }
   .revamped-shell .topbar-actions { gap: 6px !important; }
   .revamped-shell .topbar-status,
-  .revamped-shell .agent-access-timer { width: 35px !important; min-height: 35px !important; justify-content: center !important; padding-inline: 0 !important; }
+  .revamped-shell .agent-access-timer { width: 35px !important; min-width: 35px !important; flex-basis: 35px !important; min-height: 35px !important; justify-content: center !important; padding-inline: 0 !important; }
   .revamped-shell .topbar-status > span:not(.status-pulse),
   .revamped-shell .agent-access-timer .timer-label,
   .revamped-shell .agent-access-timer strong { display: none !important; }
