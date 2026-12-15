@@ -6830,6 +6830,21 @@ body { font-size: 14px; }
   transform: translateY(0) scale(.98);
 }
 
+/* Keep the overflow menu in the toolbar's stacking context so selected-page
+   handles and preview overlays cannot paint above it. */
+.pdf-editor-page-shell .pdf-editor-shell .pdf-editor-toolbar {
+  position: relative;
+  z-index: 30;
+}
+
+.pdf-editor-page-shell .pdf-editor-shell .pdf-more-tools {
+  z-index: 40;
+}
+
+.pdf-editor-page-shell .pdf-editor-shell .pdf-more-tools-menu {
+  z-index: 1000;
+}
+
 .pdf-editor-page-shell .pdf-editor-actions > button:disabled,
 .pdf-editor-page-shell .pdf-retention-row .pdf-save-button:disabled,
 .pdf-editor-page-shell .pdf-empty-actions > button:disabled {

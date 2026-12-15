@@ -144,7 +144,8 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   assert.match(shell, /setPreviewZoom\(1\); setMoreToolsOpen\(false\)/);
   assert.ok(shell.indexOf('className="pdf-retention-row"') < shell.indexOf('className={`pdf-editor-toolbar'), "the saved-file row should precede the PDF tools row");
   assert.match(styles, /\.pdf-more-tools-menu \{[^}]*z-index: 1000/);
-  assert.match(styles, /\.pdf-more-tools \{[^}]*z-index: 2/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-shell \.pdf-editor-toolbar \{[\s\S]*?position: relative;[\s\S]*?z-index: 30/);
+  assert.match(styles, /\.pdf-editor-page-shell \.pdf-editor-shell \.pdf-more-tools \{[^}]*z-index: 40/);
   assert.match(await read("lib/job-intake.js"), /safePdfOutputFilename/);
   assert.match(await read("lib/job-intake.js"), /function safePdfFilenamePart/);
   assert.match(await read("lib/job-intake.js"), /replace\(\/\\s\+\/g, " "\)/);
