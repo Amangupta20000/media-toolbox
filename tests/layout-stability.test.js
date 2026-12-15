@@ -608,15 +608,16 @@ test("all public processing-location cards share the readable Design 2 selected 
   ];
 
   assert.match(processingMode, /className="processing-location-widget" data-component="processing-location"/);
-  assert.match(processingMode, /className=\{`processing-location-widget__option \$\{value === mode \? "is-selected" : ""\} \$\{!available \? "is-unavailable" : ""\}`\}/);
+  assert.match(processingMode, /className=\{`processing-location-widget__option \$\{value === mode \? "is-selected" : ""\} \$\{!available && value !== mode \? "is-unavailable" : ""\}`\}/);
   for (const file of processingModeConsumers) {
     assert.match(await read(file), /<ProcessingMode\b/, `${file} should use the shared ProcessingMode component`);
   }
   assert.match(styles, /ProcessingMode owns the processing-location widget completely[\s\S]*?\.processing-location-widget \{/);
-  assert.match(styles, /\.processing-location-widget__option\.is-selected,[\s\S]*?background: #efff59;[\s\S]*?opacity: 1;/);
-  assert.match(styles, /\.processing-location-widget__option\.is-selected > svg,[\s\S]*?color: #20271c;/);
+  assert.match(styles, /\.processing-location-widget__option\.is-selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
+  assert.match(styles, /\.processing-location-widget__option\.is-selected > svg,[\s\S]*?color: #20271c !important;[\s\S]*?-webkit-text-fill-color: #20271c !important;/);
   assert.match(styles, /\.processing-location-widget__option\.is-unavailable:not\(\.is-selected\) \{[\s\S]*?opacity: \.58;/);
   assert.match(styles, /\.processing-location-widget__option:not\(\.is-selected\):not\(:disabled\):hover,[\s\S]*?background: rgba\(216, 180, 111, \.16\)/);
+  assert.match(styles, /button:not\(\.json-beautifier-fold-placeholder\):not\(\.processing-location-widget__option\)/);
   assert.doesNotMatch(styles, /(?:\.app-shell|\.pdf-editor-page-shell|\.design2-tool-page|body|html body)[^\n{}]*processing-location-widget/);
   assert.doesNotMatch(styles, /\.processing-location-widget[^\n{}]*\b(?:blue|teal|navy)\b/i);
 });

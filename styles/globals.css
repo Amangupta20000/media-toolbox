@@ -10487,7 +10487,7 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
  * unchanged while every public interactive control has one readable palette.
  */
 body .app-shell.design2-public-shell :where(
-  button:not(.json-beautifier-fold-placeholder),
+  button:not(.json-beautifier-fold-placeholder):not(.processing-location-widget__option),
   [role="button"]
 ) {
   color: #d0cbbf !important;
@@ -10497,7 +10497,7 @@ body .app-shell.design2-public-shell :where(
 }
 
 body .app-shell.design2-public-shell :where(
-  button:not(.json-beautifier-fold-placeholder),
+  button:not(.json-beautifier-fold-placeholder):not(.processing-location-widget__option),
   [role="button"]
 ):not(:disabled):hover {
   color: #fff8e9 !important;
@@ -10508,7 +10508,7 @@ body .app-shell.design2-public-shell :where(
 }
 
 body .app-shell.design2-public-shell :where(
-  button:not(.json-beautifier-fold-placeholder),
+  button:not(.json-beautifier-fold-placeholder):not(.processing-location-widget__option),
   [role="button"]
 ) :is(svg, strong, span, small, em) {
   color: inherit !important;
@@ -11857,12 +11857,15 @@ html body .app-shell :is(
 .processing-location-widget__option.is-selected:hover,
 .processing-location-widget__option.is-selected:focus-visible,
 .processing-location-widget__option.is-selected:disabled {
-  color: #20271c;
-  background: #efff59;
-  border-color: #efff59;
-  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18);
-  opacity: 1;
-  transform: none;
+  -webkit-appearance: none;
+  appearance: none;
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
+  opacity: 1 !important;
+  transform: none !important;
 }
 
 .processing-location-widget__option.is-selected > svg,
@@ -11870,8 +11873,9 @@ html body .app-shell :is(
 .processing-location-widget__option.is-selected > span strong,
 .processing-location-widget__option.is-selected > span small,
 .processing-location-widget__option.is-selected > em {
-  color: #20271c;
-  opacity: 1;
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  opacity: 1 !important;
 }
 
 .processing-location-widget__option.is-unavailable:not(.is-selected) {
