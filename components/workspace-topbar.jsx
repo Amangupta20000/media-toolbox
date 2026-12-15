@@ -10,7 +10,6 @@ import { ArrowRight, ChevronDown, Clock3, Menu, X } from "lucide-react";
  */
 export function WorkspaceTopbar({
   topbarRef,
-  brandSubtitle,
   showWorkspaceNavigation,
   menuLabel,
   menuExpanded,
@@ -54,7 +53,6 @@ export function WorkspaceTopbar({
           <div className="brand-mark"><img className="brand-logo" src="/media-toolbox-logo-64.png" srcSet="/media-toolbox-logo-64.png 64w, /media-toolbox-logo-128.png 128w" sizes="(max-width: 680px) 34px, 58px" width="58" height="58" decoding="async" alt="NativeMedia Agent logo" title="NativeMedia Agent" /></div>
           <div className="brand-copy"><span>NativeMedia</span><strong>Agent</strong></div>
         </div>
-        <span className="topbar-brand-subtitle">{brandSubtitle}</span>
       </Link>
     </div>
     {showWorkspaceNavigation && <nav className="home-topbar-nav" aria-label="Workspace navigation">

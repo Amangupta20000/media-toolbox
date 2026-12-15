@@ -31,7 +31,7 @@ test("PDF text editor is exposed as a dedicated tool with history navigation", a
   assert.match(topbar, /<Link href="\/" className="topbar-brand" aria-label="NativeMedia Agent home"[^>]*>/);
   assert.match(topbar, /<div className="topbar-brand-main">/);
   assert.match(topbar, /<img className="brand-logo" src="\/media-toolbox-logo-64\.png" srcSet="\/media-toolbox-logo-64\.png 64w, \/media-toolbox-logo-128\.png 128w" sizes="\(max-width: 680px\) 34px, 58px" width="58" height="58" decoding="async" alt="NativeMedia Agent logo" title="NativeMedia Agent" \/>/);
-  assert.match(topbar, /<span className="topbar-brand-subtitle">\{brandSubtitle\}<\/span>/);
+  assert.doesNotMatch(topbar, /topbar-brand-subtitle/);
   assert.ok(topbar.indexOf('<div className="topbar-actions">') > topbar.indexOf('<Link href="/" className="topbar-brand"'), "topbar controls should follow the centered brand in the DOM");
   assert.ok(topbar.indexOf('<header className="topbar"') < topbar.indexOf('<div className="topbar-actions">'), "the shared top bar should contain the actions after the brand");
   const sidebarSource = navigation.slice(navigation.indexOf('<aside'), navigation.indexOf('<main'));

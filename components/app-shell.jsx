@@ -7,7 +7,7 @@ import { Archive, AudioLines, BookOpen, ChevronDown, Code2, ExternalLink, FileIm
 import { probeLocalAgent } from "./processing-client.js";
 import { AppFooter } from "./app-footer.jsx";
 import { FreeAccessModal } from "./free-access-modal.jsx";
-import { metadataForPathname, normalizeSitePath, PRODUCT_TAGLINE } from "../lib/site-metadata.js";
+import { metadataForPathname, normalizeSitePath } from "../lib/site-metadata.js";
 import { formatAccessDuration } from "../lib/access-duration.js";
 import { WorkspaceTopbar } from "./workspace-topbar.jsx";
 
@@ -330,7 +330,6 @@ export function AppShell({ children }) {
     {revampedPage && <div className="home-announcement" aria-label="Private media workspace"><span>Private media workspace · Browser first</span><span>Local power when you need it →</span></div>}
     <WorkspaceTopbar
       topbarRef={publicPage ? homeTopbarRef : undefined}
-      brandSubtitle={PRODUCT_TAGLINE}
       showWorkspaceNavigation={publicPage}
       menuLabel={menuLabel}
       menuExpanded={menuExpanded}
