@@ -7517,8 +7517,8 @@ body { font-size: 14px; }
   display: grid !important;
   flex: 0 1 auto !important;
   grid-template-columns: 48px minmax(0, 1fr) !important;
-  grid-template-rows: auto auto !important;
-  align-items: stretch !important;
+  grid-template-rows: 1fr !important;
+  align-items: center !important;
   column-gap: 12px !important;
   row-gap: 5px !important;
   min-width: 265px !important;
@@ -7531,7 +7531,7 @@ body { font-size: 14px; }
 
 .revamped-shell .topbar-brand .brand-mark {
   grid-column: 1 !important;
-  grid-row: 1 / span 2 !important;
+  grid-row: 1 !important;
   width: 48px !important;
   height: 48px !important;
   min-height: 0 !important;

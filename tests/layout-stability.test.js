@@ -711,6 +711,8 @@ test("homepage and PDF editor use one canonical revamped topbar contract", async
   assert.match(styles, /\.revamped-shell a,[\s\S]*?\.revamped-shell textarea \{[\s\S]*?font-family: var\(--home-font-sans, "DM Sans"/);
   assert.match(styles, /\.revamped-shell \.topbar \{[\s\S]*?width: min\(1240px, calc\(100% - 7vw\)\) !important;[\s\S]*?height: 68px !important;[\s\S]*?background: rgba\(247, 245, 239, \.95\) !important;/);
   assert.match(styles, /\.revamped-shell \.topbar-brand \{[\s\S]*?grid-template-columns: 48px minmax\(0, 1fr\) !important;[\s\S]*?min-width: 265px !important;/);
+  assert.match(styles, /\.revamped-shell \.topbar-brand \{[\s\S]*?grid-template-rows: 1fr !important;[\s\S]*?align-items: center !important;/);
+  assert.match(styles, /\.revamped-shell \.topbar-brand \.brand-mark \{[\s\S]*?grid-row: 1 !important;[\s\S]*?align-self: center !important;/);
   assert.match(styles, /\.revamped-shell \.topbar-menu-button \{[\s\S]*?width: 36px !important;[\s\S]*?height: 36px !important;/);
   assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*?\.revamped-shell \.topbar \{[\s\S]*?width: calc\(100% - 24px\) !important;[\s\S]*?height: 64px !important;/);
 });
