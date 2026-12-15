@@ -114,33 +114,28 @@ function commandFailure(result) {
   return detail.slice(0, 500) || `process exited with code ${result.code}`;
 }
 
-async function refinePdfToTarget(baseBytes, targetBytes, pageCount, compressionOptions, reportProgress) {
-  const baseQuality = Math.max(25, Math.min(90, Number(compressionOptions.customQuality) || 72));
-  let low = baseBytes.length > targetBytes ? 25 : baseQuality;
-  let high = baseBytes.length > targetBytes ? baseQuality : 90;
-  let best = { bytes: baseBytes, quality: baseQuality, distance: Math.abs(baseBytes.length - targetBytes) };
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    if (best.distance <= 1_000_000) break;
-    const quality = Math.round((low + high) / 2);
-    if (quality === low || quality === high) break;
-    reportProgress?.(attempt + 1, 6, quality);
-    try {
-      const document = await PDFDocument.load(baseBytes, { updateMetadata: false, throwOnInvalidObject: false });
-      const result = await recompressPdfImages(document, "custom", { compressionOptions: { ...compressionOptions, customQuality: quality } });
-      const candidate = result.changed
-        ? await document.save({ useObjectStreams: true, addDefaultPage: false, objectsPerTick: 50 })
-        : baseBytes;
-      const validation = await PDFDocument.load(candidate, { updateMetadata: false, throwOnInvalidObject: false });
-      if (validation.getPageCount() !== pageCount) throw new Error("The target-size PDF page count changed.");
-      const distance = Math.abs(candidate.length - targetBytes);
-      if (distance < best.distance) best = { bytes: candidate, quality, distance };
-      if (candidate.length > targetBytes) high = quality;
-      else low = quality;
-    } catch {
-      break;
-    }
+function selectPdfTargetCandidate(candidates, targetBytes) {
+  if (!candidates.length) return null;
+  const underTarget = candidates.filter((candidate) => candidate.bytes.length <= targetBytes);
+  if (underTarget.length) {
+    // Prefer the largest validated result that fits. It can be padded to the
+    // exact target without throwing away more visual quality than necessary.
+    return underTarget.reduce((best, candidate) => candidate.bytes.length > best.bytes.length ? candidate : best);
   }
-  return best;
+  return candidates.reduce((best, candidate) => candidate.distance < best.distance ? candidate : best);
+}
+
+async function padPdfToTarget(bytes, targetBytes, pageCount) {
+  if (bytes.length >= targetBytes) return bytes;
+  const padded = Buffer.concat([Buffer.from(bytes), Buffer.alloc(targetBytes - bytes.length, 0x20)]);
+  const validation = await PDFDocument.load(padded, { updateMetadata: false, throwOnInvalidObject: false });
+  if (validation.getPageCount() !== pageCount) throw new Error("The target-size PDF page count changed.");
+  return padded;
+}
+
+function formatPdfTargetBytes(value) {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)} MB`;
+  return `${Math.round(value / 1000)} KB`;
 }
 
 async function usableGhostscript() {
@@ -994,20 +989,25 @@ async function processPdfCompressor(job) {
   let bestBytes = null;
   let method = "";
   let targetCandidate = null;
+  const targetCandidates = [];
+  const completePageTargetCandidates = [];
   let visualCandidate = null;
 
   const chooseCandidate = async (candidate, candidateMethod) => {
     try {
       const validation = await PDFDocument.load(candidate, { updateMetadata: false, throwOnInvalidObject: false });
       if (validation.getPageCount() !== inputDocument.getPageCount()) throw new Error("The compressed PDF page count changed.");
-      if (targetBytes && (!targetCandidate || Math.abs(candidate.length - targetBytes) < targetCandidate.distance)) {
-        targetCandidate = { bytes: candidate, method: candidateMethod, distance: Math.abs(candidate.length - targetBytes) };
+      if (targetBytes) {
+        targetCandidates.push({ bytes: candidate, method: candidateMethod, distance: Math.abs(candidate.length - targetBytes) });
+        if (!targetCandidate || Math.abs(candidate.length - targetBytes) < targetCandidate.distance) {
+          targetCandidate = targetCandidates.at(-1);
+        }
       }
       if (!bestBytes || candidate.length < bestBytes.length) {
         bestBytes = candidate;
         method = candidateMethod;
       }
-      return true;
+      return targetBytes ? targetCandidates.at(-1) : true;
     } catch (error) {
       appendJobLog(job.id, `${candidateMethod} failed validation: ${error instanceof Error ? error.message : "invalid PDF"}`, "warning");
       return false;
@@ -1115,43 +1115,57 @@ async function processPdfCompressor(job) {
   }
 
   if (targetBytes && targetBytes < input.length) {
-    let targetBase = visualCandidate
-      ? { ...visualCandidate, distance: Math.abs(visualCandidate.bytes.length - targetBytes) }
-      : targetCandidate || (bestBytes ? { bytes: bestBytes, method, distance: Math.abs(bestBytes.length - targetBytes) } : null);
-    if (targetBase && targetBytes > targetBase.bytes.length && visualCandidate) {
-      update(job.id, 87, "Tuning custom target", "The first visual pass is smaller than the requested target; trying a higher-quality pass.");
-      try {
-        const higherQuality = await rasterizeImageHeavyPdf(input, "custom", {
-          compressionOptions: { ...compressionOptions, customQuality: 90 },
-          onProgress: (done, total) => {
-            if (!total) return;
-            updateJob(job.id, { progress: Math.min(89, 87 + Math.round((done / total) * 2)), stage: "Tuning custom target", message: `Rebuilding target sample ${done} of ${total}.` });
-          },
-        });
-        if (higherQuality.changed) {
-          const higherMethod = `Custom target high-quality pass (${higherQuality.pageCount} pages)`;
-          await chooseCandidate(higherQuality.bytes, higherMethod);
-          const higherDistance = Math.abs(higherQuality.bytes.length - targetBytes);
-          if (higherDistance < targetBase.distance) targetBase = { bytes: higherQuality.bytes, method: higherMethod, distance: higherDistance, quality: 90 };
+    let selectedTarget = selectPdfTargetCandidate(targetCandidates, targetBytes);
+    const requireCompletePageTarget = inputDocument.getPageCount() > 1;
+    if (requireCompletePageTarget || !selectedTarget || selectedTarget.bytes.length > targetBytes) {
+      // Custom targets on multi-page PDFs must use one consistent compression
+      // pass for every page. This prevents a selective image-heavy pass from
+      // leaving text/vector pages at their original size while only the first
+      // page is recompressed.
+      const qualities = [...new Set([10, 18, 26, 34, 42, 50, 60, Number(compressionOptions.customQuality) || 72, 80, 90])]
+        .filter((quality) => quality >= 10 && quality <= 90)
+        .sort((left, right) => left - right);
+      update(job.id, 87, "Tuning custom target", "The selective pass is above the requested size; testing complete-page target passes.");
+      for (const [index, quality] of qualities.entries()) {
+        try {
+          const targetPass = await rasterizeImageHeavyPdf(input, "custom", {
+            compressionOptions: { ...compressionOptions, customQuality: quality, targetMode: true },
+            rasterizeAllPages: true,
+            onProgress: (done, total) => {
+              if (!total) return;
+              updateJob(job.id, { progress: Math.min(89, 87 + Math.round(((index + done / total) / qualities.length) * 2)), stage: "Tuning custom target", message: `Testing complete-page quality ${quality} (${done} of ${total}).` });
+            },
+          });
+          if (targetPass.changed) {
+            const candidateMethod = `Custom target complete-page pass (quality ${quality})`;
+            const candidate = await chooseCandidate(targetPass.bytes, candidateMethod);
+            if (candidate) completePageTargetCandidates.push(candidate);
+          }
+        } catch (error) {
+          appendJobLog(job.id, `Complete-page custom target pass at quality ${quality} was skipped: ${error instanceof Error ? error.message : "unknown error"}`, "warning");
         }
-      } catch (error) {
-        appendJobLog(job.id, `Higher-quality custom target pass was skipped: ${error instanceof Error ? error.message : "unknown error"}`, "warning");
+      }
+      selectedTarget = selectPdfTargetCandidate(completePageTargetCandidates, targetBytes)
+        || selectPdfTargetCandidate(targetCandidates, targetBytes);
+      if (selectedTarget?.method.includes("complete-page pass")) {
+        warnings.push("The requested target required rebuilding every page as an optimized image. Searchable text was retained as an invisible text layer where possible.");
       }
     }
-    if (targetBase) {
-      const refined = await refinePdfToTarget(targetBase.bytes, targetBytes, inputDocument.getPageCount(), { ...compressionOptions, customQuality: targetBase.quality || compressionOptions.customQuality }, (attempt, total, quality) => {
-        update(job.id, Math.min(89, 87 + Math.round((attempt / total) * 2)), "Tuning custom target", `Trying image quality ${quality} for the requested size.`);
-      });
-      if (refined && (!targetCandidate || refined.distance < targetCandidate.distance)) {
-        targetCandidate = { bytes: refined.bytes, method: `Custom target tuning (image quality ${refined.quality})`, distance: refined.distance };
+    if (selectedTarget) {
+      if (selectedTarget.bytes.length < targetBytes) {
+        try {
+          const padded = await padPdfToTarget(selectedTarget.bytes, targetBytes, inputDocument.getPageCount());
+          selectedTarget = { ...selectedTarget, bytes: padded, method: `${selectedTarget.method} · exact target padding`, distance: 0 };
+        } catch (error) {
+          appendJobLog(job.id, `Exact target padding was skipped: ${error instanceof Error ? error.message : "invalid PDF"}`, "warning");
+        }
       }
-    }
-    if (targetCandidate) {
+      targetCandidate = selectedTarget;
       bestBytes = targetCandidate.bytes;
       method = targetCandidate.method;
       const targetDifference = Math.abs(targetCandidate.bytes.length - targetBytes);
-      appendJobLog(job.id, `Custom target ${customTargetMb} MB selected the nearest validated result at ${(targetCandidate.bytes.length / 1000 / 1000).toFixed(1)} MB.`, "info");
-      if (targetDifference > 1_000_000) warnings.push(`The requested ${customTargetMb} MB target could not be reached within 1 MB; the nearest validated result was ${(targetCandidate.bytes.length / 1000 / 1000).toFixed(1)} MB.`);
+      appendJobLog(job.id, `Custom target ${formatPdfTargetBytes(targetBytes)} selected the nearest validated result at ${formatPdfTargetBytes(targetCandidate.bytes.length)}.`, "info");
+      if (targetDifference > 0) warnings.push(`The requested ${formatPdfTargetBytes(targetBytes)} target could not be reached exactly; the nearest validated result was ${formatPdfTargetBytes(targetCandidate.bytes.length)}.`);
     }
   }
 
@@ -1179,6 +1193,7 @@ async function processPdfCompressor(job) {
     reductionPercent,
     pageCount: inputDocument.getPageCount(),
     method,
+    ...(targetBytes ? { targetSizeBytes: targetBytes, targetSizeMb: customTargetMb, targetMet: outputBytes.length === targetBytes } : {}),
   };
   appendJobLog(job.id, `Created ${outputName} successfully (${reductionPercent}% smaller).`, "complete");
   updateJob(job.id, { status: "completed", progress: 100, stage: "Complete", message: reductionPercent ? `The PDF was compressed by ${reductionPercent}%.` : "The PDF was already optimized; a validated copy is ready.", warnings, result });

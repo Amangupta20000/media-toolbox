@@ -662,7 +662,9 @@ test("PDF compressor tunes a custom target to the nearest validated size", async
   const result = JSON.parse(completed.result_json);
   assert.equal(completed.status, "completed");
   assert.ok(result.bytes < inputBytes);
-  assert.ok(Math.abs(result.bytes - targetMb * 1000 * 1000) <= 1_000_000, `expected a result within 1 MB of ${targetMb} MB, got ${result.bytes / 1000 / 1000} MB`);
+  assert.equal(result.targetMet, true);
+  assert.equal(result.bytes, targetMb * 1000 * 1000);
+  assert.match(result.method, /complete-page pass/i);
   assert.equal(db.getJobForPublic(job.id).logs.some((entry) => entry.message.includes("Custom target")), true);
 });
 

@@ -142,6 +142,30 @@ endcmap CMapName currentdict /CMap defineresource pop end end`;
   })();
 }
 
+async function oneByteToUnicodeFixture() {
+  const document = await PDFDocument.create();
+  const page = document.addPage([400, 220]);
+  const context = document.context;
+  const cmap = `/CIDInit /ProcSet findresource begin
+12 dict begin begincmap
+/CMapName /Test-One-Byte def /CMapType 2 def
+1 begincodespacerange <00> <FF> endcodespacerange
+2 beginbfrange <20> <7A> <0020> <7B> <7B> <2013> endbfrange
+endcmap CMapName currentdict /CMap defineresource pop end end`;
+  const cmapReference = context.register(context.flateStream(Buffer.from(cmap, "latin1")));
+  const fontReference = context.register(context.obj({
+    Type: PDFName.Font,
+    Subtype: PDFName.of("Type1"),
+    BaseFont: PDFName.of("Helvetica"),
+    FirstChar: 32,
+    LastChar: 122,
+    ToUnicode: cmapReference,
+  }));
+  page.node.Resources().set(PDFName.Font, context.obj({ F1: fontReference }));
+  page.node.set(PDFName.Contents, context.register(context.flateStream(Buffer.from("BT /F1 18 Tf 40 140 Td (2+ years) Tj ET", "latin1"))));
+  return document.save({ useObjectStreams: false });
+}
+
 test("PDF text extraction creates stable, distinct run IDs for duplicate text", async () => {
   const source = await createFixture();
   const first = await extractPdfTextRuns(source);
@@ -154,6 +178,23 @@ test("PDF text extraction creates stable, distinct run IDs for duplicate text", 
   assert.equal(duplicates[0].originalTextHash, duplicates[1].originalTextHash);
   assert.ok(first.pages[0].runs.every((run) => run.runId.startsWith("p0-o")));
   assert.equal(first.pages[1].runs[0].pageIndex, 1);
+});
+
+test("PDF text extraction honors one-byte ToUnicode codespaces with ranged mappings", async () => {
+  const source = await oneByteToUnicodeFixture();
+  const extracted = await extractPdfTextRuns(source);
+  const run = extracted.pages[0].runs[0];
+  assert.equal(run.text, "2+ years");
+  assert.equal(run.editable, true);
+  const output = await applyPdfTextEdits(source, [{
+    pageIndex: run.pageIndex,
+    runId: run.runId,
+    originalText: run.text,
+    originalTextHash: run.originalTextHash,
+    replacementText: "3+ years",
+  }], { sourceHash: extracted.sourceHash });
+  const edited = await extractPdfTextRuns(output.bytes);
+  assert.equal(edited.pages[0].runs[0].text, "3+ years");
 });
 
 test("PDF text editing discovers and patches text inside Form XObjects", async () => {
