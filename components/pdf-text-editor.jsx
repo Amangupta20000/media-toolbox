@@ -123,7 +123,15 @@ function visualRunKey(run) {
   const geometry = run.bbox
     ? [run.bbox.x0, run.bbox.y0, run.bbox.x1, run.bbox.y1]
     : [...(run.item?.transform || []), run.item?.width, run.item?.height];
-  return [run.mode || "native", normalizeText(run.text), ...geometry.map((value) => Number.isFinite(Number(value)) ? Number(value).toFixed(3) : "")].join("|");
+  // PDF producers frequently place a searchable text layer over a visual
+  // copy of the same text with tiny sub-pixel coordinate differences. Treat
+  // those layers as one editable run; otherwise deleting a leading glyph can
+  // leave the duplicate glyph behind as a blurred ghost.
+  const quantizedGeometry = geometry.map((value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? (Math.round(number * 2) / 2).toFixed(1) : "";
+  });
+  return [run.mode || "native", normalizeText(run.text), ...quantizedGeometry].join("|");
 }
 
 function operatorGroupForRun(run) {

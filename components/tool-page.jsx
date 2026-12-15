@@ -384,7 +384,10 @@ export function NonPdfDesign2Styles() {
     .design2-tool-page .error-banner { color: #ffd6c6; background: rgba(118,44,35,.28); border-color: rgba(232,144,113,.5); }
     .design2-tool-page .trust-row { margin: 4px 0 5px; color: var(--tool2-muted); font-size: 11px; }
     .design2-tool-page .trust-row svg { color: var(--tool2-mint); }
-    .design2-tool-page .job-card { max-width: 920px; padding: clamp(24px, 4vw, 44px); }
+    /* Export/result states use the same content grid as the processing and
+       capability widgets. The legacy max-width made completed image results
+       look like a narrower, separate surface on wide screens. */
+    .design2-tool-page .job-card { width: 100%; max-width: none; box-sizing: border-box; padding: clamp(24px, 4vw, 44px); }
     .design2-tool-page .job-status-pill { color: #1b241b; background: var(--tool2-lime); }
     .design2-tool-page .job-id,
     .design2-tool-page .job-message,
