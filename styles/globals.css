@@ -1181,12 +1181,16 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .message-dismiss { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; margin: -3px -4px -3px auto; padding: 0; color: currentColor; background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
 .message-dismiss:hover { background: rgba(0,0,0,.08); border-color: currentColor; }
 .message-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.toast { position: fixed; z-index: 120; display: flex; align-items: center; gap: 10px; width: min(620px, calc(100vw - 36px)); padding: 14px 16px; border: 1px solid; border-radius: 14px; box-shadow: 0 18px 42px rgba(0, 0, 0, .3); font-size: 12px; font-weight: 700; line-height: 1.45; }
-.toast > span { min-width: 0; flex: 1 1 auto; }
-.toast > svg { flex: 0 0 auto; }
+.toast { position: fixed; left: 50%; bottom: 24px; z-index: 1200; display: flex; align-items: center; gap: 10px; width: min(620px, calc(100vw - 36px)); padding: 14px 16px 17px; border: 1px solid; border-radius: 14px; box-shadow: 0 18px 42px rgba(0, 0, 0, .3); font-size: 12px; font-weight: 700; line-height: 1.45; transform: translateX(-50%); }
+.toast-content { display: flex; align-items: center; min-width: 0; flex: 1 1 auto; gap: 10px; }
+.toast-content > span { min-width: 0; flex: 1 1 auto; }
+.toast-content > svg { flex: 0 0 auto; }
 .toast-dismiss { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -3px -5px -3px auto; padding: 0; color: currentColor; background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
 .toast-dismiss:hover { background: rgba(255, 255, 255, .12); border-color: currentColor; }
 .toast-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.toast-progress { position: absolute; right: 12px; bottom: 7px; left: 12px; height: 2px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .24); }
+.toast-progress-line { display: block; width: 100%; height: 100%; border-radius: inherit; background: currentColor; transform-origin: left center; animation: toast-progress-shrink linear forwards; }
+@keyframes toast-progress-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .trust-row { display: flex; gap: 25px; margin: 23px 0 24px; color: #d8b46f; font-size: 10px; font-weight: 650; }
 .trust-row div { display: flex; align-items: center; gap: 6px; }
 .trust-row svg { color: #9ed6bd; }
@@ -12004,27 +12008,29 @@ html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-s
 /* Save confirmations are transient notifications, not content rows. Keep
    them above the editor without allowing them to change the document layout. */
 .app-shell .pdf-save-toast {
-  top: 124px;
-  right: max(18px, 3.5vw);
-  color: #f4f0e7 !important;
-  background: rgba(34, 35, 31, .98) !important;
-  border-color: rgba(216, 180, 111, .72) !important;
+  bottom: 24px;
 }
 
-.app-shell .pdf-save-toast-success > svg { color: #9ed6bd !important; }
-.app-shell .pdf-save-toast-error {
-  color: #f0b39c !important;
-  background: rgba(83, 36, 31, .98) !important;
-  border-color: rgba(232, 144, 113, .72) !important;
+.app-shell .pdf-save-toast-success {
+  color: #173126 !important;
+  background: #9ed6bd !important;
+  border-color: #c1f2d8 !important;
 }
-.app-shell .pdf-save-toast-error > svg { color: #f0b39c !important; }
-.app-shell .pdf-save-toast .toast-dismiss { color: #d0cbbf !important; }
+
+.app-shell .pdf-save-toast-success .toast-content > svg { color: #173126 !important; }
+.app-shell .pdf-save-toast-error {
+  color: #fff4ef !important;
+  background: #7c332a !important;
+  border-color: #f0a083 !important;
+}
+.app-shell .pdf-save-toast-error .toast-content > svg { color: #fff4ef !important; }
+.app-shell .pdf-save-toast-success .toast-progress { background: rgba(23, 49, 38, .22); }
+.app-shell .pdf-save-toast-error .toast-progress { background: rgba(255, 244, 239, .28); }
+.app-shell .pdf-save-toast .toast-dismiss { color: currentColor !important; }
 
 @media (max-width: 680px) {
   .app-shell .pdf-save-toast {
-    top: 88px;
-    right: 18px;
-    left: 18px;
-    width: auto;
+    bottom: 18px;
+    width: calc(100vw - 36px);
   }
 }
