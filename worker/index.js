@@ -2,7 +2,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { PDFDocument, clip, concatTransformationMatrix, degrees, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from "pdf-lib";
+import { PDFDocument, beginMarkedContent, clip, concatTransformationMatrix, degrees, endMarkedContent, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from "pdf-lib";
 import * as fontkit from "fontkit";
 import { config, paths, untruncCandidates } from "../lib/config.js";
 import { appendJobLog, claimNextJob, deleteJob, failInterruptedJobs, getJob, listExpiredJobs, updateJob } from "../lib/db.js";
@@ -15,6 +15,7 @@ import { rotatedImageDrawPlacement } from "../lib/pdf-image-placement.js";
 import { layoutPdfTextRuns, textBoxColor, textBoxDrawPlacement, textBoxFontDefinition, textBoxFontName, textBoxTextRuns } from "../lib/pdf-text-box.js";
 import { readBundledPdfFont } from "../lib/pdf-font-assets.js";
 import { safePdfOutputFilename, validateMediaSourceUrl } from "../lib/job-intake.js";
+import { PDF_EDITOR_OBJECT_MARKER, attachEditablePdfProject, createEditableProject } from "../lib/pdf-editor-project.js";
 
 let sharpPromise;
 let shutdownRequested = false;
@@ -730,6 +731,7 @@ async function drawPdfImages(pdf, outputPage, operation, workDir, index) {
     }
     const image = await embedPdfImage(pdf, { imagePath: imageOperation.path, imageName: imageOperation.name, imageMime: imageOperation.mime }, workDir, `${index}-${imageIndex}`);
     const drawPlacement = rotatedImageDrawPlacement(placement, pageHeight);
+    outputPage.pushOperators(beginMarkedContent(PDF_EDITOR_OBJECT_MARKER));
     outputPage.drawImage(image, {
       x: drawPlacement.x,
       y: drawPlacement.y,
@@ -737,6 +739,7 @@ async function drawPdfImages(pdf, outputPage, operation, workDir, index) {
       height: drawPlacement.height,
       rotate: degrees(drawPlacement.rotation),
     });
+    outputPage.pushOperators(endMarkedContent());
   }
 }
 
@@ -760,6 +763,7 @@ async function drawPdfTextBoxes(pdf, outputPage, operation) {
       // slide/page behavior users expect: only the visible page rectangle is
       // emitted into the exported PDF.
       outputPage.pushOperators(
+        beginMarkedContent(PDF_EDITOR_OBJECT_MARKER),
         pushGraphicsState(),
         rectangle(0, 0, outputPage.getWidth(), outputPage.getHeight()),
         clip(),
@@ -801,7 +805,7 @@ async function drawPdfTextBoxes(pdf, outputPage, operation) {
           baseline -= line.height;
         }
       }
-      outputPage.pushOperators(popGraphicsState());
+      outputPage.pushOperators(popGraphicsState(), endMarkedContent());
     } catch (error) {
       throw new Error(`Text box ${index + 1} could not be exported with the selected font. Use a supported PDF font and text.`);
     }
@@ -838,6 +842,19 @@ async function processPdfEditor(job) {
   const outputDocument = await PDFDocument.create();
   const workDir = path.join(path.dirname(job.source_path), "work");
   await fsp.mkdir(workDir, { recursive: true });
+  const editableAssets = [];
+  const editablePages = [];
+  for (const [pageIndex, operation] of manifest.pages.entries()) {
+    const images = Array.isArray(operation.images) ? operation.images : operation.imagePath ? [{ path: operation.imagePath, name: operation.imageName, mime: operation.imageMime, placement: operation.image }] : [];
+    const projectImages = [];
+    for (const [imageIndex, image] of images.entries()) {
+      const assetId = `asset-${pageIndex + 1}-${imageIndex + 1}`;
+      editableAssets.push({ id: assetId, name: image.name || `inserted-image-${pageIndex + 1}-${imageIndex + 1}`, mime: image.mime || "application/octet-stream", bytes: await fsp.readFile(image.path) });
+      projectImages.push({ id: image.id || `image-${pageIndex + 1}-${imageIndex + 1}`, assetId, ...(image.placement || image.image || {}) });
+    }
+    editablePages.push({ width: operation.width, height: operation.height, rotation: operation.rotation, images: projectImages, textBoxes: operation.textBoxes || [] });
+  }
+  const editableProject = createEditableProject(editablePages, editableAssets);
   for (let index = 0; index < manifest.pages.length; index += 1) {
     const operation = manifest.pages[index];
     const pageProgress = 10 + Math.round(((index + 1) / manifest.pages.length) * 75);
@@ -861,6 +878,7 @@ async function processPdfEditor(job) {
   }
 
   update(job.id, 90, "Writing PDF", "Saving the new merged PDF.");
+  if (editableProject) attachEditablePdfProject(outputDocument, editableProject, editableAssets);
   const outputStem = manifest.pdfs.length === 1 ? stem(manifest.pdfs[0].name) : manifest.pdfs.length > 1 ? "merged" : "blank_pages";
   const outputName = safePdfOutputFilename(manifest.outputFilename, `${outputStem}_edited.pdf`);
   const outputPath = path.join(path.dirname(job.source_path), outputName);

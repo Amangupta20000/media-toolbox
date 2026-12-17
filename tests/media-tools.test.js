@@ -12,6 +12,8 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { commandExists, firstAvailable, runCommand } from "../lib/command.js";
 import { pdfCompressionSettings, rasterizeImageHeavyPdf, rasterizeImageOnlyPdf } from "../lib/pdf-compressor.js";
 import { renderPdfToImageArchive } from "../lib/pdf-to-images.js";
+import { readEditablePdfProject } from "../lib/pdf-editor-project.js";
+import { PDF_TEXT_BOX_FONTS } from "../lib/pdf-text-box.js";
 
 const projectDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const testRoot = await fs.mkdtemp(path.join(os.tmpdir(), "media-toolbox-test-"));
@@ -816,10 +818,14 @@ test("PDF editor exports styled text boxes on blank pages", async () => {
 
   const completed = db.getJob(job.id);
   const result = JSON.parse(completed.result_json);
-  const output = await PDFDocument.load(await fs.readFile(result.path));
+  const outputBytes = await fs.readFile(result.path);
+  const output = await PDFDocument.load(outputBytes);
+  const editable = await readEditablePdfProject(outputBytes);
   const contents = output.context.lookup(output.context.lookup(output.getPage(0).node.Contents()).array[0]);
   const content = zlib.inflateSync(Buffer.from(contents.contents)).toString("latin1");
   assert.equal(completed.status, "completed");
+  assert.equal(editable.project.pages[0].textBoxes[0].text, "Hello PDF");
+  assert.equal(editable.project.pages[0].textBoxes[0].fontSize, 18);
   assert.match(content, /<48656C6C6F>/);
   assert.match(content, /<20>/);
   assert.match(content, /<504446>/);
@@ -885,6 +891,51 @@ test("PDF editor embeds bundled text-box fonts as searchable PDF text", async ()
   }
 });
 
+test("PDF editor can export every supported text-box font without dropping its style payload", async () => {
+  const jobDir = path.join(testRoot, "pdf-all-fonts-job");
+  await fs.mkdir(jobDir, { recursive: true });
+  const textBoxes = PDF_TEXT_BOX_FONTS.map((font, index) => ({
+    id: `font-${font.value}`,
+    text: font.value.startsWith("Noto") ? "करण" : `${font.label} text`,
+    x: 40,
+    y: 50 + index * 70,
+    width: 520,
+    height: 56,
+    rotation: 0,
+    fontSize: 18,
+    fontFamily: font.value,
+    bold: true,
+    italic: true,
+    underline: false,
+    color: "#1d211e",
+    backgroundColor: "transparent",
+  }));
+  const intakeResult = await createJobFromMultipart({
+    id: crypto.randomUUID(),
+    jobDir,
+    fields: {
+      tool: "pdf-editor",
+      operations: JSON.stringify([{ kind: "blank", width: 640, height: 1100, rotation: 0, images: [], textBoxes }]),
+    },
+    files: [],
+  });
+  const job = db.getJob(intakeResult.ids[0]);
+  await worker.processJob(job);
+  const completed = db.getJob(job.id);
+  assert.equal(completed.status, "completed");
+  const result = JSON.parse(completed.result_json);
+  const document = await getDocument({ data: new Uint8Array(await fs.readFile(result.path)), disableWorker: true }).promise;
+  const content = await document.getPage(1).then((page) => page.getTextContent({ disableCombineTextItems: true }));
+  const extractedText = content.items.map((item) => item.str).join(" ");
+  for (const font of PDF_TEXT_BOX_FONTS) {
+    if (font.value.startsWith("Noto")) assert.match(extractedText, /करण/, font.value);
+    else {
+      const labelPattern = font.label.split(/\s+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+      assert.match(extractedText, new RegExp(labelPattern), font.value);
+    }
+  }
+});
+
 test("PDF editor embeds multiple images on one blank page", async (t) => {
   const sourcePath = path.join(testRoot, "multi-image-source.pdf");
   await createPdf(sourcePath, "Multiple images", [[420, 560]]);
@@ -918,12 +969,17 @@ test("PDF editor embeds multiple images on one blank page", async (t) => {
 
   const completed = db.getJob(job.id);
   const result = JSON.parse(completed.result_json);
-  const output = await PDFDocument.load(await fs.readFile(result.path));
+  const outputBytes = await fs.readFile(result.path);
+  const output = await PDFDocument.load(outputBytes);
+  const editable = await readEditablePdfProject(outputBytes);
   assert.equal(completed.status, "completed");
   assert.equal(output.getPageCount(), 2);
   assert.equal(result.pageCount, 2);
   assert.equal(output.getPage(0).getRotation().angle, 270);
   assert.equal(output.getPage(1).getRotation().angle, 90);
+  assert.equal(editable.assets.length, 3);
+  assert.equal(editable.project.pages[0].images.length, 2);
+  assert.equal(editable.project.pages[1].images.length, 1);
 });
 
 test("PDF editor preserves arbitrary image rotation in the exported PDF", async (t) => {

@@ -23,6 +23,7 @@ import { assembleBrowserPdf, BROWSER_PDF_FIDELITY_WARNING } from "../lib/pdf-bro
 import { calculatePreviewPageLayout, previewViewportLimits } from "../lib/pdf-preview-layout.js";
 import { stepPreviewZoom } from "../lib/preview-zoom.js";
 import { DEFAULT_PDF_TEXT_BOX_FONT_SIZE, PDF_TEXT_BOX_FONTS, textBoxCssFontFamily, textBoxTextRuns } from "../lib/pdf-text-box.js";
+import { readEditablePdfProject } from "../lib/pdf-editor-project.js";
 import { pushAnalyticsEvent } from "../lib/analytics.js";
 
 const MAX_IMAGE_COORDINATE = 100000;
@@ -455,11 +456,13 @@ async function loadPdfFile(file, pdfLibrary, { allowServerFallback = false, brow
   // copy for native Browser export so preview loading cannot detach the
   // original PDF bytes before pages are copied into the output document.
   const preservedData = data.slice();
+  const editable = await readEditablePdfProject(preservedData);
+  const editorData = editable?.bytes || preservedData;
   let browserError = null;
   if (pdfLibrary) {
     try {
-      const loaded = await loadPdfDocumentWithPassword(pdfLibrary, data, file.name);
-      return { data: preservedData, documentProxy: loaded.documentProxy, pageCount: loaded.documentProxy.numPages, fallbackDocument: null, pageSizes: null, serverFallback: false, passwordProtected: loaded.passwordProtected };
+      const loaded = await loadPdfDocumentWithPassword(pdfLibrary, editorData.slice(), file.name);
+      return { data: editorData, documentProxy: loaded.documentProxy, pageCount: loaded.documentProxy.numPages, fallbackDocument: null, pageSizes: null, serverFallback: false, passwordProtected: loaded.passwordProtected, editableProject: editable };
     } catch (error) {
       browserError = error;
     }
@@ -471,12 +474,12 @@ async function loadPdfFile(file, pdfLibrary, { allowServerFallback = false, brow
   }
   try {
     const { PDFDocument } = await import("pdf-lib");
-    const fallbackDocument = await PDFDocument.load(preservedData);
+    const fallbackDocument = await PDFDocument.load(editorData);
     let inspection = null;
     if (allowServerFallback) {
       try { inspection = await inspectPdfOnServer(file); } catch { /* the local fallback can still provide page metadata */ }
     }
-    return { data: preservedData, documentProxy: null, pageCount: fallbackDocument.getPageCount(), fallbackDocument, pageSizes: inspection?.pages || null, previewToken: inspection?.previewToken || null, serverFallback: false, passwordProtected: false };
+    return { data: editorData, documentProxy: null, pageCount: fallbackDocument.getPageCount(), fallbackDocument, pageSizes: inspection?.pages || null, previewToken: inspection?.previewToken || null, serverFallback: false, passwordProtected: false, editableProject: editable };
   } catch (fallbackError) {
     if (!allowServerFallback) {
       const detail = fallbackError instanceof Error ? fallbackError.message : browserError?.message;
@@ -484,7 +487,7 @@ async function loadPdfFile(file, pdfLibrary, { allowServerFallback = false, brow
     }
     try {
       const inspection = await inspectPdfOnServer(file);
-      return { data, documentProxy: null, pageCount: inspection.pageCount, fallbackDocument: null, pageSizes: inspection.pages, previewToken: inspection.previewToken, serverFallback: true, passwordProtected: false };
+      return { data: editorData, documentProxy: null, pageCount: inspection.pageCount, fallbackDocument: null, pageSizes: inspection.pages, previewToken: inspection.previewToken, serverFallback: true, passwordProtected: false, editableProject: editable };
     } catch (serverError) {
       const detail = serverError instanceof Error ? serverError.message : fallbackError instanceof Error ? fallbackError.message : browserError?.message;
       throw new Error(detail || "The browser and Local agent PDF readers could not open this file.");
@@ -1088,6 +1091,8 @@ export function PdfEditor() {
         if (loaded.passwordProtected) passwordProtectedFiles += 1;
         const fileRecord = { id: makeId(), file, name: file.name, pageCount: loaded.pageCount, sourceBytes: loaded.data };
         newFiles.push(fileRecord);
+        const editablePages = loaded.editableProject?.project?.pages || [];
+        const editableAssets = new Map((loaded.editableProject?.assets || []).map((asset) => [String(asset.id), asset]));
         for (let pageNumber = 1; pageNumber <= loaded.pageCount; pageNumber += 1) {
           let thumbnail;
           let sourcePdfPage = null;
@@ -1104,7 +1109,16 @@ export function PdfEditor() {
             const dimensions = thumbnailError?.pageDimensions || A4;
             thumbnail = { thumbnail: fallbackThumbnail(`Page ${pageNumber}`), width: dimensions.width, height: dimensions.height, rotation: dimensions.rotation || 0, previewFallback: true };
           }
-          newPages.push({ id: makeId(), kind: loaded.passwordProtected ? "raster" : "source", pdfIndex, pageIndex: pageNumber - 1, sourceName: file.name, pageNumber, previewToken: loaded.previewToken || null, pdfPage: sourcePdfPage, ...thumbnail });
+          const editablePage = editablePages.length === loaded.pageCount ? editablePages[pageNumber - 1] : null;
+          const restoredImages = (editablePage?.images || []).flatMap((image) => {
+            const asset = editableAssets.get(String(image.assetId));
+            if (!asset?.bytes) return [];
+            const restoredFile = new File([asset.bytes], asset.name || `inserted-image-${pageNumber}`, { type: asset.mime || "application/octet-stream" });
+            const url = URL.createObjectURL(restoredFile);
+            imageUrlsRef.current.add(url);
+            return [{ ...image, file: restoredFile, sourceBytes: asset.bytes, url }];
+          });
+          newPages.push({ id: makeId(), kind: loaded.passwordProtected ? "raster" : "source", pdfIndex, pageIndex: pageNumber - 1, sourceName: file.name, pageNumber, previewToken: loaded.previewToken || null, pdfPage: sourcePdfPage, images: restoredImages, textBoxes: editablePage?.textBoxes || [], ...thumbnail });
         }
         pdfIndex += 1;
       }

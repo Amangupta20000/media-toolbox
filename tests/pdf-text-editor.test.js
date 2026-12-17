@@ -6,7 +6,7 @@ import { applyPdfTextEdits, extractPdfTextRuns } from "../lib/pdf-text-editor.js
 import { createPdfTextPreview } from "../lib/pdf-text-preview.js";
 import { processBrowserPdfTextEdits } from "../components/browser-processing.js";
 import { mergeAdjacentTextRuns } from "../lib/pdf-text-runs.js";
-import { normalizeTextFormat, scaleTextFormat, textFormatDefaults } from "../lib/pdf-text-format.js";
+import { bundledFontFallbackFamilies, fontFamilyFromPdfName, normalizeTextFormat, scaleTextFormat, textFormatDefaults } from "../lib/pdf-text-format.js";
 
 const samplePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
@@ -24,6 +24,19 @@ test("text formatting defaults inherit the selected PDF run instead of editor de
   assert.equal(defaults.italic, true);
   assert.equal(defaults.color, "#27648a");
   assert.equal(defaults.alignment, "right");
+
+  assert.equal(fontFamilyFromPdfName("Calibri-BoldItalic"), "OpenSans");
+  assert.equal(fontFamilyFromPdfName("Cambria-Italic"), "Merriweather");
+  assert.equal(fontFamilyFromPdfName("Consolas-Bold"), "FiraMono");
+  assert.equal(fontFamilyFromPdfName("CourierNewPS-BoldMT"), "Courier");
+  assert.equal(fontFamilyFromPdfName("HelveticaNeue-Bold"), "OpenSans");
+  assert.equal(fontFamilyFromPdfName("UnknownEmbeddedSans-BoldItalic"), "OpenSans");
+  assert.deepEqual(bundledFontFallbackFamilies("NotoSansDevanagari-Bold", "Hello"), ["NotoSansDevanagari", "OpenSans"]);
+  const nearest = textFormatDefaults({ baseFont: "Calibri-BoldItalic", fontSize: 21 });
+  assert.equal(nearest.fontFamily, "OpenSans");
+  assert.equal(nearest.fontSize, 21);
+  assert.equal(nearest.bold, true);
+  assert.equal(nearest.italic, true);
 
   const centered = normalizeTextFormat({ alignment: "center" }, source);
   assert.equal(centered.fontFamily, "Times-Roman");
@@ -577,10 +590,76 @@ test("fallback text keeps bold styling when the original bold font cannot encode
   const extracted = await extractPdfTextRuns(source);
   const run = extracted.pages[0].runs[0];
   const output = await applyPdfTextEdits(source, [{ pageIndex: 0, runId: run.runId, originalTextHash: run.originalTextHash, replacementText: "New" }]);
-  assert.ok(output.warnings.some((warning) => /bundled Helvetica-Bold fallback/i.test(warning)));
+  assert.ok(output.warnings.some((warning) => /bundled Open Sans fallback/i.test(warning)));
   const outputDocument = await PDFDocument.load(output.bytes);
-  assert.match(Buffer.from(output.bytes).toString("latin1"), /Helvetica-Bold/);
+  assert.match(Buffer.from(output.bytes).toString("latin1"), /OpenSans-Bold/);
   assert.match(decodedPageContent(outputDocument, outputDocument.getPages()[0]), /18 Tf/);
+});
+
+test("fallback text keeps a bundled source family and style when a subset cannot encode it", async () => {
+  const source = await type0Fixture("Tj", "Roboto-BoldItalic", [["0001", "0041"]], ["0001"]);
+  const extracted = await extractPdfTextRuns(source);
+  const run = extracted.pages[0].runs[0];
+  const output = await applyPdfTextEdits(source, [{ pageIndex: 0, runId: run.runId, originalTextHash: run.originalTextHash, replacementText: "New" }]);
+  assert.ok(output.warnings.some((warning) => /Roboto fallback/i.test(warning)));
+  assert.match(Buffer.from(output.bytes).toString("latin1"), /Roboto-BoldItalic/);
+  const outputDocument = await PDFDocument.load(output.bytes);
+  assert.match(decodedPageContent(outputDocument, outputDocument.getPages()[0]), /18 Tf/);
+  assert.match((await searchableText(output.bytes))[0], /New/);
+});
+
+test("fallback text chooses the nearest bundled family for an unavailable source font", async () => {
+  const source = await type0Fixture("Tj", "Calibri-BoldItalic", [["0001", "0041"]], ["0001"]);
+  const extracted = await extractPdfTextRuns(source);
+  const run = extracted.pages[0].runs[0];
+  const output = await applyPdfTextEdits(source, [{ pageIndex: 0, runId: run.runId, originalTextHash: run.originalTextHash, replacementText: "New" }]);
+  assert.ok(output.warnings.some((warning) => /Open Sans fallback/i.test(warning)));
+  assert.match(Buffer.from(output.bytes).toString("latin1"), /OpenSans-BoldItalic/);
+  const outputDocument = await PDFDocument.load(output.bytes);
+  assert.match(decodedPageContent(outputDocument, outputDocument.getPages()[0]), /18 Tf/);
+});
+
+test("standard fallback text keeps Times family and italic weight", async () => {
+  const source = await type0Fixture("Tj", "Times-BoldItalic", [["0001", "0041"]], ["0001"]);
+  const extracted = await extractPdfTextRuns(source);
+  const run = extracted.pages[0].runs[0];
+  const output = await applyPdfTextEdits(source, [{ pageIndex: 0, runId: run.runId, originalTextHash: run.originalTextHash, replacementText: "New" }]);
+  assert.ok(output.warnings.some((warning) => /Times-BoldItalic fallback/i.test(warning)));
+  assert.match(Buffer.from(output.bytes).toString("latin1"), /Times-BoldItalic/);
+});
+
+test("every bundled source family keeps its family, size, and weight when a subset cannot encode a replacement", async () => {
+  const cases = [
+    ["Roboto-BoldItalic", "Roboto-BoldItalic", "New"],
+    ["OpenSans-BoldItalic", "OpenSans-BoldItalic", "New"],
+    ["Lato-BoldItalic", "Lato-BoldItalic", "New"],
+    ["Montserrat-BoldItalic", "Montserrat-BoldItalic", "New"],
+    ["Nunito-BoldItalic", "Nunito-BoldItalic", "New"],
+    ["Merriweather-BoldItalic", "Merriweather-BoldItalic", "New"],
+    ["FiraMono-Bold", "FiraMono-Bold", "New"],
+    ["NotoSansDevanagari-Bold", "NotoSansDevanagari-Bold", "करण"],
+    ["NotoSerifDevanagari-Bold", "NotoSerifDevanagari-Bold", "New"],
+  ];
+  for (const [sourceFont, expectedFont, replacementText] of cases) {
+    const source = await type0Fixture("Tj", sourceFont, [["0001", "0041"]], ["0001"]);
+    const extracted = await extractPdfTextRuns(source);
+    const run = extracted.pages[0].runs[0];
+    const output = await applyPdfTextEdits(source, [{ pageIndex: 0, runId: run.runId, originalTextHash: run.originalTextHash, replacementText }]);
+    const outputDocument = await PDFDocument.load(output.bytes);
+    assert.match(Buffer.from(output.bytes).toString("latin1"), new RegExp(expectedFont), sourceFont);
+    assert.match(decodedPageContent(outputDocument, outputDocument.getPages()[0]), /18 Tf/, sourceFont);
+    assert.match((await searchableText(output.bytes))[0], new RegExp(replacementText), sourceFont);
+  }
+});
+
+test("a language-specific source font falls back to the nearest family before Helvetica", async () => {
+  const source = await type0Fixture("Tj", "NotoSansDevanagari-BoldItalic", [["0001", "0041"]], ["0001"]);
+  const extracted = await extractPdfTextRuns(source);
+  const run = extracted.pages[0].runs[0];
+  const output = await applyPdfTextEdits(source, [{ pageIndex: 0, runId: run.runId, originalTextHash: run.originalTextHash, replacementText: "New" }]);
+  assert.ok(output.warnings.some((warning) => /Open Sans fallback/i.test(warning)));
+  assert.match(Buffer.from(output.bytes).toString("latin1"), /OpenSans-BoldItalic/);
+  assert.doesNotMatch(Buffer.from(output.bytes).toString("latin1"), /Helvetica(?:-BoldOblique)?/);
 });
 
 test("PDF text editor preserves numeric TJ positioning adjustments", async () => {

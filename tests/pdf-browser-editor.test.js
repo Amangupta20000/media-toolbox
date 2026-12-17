@@ -3,6 +3,7 @@ import test from "node:test";
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, rgb } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { assembleBrowserPdf, BROWSER_PDF_FIDELITY_WARNING } from "../lib/pdf-browser-editor.js";
+import { readEditablePdfProject } from "../lib/pdf-editor-project.js";
 import { extractPdfTextRuns } from "../lib/pdf-text-editor.js";
 import { createPdfTextPreview } from "../lib/pdf-text-preview.js";
 
@@ -90,11 +91,14 @@ test("Browser PDF editor keeps native pages while adding blank pages and image o
     ],
   );
   const output = await PDFDocument.load(assembled.bytes);
+  const editable = await readEditablePdfProject(assembled.bytes);
   assert.equal(assembled.nativePageCount, 2);
   assert.equal(assembled.fallbackPageCount, 0);
   assert.deepEqual(output.getPages().map((page) => [page.getWidth(), page.getHeight()]), [[600, 400], [300, 200]]);
   assert.deepEqual(pageImageInfo(output, output.getPages()[0]), { width: 2400, height: 1600, filter: "/DCTDecode", length: fixture.jpegBytes.length });
   assert.ok(pageImageInfo(output, output.getPages()[1]), "the inserted image should be embedded on the blank page");
+  assert.equal(editable.assets.length, 1);
+  assert.equal(editable.project.pages[1].images[0].width, 40);
 });
 
 test("Browser PDF editor reports reduced-fidelity fallback only when native copying fails", async () => {
