@@ -1763,26 +1763,6 @@ export function PdfEditor() {
     setError("");
   };
 
-  useEffect(() => {
-    const handlePaste = (event) => {
-      if (activeView !== "tool" || job || !selectedPage || event.defaultPrevented) return;
-      const target = event.target;
-      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=\"true\"]")) return;
-      const files = clipboardImageFiles(event.clipboardData);
-      if (files.length) {
-        event.preventDefault();
-        void addImages(files);
-        return;
-      }
-      const text = String(event.clipboardData?.getData("text/plain") || "").replace(/\r\n/g, "\n");
-      if (!text) return;
-      event.preventDefault();
-      addTextBox(text);
-    };
-    window.addEventListener("paste", handlePaste);
-    return () => window.removeEventListener("paste", handlePaste);
-  }, [activeView, job, selectedPage, addTextBox]);
-
   const copySelectedObject = () => {
     if (!selectedObject?.pageId || !["image", "textBox"].includes(selectedObject.type)) {
       setError("Select an image or text box before copying.");
@@ -1807,6 +1787,35 @@ export function PdfEditor() {
     setError("");
     return true;
   };
+
+  useEffect(() => {
+    const handlePaste = (event) => {
+      if (activeView !== "tool" || job || !selectedPage || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=\"true\"]")) return;
+      const files = clipboardImageFiles(event.clipboardData);
+      if (files.length) {
+        event.preventDefault();
+        void addImages(files);
+        return;
+      }
+      const text = String(event.clipboardData?.getData("text/plain") || "").replace(/\r\n/g, "\n");
+      if (text) {
+        event.preventDefault();
+        addTextBox(text);
+        return;
+      }
+      // Object copies are kept locally because browser clipboard permissions
+      // cannot reliably write the source image/blob. If the system clipboard
+      // has no newer image or text, fall back to the copied editor object.
+      if (objectClipboardRef.current) {
+        event.preventDefault();
+        pasteCopiedObject();
+      }
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [activeView, job, selectedPage, addImages, addTextBox, pasteCopiedObject]);
 
   const pasteCopiedObject = () => {
     const clipboard = objectClipboardRef.current;
@@ -2032,11 +2041,6 @@ export function PdfEditor() {
       const editingTarget = target instanceof HTMLElement && target.closest("input, textarea, select, button, [contenteditable=\"true\"]");
       if (command && key === "c" && (!editingTarget || (contentEditableTarget && !hasHighlightedText))) {
         if (copySelectedObject()) event.preventDefault();
-        return;
-      }
-      if (command && key === "v" && !(target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=\"true\"]")) && objectClipboardRef.current) {
-        event.preventDefault();
-        pasteCopiedObject();
         return;
       }
       if (editingTarget) return;

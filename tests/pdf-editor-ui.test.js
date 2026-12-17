@@ -66,6 +66,8 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   assert.match(shell, /objectClipboardRef/);
   assert.match(shell, /const copySelectedObject = \(\) =>/);
   assert.match(shell, /const pasteCopiedObject = \(\) =>/);
+  assert.match(shell, /if \(text\) \{[\s\S]*addTextBox\(text\);[\s\S]*return;[\s\S]*if \(objectClipboardRef\.current\)/);
+  assert.doesNotMatch(shell, /if \(command && key === "v"[\s\S]*pasteCopiedObject\(\)/);
   assert.match(shell, /getData\("text\/plain"\)/);
   assert.match(shell, /addTextBox\(text\)/);
   assert.match(shell, /hasHighlightedText/);
