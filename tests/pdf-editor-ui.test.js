@@ -76,6 +76,7 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   assert.match(styles, /\.pdf-text-box-overlay\.selected/);
   assert.match(styles, /\.pdf-object-transform-handles/);
   assert.match(styles, /\.text-box-remove-handle \{[^}]*z-index: 4[^}]*top: -31px[^}]*left: -8px/);
+  assert.match(styles, /\.pdf-text-box-controls-layer \.text-box-remove-handle \{[^}]*z-index: 6[^}]*pointer-events: auto/);
   assert.match(styles, /\.image-remove-handle \{[^}]*z-index: 4[^}]*top: -31px[^}]*left: -8px/);
   assert.match(styles, /\.processing-format-table thead th:first-child \{ width: 28%; \}/);
   assert.match(styles, /\.processing-format-table tbody th \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
