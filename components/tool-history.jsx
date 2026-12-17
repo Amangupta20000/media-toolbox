@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Archive, Download, Eye, FileImage, FileMusic, FileText, FileVideo, Film, FolderOpen, Image as ImageIcon, Pencil, RefreshCw, Trash2, X } from "lucide-react";
+import { AlertTriangle, Archive, Download, Eye, FileImage, FileMusic, FileText, FileVideo, Film, FolderOpen, Image as ImageIcon, Pencil, RefreshCw, Star, Trash2, X } from "lucide-react";
 import { formatBytes } from "./file-dropzone.jsx";
 import { DismissibleMessage } from "./dismissible-message.jsx";
 import { historyReopenMode, rememberHistoryEdit } from "./history-edit.js";
@@ -35,6 +35,31 @@ const toolIcons = {
   "pdf-compressor": Archive,
   "sign-images-pdfs": FileText,
 };
+
+const HISTORY_PINS_STORAGE_KEY = "media-toolbox-history-pins";
+
+function historyPinsStorageKey(tool) {
+  return `${HISTORY_PINS_STORAGE_KEY}:${tool}`;
+}
+
+function readHistoryPins(tool) {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(historyPinsStorageKey(tool)) || "[]");
+    return new Set(Array.isArray(stored) ? stored.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeHistoryPins(tool, pinnedIds) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(historyPinsStorageKey(tool), JSON.stringify([...pinnedIds]));
+  } catch {
+    // Browser storage can be unavailable in private or restricted contexts.
+  }
+}
 
 export function ToolViewTabs({ value, onChange, disabledTabs = [] }) {
   const openGuide = () => {
@@ -90,6 +115,7 @@ export function ToolHistory({ tool }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [sizeFilter, setSizeFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
+  const [pinnedIds, setPinnedIds] = useState(() => new Set());
   const selectVisibleRef = useRef(null);
   const Icon = toolIcons[tool] || FileText;
 
@@ -97,8 +123,16 @@ export function ToolHistory({ tool }) {
     setLoading(true);
     setMessage("");
     setSelectedIds(new Set());
+    setPinnedIds(new Set());
     const localResult = await loadLocalHistory(tool);
     setLocal(localResult);
+    if (localResult.status === "ready") {
+      const availableIds = new Set(localResult.items.map((item) => String(item.id)));
+      const storedPins = readHistoryPins(tool);
+      const validPins = new Set([...storedPins].filter((id) => availableIds.has(id)));
+      writeHistoryPins(tool, validPins);
+      setPinnedIds(validPins);
+    }
     setLoading(false);
   };
 
@@ -118,6 +152,9 @@ export function ToolHistory({ tool }) {
       return (!search || haystack.includes(search)) && (statusFilter === "all" || (item.historyStatus || "completed") === statusFilter) && sizeMatches;
     });
     return filtered.sort((left, right) => {
+      const leftPinned = pinnedIds.has(String(left.id));
+      const rightPinned = pinnedIds.has(String(right.id));
+      if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
       const leftResult = left.result || {};
       const rightResult = right.result || {};
       if (sortBy === "oldest") return historyTimestamp(left) - historyTimestamp(right);
@@ -125,7 +162,7 @@ export function ToolHistory({ tool }) {
       if (sortBy === "size") return Number(rightResult.bytes || 0) - Number(leftResult.bytes || 0);
       return historyTimestamp(right) - historyTimestamp(left);
     });
-  }, [items, query, statusFilter, sizeFilter, sortBy]);
+  }, [items, pinnedIds, query, statusFilter, sizeFilter, sortBy]);
 
   const selectedItems = items.filter((item) => selectedIds.has(item.id));
   const allVisibleSelected = filteredItems.length > 0 && filteredItems.every((item) => selectedIds.has(item.id));
@@ -173,6 +210,12 @@ export function ToolHistory({ tool }) {
         deletedIds.forEach((id) => next.delete(id));
         return next;
       });
+      setPinnedIds((current) => {
+        const next = new Set(current);
+        deletedIds.forEach((id) => next.delete(String(id)));
+        writeHistoryPins(tool, next);
+        return next;
+      });
       setPreviewItem((current) => current && deletedIds.has(current.id) ? null : current);
       if (failed.length) setMessage(`${deletedIds.size} result${deletedIds.size === 1 ? "" : "s"} deleted. ${failed.length} could not be deleted.`);
       else setMessage(`${deletedIds.size} result${deletedIds.size === 1 ? "" : "s"} deleted.`);
@@ -186,6 +229,16 @@ export function ToolHistory({ tool }) {
   };
 
   const removeItem = (item) => removeItems([item]);
+
+  const togglePinned = (item) => {
+    const id = String(item.id);
+    setPinnedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      writeHistoryPins(tool, next);
+      return next;
+    });
+  };
 
   const localReady = local.status === "ready";
   const isPdfTool = tool.startsWith("pdf-");
@@ -234,10 +287,11 @@ export function ToolHistory({ tool }) {
     {!loading && localReady && items.length > 0 && !filteredItems.length && <div className="history-empty history-filter-empty"><Icon size={25} /><strong>No matching results</strong><span>Change the search or filters to see saved results.</span></div>}
     {!loading && filteredItems.length > 0 && <div className="history-list">{filteredItems.map((item) => {
       const result = item.result || {};
+      const isPinned = pinnedIds.has(String(item.id));
       return <article className="history-item" key={`${item.storage}-${item.id}`}>
         <label className="history-item-select"><input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item.id)} disabled={bulkDeleting} aria-label={`Select ${result.filename || "saved result"}`} /></label><div className="history-item-icon"><Icon size={19} /></div>
         <div className="history-item-copy"><strong title={result.filename}>{result.filename || "Saved result"}</strong><span>{historyDate(item.createdAt || item.updatedAt)} · {formatBytes(result.bytes || 0)} · {item.storage === "local" ? "Local" : "Saved result"}</span><small><span className="history-status-badge">{(item.historyStatus || "completed") === "saved" ? "Saved" : "Completed"}</span><span className="history-item-location">{item.location || (item.storage === "local" ? "Local agent Results folder" : "Temporary processing storage")}</span></small></div>
-        <div className="history-item-actions">{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="icon-button history-edit-button" type="button" onClick={() => editItem(item)} disabled={bulkDeleting} aria-label={`Edit ${result.filename || "saved result"}`} title="Edit file"><Pencil size={17} /></button>}<button className="icon-button history-preview-button" type="button" onClick={() => setPreviewItem(item)} disabled={bulkDeleting} aria-label={`Preview ${result.filename || "saved result"}`} title="Preview"><Eye size={17} /></button><a className="secondary-button" href={result.downloadUrl} download={result.filename} aria-disabled={bulkDeleting} onClick={(event) => { if (bulkDeleting) event.preventDefault(); }}><Download size={16} /> Download</a><button className="icon-button history-delete-button" type="button" onClick={() => removeItem(item)} disabled={deletingIds.has(item.id)} aria-label={`Delete ${result.filename || "saved result"}`} title={item.storage === "local" ? "Delete from device" : "Delete result"}><Trash2 size={17} /></button></div>
+        <div className="history-item-actions"><button className={`icon-button history-pin-button${isPinned ? " is-pinned" : ""}`} type="button" onClick={() => togglePinned(item)} disabled={bulkDeleting} aria-pressed={isPinned} aria-label={`${isPinned ? "Unpin" : "Pin"} ${result.filename || "saved result"}`} title={isPinned ? "Remove pin" : "Pin to top"}><Star size={17} fill={isPinned ? "currentColor" : "none"} /></button>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="icon-button history-edit-button" type="button" onClick={() => editItem(item)} disabled={bulkDeleting} aria-label={`Edit ${result.filename || "saved result"}`} title="Edit file"><Pencil size={17} /></button>}<button className="icon-button history-preview-button" type="button" onClick={() => setPreviewItem(item)} disabled={bulkDeleting} aria-label={`Preview ${result.filename || "saved result"}`} title="Preview"><Eye size={17} /></button><a className="secondary-button" href={result.downloadUrl} download={result.filename} aria-disabled={bulkDeleting} onClick={(event) => { if (bulkDeleting) event.preventDefault(); }}><Download size={16} /> Download</a><button className="icon-button history-delete-button" type="button" onClick={() => removeItem(item)} disabled={deletingIds.has(item.id)} aria-label={`Delete ${result.filename || "saved result"}`} title={item.storage === "local" ? "Delete from device" : "Delete result"}><Trash2 size={17} /></button></div>
       </article>;
     })}</div>}
     {!loading && <p className="history-note">Delete removes the selected result from its current storage. If the file is missing or the Local agent is unavailable, the history listing stays.</p>}

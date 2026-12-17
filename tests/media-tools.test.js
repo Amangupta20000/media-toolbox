@@ -829,6 +829,32 @@ test("PDF editor exports styled text boxes on blank pages", async () => {
   assert.match(content, /m\n/);
 });
 
+test("PDF editor accepts text boxes outside the page and clips them at export", async () => {
+  const jobDir = path.join(testRoot, "pdf-overflow-text-box-job");
+  await fs.mkdir(jobDir, { recursive: true });
+  const intakeResult = await createJobFromMultipart({
+    id: crypto.randomUUID(),
+    jobDir,
+    fields: {
+      tool: "pdf-editor",
+      operations: JSON.stringify([{ kind: "blank", width: 420, height: 560, rotation: 0, images: [], textBoxes: [{ id: "edge-text", text: "Edge text", x: -90, y: 520, width: 250, height: 80, rotation: 18, fontSize: 30, fontFamily: "Helvetica", color: "#1d211e", backgroundColor: "transparent" }] }]),
+    },
+    files: [],
+  });
+  const job = db.getJob(intakeResult.ids[0]);
+  await worker.processJob(job);
+
+  const completed = db.getJob(job.id);
+  const result = JSON.parse(completed.result_json);
+  const output = await PDFDocument.load(await fs.readFile(result.path));
+  const contents = output.context.lookup(output.context.lookup(output.getPage(0).node.Contents()).array[0]);
+  const content = zlib.inflateSync(Buffer.from(contents.contents)).toString("latin1");
+  assert.equal(completed.status, "completed");
+  assert.equal(output.getPageCount(), 1);
+  assert.match(content, /0 0 420 560 re\nW\nn/);
+  assert.match(content, /<45646765>/);
+});
+
 test("PDF editor embeds bundled text-box fonts as searchable PDF text", async () => {
   const jobDir = path.join(testRoot, "pdf-bundled-font-job");
   await fs.mkdir(jobDir, { recursive: true });

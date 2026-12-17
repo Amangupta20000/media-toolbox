@@ -1360,7 +1360,7 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .thumbnail-page-image { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; border: 1px solid #d0cbbf; box-shadow: 0 2px 7px rgba(16, 21, 19, .11); }
 .thumbnail-loading { width: 100%; height: 100%; display: grid; place-items: center; color: #9ed6bd; background: linear-gradient(110deg, #d0cbbf 30%, #d0cbbf 45%, #d0cbbf 60%); background-size: 220% 100%; animation: thumbnailShimmer 1.4s linear infinite; font-size: 9px; font-weight: 750; }
 @keyframes thumbnailShimmer { to { background-position: -220% 0; } }
-.thumbnail-image-overlay-layer { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.thumbnail-image-overlay-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .thumbnail-image-overlay, .blank-page-mini-image { position: absolute; overflow: visible; }
 .thumbnail-image-overlay img, .blank-page-mini-image img { display: block; object-fit: fill; pointer-events: none; }
 .thumbnail-text-box-overlay-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
@@ -1387,6 +1387,7 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .delete-page-button { width: 35px; height: 35px; margin-left: 0; color: #9b8a8a; border-color: #eddcdc; background: #fff8f8; }
 .delete-page-button:hover { color: var(--danger); background: var(--danger-bg); border-color: #e6baba; }
 .pdf-page-canvas-wrap { --preview-height: calc(min(70vh, 760px) - 38px); width: min(100%, 760px); max-width: 100%; height: auto; min-width: 0; min-height: 0; box-sizing: border-box; display: block; overflow: auto; padding: 18px; background: #d0cbbf; border: 1px solid #d0cbbf; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
+.pdf-page-canvas-wrap[data-preview-zoomed="false"] { overflow: visible; }
 .pdf-page-canvas-surface { position: relative; width: min(100%, calc(var(--preview-height) * var(--page-ratio))); height: auto; aspect-ratio: var(--page-ratio); min-width: 0; min-height: 0; margin: 0 auto; overflow: visible; background: #fff; box-shadow: 0 8px 22px rgba(16, 21, 19, .14); }
 .pdf-page-canvas-wrap[data-preview-zoomed="false"] .pdf-page-canvas-surface { max-width: 100%; }
 .pdf-page-canvas-surface canvas { display: block; width: 100%; height: 100%; background: #fff; }
@@ -1413,23 +1414,32 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-page-fallback-note strong { color: var(--navy); font-size: 13px; }
 .pdf-page-fallback-note span { max-width: 330px; font-size: 12px; line-height: 1.5; }
 .blank-page-preview-area { --preview-height: min(70vh, 760px); width: min(100%, 760px); display: flex; align-items: center; flex-direction: column; }
-.blank-page-canvas { position: relative; width: min(100%, calc(var(--preview-height) * var(--page-ratio))); height: auto; aspect-ratio: var(--page-ratio); max-height: none; background: #fff; border: 1px solid #d0cbbf; box-shadow: 0 8px 22px rgba(16, 21, 19, .14); }
+.blank-page-canvas { position: relative; width: min(100%, calc(var(--preview-height) * var(--page-ratio))); height: auto; aspect-ratio: var(--page-ratio); max-height: none; overflow: visible; background: #fff; border: 1px solid #d0cbbf; box-shadow: 0 8px 22px rgba(16, 21, 19, .14); }
 .blank-page-message { position: absolute; inset: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 9px; padding: 18px; color: #9ed6bd; background: transparent; border: 0; font: inherit; font-size: 12px; cursor: pointer; transition: color .18s ease, background .18s ease; }
 .blank-page-message:hover { color: #9ed6bd; background: rgba(208, 203, 191, .56); }
 .blank-page-message:focus-visible { outline: 3px solid rgba(239, 255, 89, .35); outline-offset: -5px; }
 .pdf-image-overlay { position: absolute; cursor: move; border: 2px solid transparent; }
 .pdf-image-overlay.selected { border-color: #efff59; box-shadow: 0 0 0 3px rgba(239, 255, 89, .16); }
 .pdf-image-overlay-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
+.pdf-image-visual-layer { position: absolute; inset: 0; overflow: hidden; }
+.pdf-image-controls-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; }
 .pdf-image-overlay-layer .pdf-image-overlay { pointer-events: auto; }
+.pdf-image-controls-layer .pdf-image-overlay { pointer-events: none; }
 .pdf-image-overlay img { display: block; pointer-events: none; }
+.blank-page-mini { overflow: hidden; }
 .pdf-text-box-overlay-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; }
+.pdf-text-box-visual-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pdf-text-box-controls-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; }
+.pdf-text-box-overlay-layer .pdf-text-box-overlay { pointer-events: auto; }
+.pdf-text-box-visual-layer .pdf-text-box-overlay { pointer-events: auto; }
+.pdf-text-box-controls-layer .pdf-text-box-overlay { pointer-events: none; }
 .pdf-text-box-overlay { position: absolute; box-sizing: border-box; min-width: 24px; min-height: 24px; cursor: move; border: 2px solid transparent; pointer-events: auto; }
 .pdf-text-box-overlay.selected { border-color: #d8b46f; box-shadow: 0 0 0 3px rgba(216, 180, 111, .16); }
 .pdf-text-box-content { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .pdf-text-box-editor { display: block; width: 100%; height: 100%; box-sizing: border-box; padding: 5px 7px; color: inherit; background: transparent; border: 0; border-radius: 0; outline: 0; overflow: auto; font: inherit; line-height: 1.2; white-space: pre-wrap; word-break: break-word; pointer-events: auto; cursor: text; user-select: text; }
 .pdf-text-box-editor:empty::before { content: attr(data-placeholder); color: currentColor; opacity: .45; pointer-events: none; }
 .pdf-text-box-editor span { white-space: pre-wrap; }
-.pdf-text-box-controls { position: absolute; z-index: 5; top: -31px; left: 50%; display: flex; align-items: center; gap: 2px; min-height: 23px; max-width: min(92vw, 390px); padding: 3px; color: #9ed6bd; background: rgba(208, 203, 191, .97); border: 1px solid #d8b46f; border-radius: 5px; box-shadow: 0 3px 8px rgba(110, 96, 69, .2); transform: translateX(-50%); white-space: nowrap; }
+.pdf-text-box-controls { position: absolute; z-index: 5; top: -31px; left: 50%; display: flex; align-items: center; gap: 2px; min-height: 23px; max-width: min(92vw, 390px); padding: 3px; color: #9ed6bd; background: rgba(208, 203, 191, .97); border: 1px solid #d8b46f; border-radius: 5px; box-shadow: 0 3px 8px rgba(110, 96, 69, .2); transform: translateX(-50%); white-space: nowrap; pointer-events: auto; }
 .pdf-text-box-controls select { width: 90px; height: 21px; padding: 1px 2px; color: #25291f; background: #fff; border: 1px solid #d8b46f; border-radius: 3px; font: 700 9px/1 system-ui, sans-serif; }
 .pdf-text-box-controls input[type="number"] { width: 38px; height: 21px; padding: 1px 2px; color: #25291f; background: #fff; border: 1px solid #d8b46f; border-radius: 3px; text-align: center; font: 700 9px/1 system-ui, sans-serif; }
 .pdf-text-box-controls select:focus, .pdf-text-box-controls input:focus { border-color: #efff59; outline: 2px solid rgba(216, 180, 111, .16); }
@@ -1439,7 +1449,7 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-text-box-color input { width: 24px; height: 24px; padding: 0; border: 0; cursor: pointer; }
 .pdf-text-box-clear-background { min-height: 21px; padding: 0 4px; color: #d8b46f; background: transparent; border: 0; border-radius: 3px; font: 700 8px/1 system-ui, sans-serif; cursor: pointer; }
 .pdf-text-box-clear-background:hover { color: #fff; background: #d8b46f; }
-.text-box-remove-handle { position: absolute; z-index: 4; top: -31px; left: -8px; width: 19px; height: 19px; display: grid; place-items: center; padding: 0; cursor: pointer; color: #fff; background: #c55f68; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 5px rgba(16, 21, 19, .24); }
+.text-box-remove-handle { position: absolute; z-index: 4; top: -31px; left: -8px; width: 19px; height: 19px; display: grid; place-items: center; padding: 0; cursor: pointer; color: #fff; background: #c55f68; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 5px rgba(16, 21, 19, .24); pointer-events: auto; }
 .text-box-remove-handle:hover { background: #a8434d; }
 .text-box-resize-handle { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; padding: 0; cursor: nwse-resize; background: #fff; border: 2px solid #d8b46f; border-radius: 50%; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -2667,6 +2677,8 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 .history-item-actions .secondary-button { min-height: 34px; padding-inline: 11px; font-size: 10px; }
 .history-preview-button { margin: 0; color: #9ed6bd; background: #d0cbbf; border-color: #d0cbbf; }
 .history-preview-button:hover { color: #1d211e; background: #d0cbbf; border-color: #25291f; }
+.history-pin-button { margin: 0; color: #d8b46f; background: #d0cbbf; border-color: #d0cbbf; }
+.history-pin-button:hover, .history-pin-button.is-pinned { color: #6e6045; background: #efff59; border-color: #d8b46f; }
 .history-edit-button { margin: 0; color: #1d211e; background: #d0cbbf; border-color: #d0cbbf; }
 .history-edit-button:hover { color: #1d211e; background: #d0cbbf; border-color: #d0cbbf; }
 .history-delete-button { margin: 0; color: #b06169; background: #fff4f4; border-color: #f0d8d8; }
@@ -11712,6 +11724,24 @@ html body .app-shell :is(
   -webkit-text-fill-color: #efff59 !important;
   background: rgba(216, 180, 111, .16) !important;
   border-color: #d8b46f !important;
+  box-shadow: 0 8px 20px rgba(166, 145, 47, .18) !important;
+  transform: translateY(-1px);
+}
+
+html body .app-shell .history-pin-button {
+  color: #d8b46f !important;
+  -webkit-text-fill-color: #d8b46f !important;
+  background: rgba(16, 21, 19, .78) !important;
+  border-color: rgba(216, 180, 111, .58) !important;
+}
+
+html body .app-shell .history-pin-button:hover,
+html body .app-shell .history-pin-button:focus-visible,
+html body .app-shell .history-pin-button.is-pinned {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #efff59 !important;
+  border-color: #efff59 !important;
   box-shadow: 0 8px 20px rgba(166, 145, 47, .18) !important;
   transform: translateY(-1px);
 }

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { PDFDocument, concatTransformationMatrix, degrees, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
+import { PDFDocument, clip, concatTransformationMatrix, degrees, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from "pdf-lib";
 import * as fontkit from "fontkit";
 import { config, paths, untruncCandidates } from "../lib/config.js";
 import { appendJobLog, claimNextJob, deleteJob, failInterruptedJobs, getJob, listExpiredJobs, updateJob } from "../lib/db.js";
@@ -755,7 +755,16 @@ async function drawPdfTextBoxes(pdf, outputPage, operation) {
       const d = Math.cos(radians);
       const centerX = placement.x + placement.width / 2;
       const centerY = placement.y + placement.height / 2;
-      outputPage.pushOperators(pushGraphicsState(), concatTransformationMatrix(a, b, c, d, centerX - a * centerX - c * centerY, centerY - b * centerX - d * centerY));
+      // Keep editor objects free to extend beyond the page while matching the
+      // slide/page behavior users expect: only the visible page rectangle is
+      // emitted into the exported PDF.
+      outputPage.pushOperators(
+        pushGraphicsState(),
+        rectangle(0, 0, outputPage.getWidth(), outputPage.getHeight()),
+        clip(),
+        endPath(),
+        concatTransformationMatrix(a, b, c, d, centerX - a * centerX - c * centerY, centerY - b * centerX - d * centerY),
+      );
       if (textBox.backgroundColor !== "transparent") {
         const background = textBoxColor(textBox.backgroundColor, "#ffffff");
         outputPage.drawRectangle({ x: placement.x, y: placement.y, width: placement.width, height: placement.height, color: rgb(background.r, background.g, background.b), borderWidth: 0 });

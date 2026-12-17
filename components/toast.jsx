@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
-export function Toast({ children, className = "", toastKey = "", duration = 4000, role = "status", ariaLabel = "Dismiss notification" }) {
+export function Toast({ children, className = "", toastKey = "", duration = 3000, role = "status", ariaLabel = "Dismiss notification" }) {
   const currentKey = String(toastKey);
   const [dismissedKey, setDismissedKey] = useState(null);
 

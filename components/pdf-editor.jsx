@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Bold, CheckCircle2, Copy, Download, FilePlus2, FileText, GripVertical, ImagePlus, Italic, LoaderCircle, Lock, LockKeyhole, MoreHorizontal, Plus, Printer, Redo2, RotateCcw, RotateCw, Save, Trash2, Type, Underline, Undo2, Unlock, UploadCloud, WandSparkles, X, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, Bold, CheckCircle2, ClipboardPaste, Copy, Download, FilePlus2, FileText, GripVertical, ImagePlus, Italic, LoaderCircle, Lock, LockKeyhole, MoreHorizontal, Plus, Printer, Redo2, RotateCcw, RotateCw, Save, Trash2, Type, Underline, Undo2, Unlock, UploadCloud, WandSparkles, X, ZoomIn, ZoomOut } from "lucide-react";
 import { AppShell } from "./app-shell.jsx";
 import { AdsterraNativeBanner } from "./adsterra-native-banner.jsx";
 import { DismissibleMessage } from "./dismissible-message.jsx";
@@ -22,7 +22,7 @@ import { normalizeImageRotation, rotatedImageDrawPlacement } from "../lib/pdf-im
 import { assembleBrowserPdf, BROWSER_PDF_FIDELITY_WARNING } from "../lib/pdf-browser-editor.js";
 import { calculatePreviewPageLayout, previewViewportLimits } from "../lib/pdf-preview-layout.js";
 import { stepPreviewZoom } from "../lib/preview-zoom.js";
-import { PDF_TEXT_BOX_FONTS, textBoxCssFontFamily, textBoxTextRuns } from "../lib/pdf-text-box.js";
+import { DEFAULT_PDF_TEXT_BOX_FONT_SIZE, PDF_TEXT_BOX_FONTS, textBoxCssFontFamily, textBoxTextRuns } from "../lib/pdf-text-box.js";
 import { pushAnalyticsEvent } from "../lib/analytics.js";
 
 const MAX_IMAGE_COORDINATE = 100000;
@@ -68,7 +68,7 @@ function textBoxEditorHtml(textBox, scale) {
   return textBoxTextRuns(textBox).map((run) => {
     const color = validHexColor(run.color) ? run.color : "#1d211e";
     const backgroundColor = run.backgroundColor === "transparent" || !validHexColor(run.backgroundColor) ? "transparent" : run.backgroundColor;
-    const style = `font-family:${escapeHtml(textBoxCssFontFamily(run.fontFamily))};font-size:${Math.max(1, Number(run.fontSize) || 18) * scale}px;font-weight:${run.bold ? 700 : 400};font-style:${run.italic ? "italic" : "normal"};text-decoration:${run.underline ? "underline" : "none"};color:${color};background-color:${backgroundColor};white-space:pre-wrap`;
+    const style = `font-family:${escapeHtml(textBoxCssFontFamily(run.fontFamily))};font-size:${Math.max(1, Number(run.fontSize) || DEFAULT_PDF_TEXT_BOX_FONT_SIZE) * scale}px;font-weight:${run.bold ? 700 : 400};font-style:${run.italic ? "italic" : "normal"};text-decoration:${run.underline ? "underline" : "none"};color:${color};background-color:${backgroundColor};white-space:pre-wrap`;
     return `<span style="${style}">${escapeHtml(run.text)}</span>`;
   }).join("");
 }
@@ -195,7 +195,7 @@ function textBoxPreviewStyle(page, textBox, scale = 1) {
     transform: `translate(-50%, -50%) rotate(${pageRotation}deg)`,
     transformOrigin: "center",
     overflow: "visible",
-    fontSize: `${Math.max(1, Number(textBox.fontSize) || 18) * scale}px`,
+    fontSize: `${Math.max(1, Number(textBox.fontSize) || DEFAULT_PDF_TEXT_BOX_FONT_SIZE) * scale}px`,
     fontFamily: textBoxCssFontFamily(textBox.fontFamily),
     fontWeight: textBox.bold ? 700 : 400,
     fontStyle: textBox.italic ? "italic" : "normal",
@@ -264,6 +264,10 @@ function makeId() {
 function normalizeRotation(value) {
   const rotation = Number(value) || 0;
   return ((rotation % 360) + 360) % 360;
+}
+
+function isPdfPageTarget(target) {
+  return typeof Element !== "undefined" && target instanceof Element && Boolean(target.closest(".pdf-page-canvas-surface, .pdf-page-fallback-stage, .blank-page-canvas"));
 }
 
 function pageDisplayDimensions(page) {
@@ -688,6 +692,7 @@ export function PdfEditor() {
   const [previewZoom, setPreviewZoom] = useState(1);
   const [activeView, setActiveView] = useState("tool");
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
+  const [copiedObjectType, setCopiedObjectType] = useState("");
   const [mobileLayout, setMobileLayout] = useState(false);
   const [, setHistoryRevision] = useState(0);
   const pdfInputRef = useRef(null);
@@ -708,6 +713,8 @@ export function PdfEditor() {
   const suppressPageClickRef = useRef(false);
   const suppressPageClickTimerRef = useRef(null);
   const dropIntentRef = useRef({ targetId: null, position: null });
+  const objectClipboardRef = useRef(null);
+  const pasteSequenceRef = useRef(0);
   const documentsRef = useRef([]);
   const imageUrlsRef = useRef(new Set());
   const browserResultUrlRef = useRef("");
@@ -722,6 +729,15 @@ export function PdfEditor() {
   const historyRef = useRef({ past: [], future: [] });
   const pendingHistoryRef = useRef(null);
   const historyTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (!selectedObject) return undefined;
+    const clearSelectionOutsidePage = (event) => {
+      if (!isPdfPageTarget(event.target)) setSelectedObject(null);
+    };
+    document.addEventListener("pointerdown", clearSelectionOutsidePage);
+    return () => document.removeEventListener("pointerdown", clearSelectionOutsidePage);
+  }, [selectedObject]);
 
   const unlimitedPdfAccess = processingMode === "local" && localAgentAdmin(locations);
   const pdfCountLimit = unlimitedPdfAccess ? Number.POSITIVE_INFINITY : MAX_PDF_COUNT;
@@ -1713,20 +1729,6 @@ export function PdfEditor() {
     imageInputRef.current?.click();
   };
 
-  useEffect(() => {
-    const handlePaste = (event) => {
-      if (activeView !== "tool" || job || !selectedPage || event.defaultPrevented) return;
-      const target = event.target;
-      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=\"true\"]")) return;
-      const files = clipboardImageFiles(event.clipboardData);
-      if (!files.length) return;
-      event.preventDefault();
-      void addImages(files);
-    };
-    window.addEventListener("paste", handlePaste);
-    return () => window.removeEventListener("paste", handlePaste);
-  }, [activeView, job, selectedPage]);
-
   const removeImage = (pageId, imageId) => {
     const page = pagesRef.current.find((item) => item.id === pageId);
     const images = getPageImages(page);
@@ -1739,7 +1741,7 @@ export function PdfEditor() {
     updatePage(pageId, { images: [] });
   };
 
-  const addTextBox = () => {
+  const addTextBox = (initialText = "") => {
     if (processingMode === "browser") {
       setError(BROWSER_TEXT_BOX_ERROR);
       return;
@@ -1750,10 +1752,105 @@ export function PdfEditor() {
     }
     const width = Math.min(280, Math.max(180, selectedPage.width * 0.55));
     const height = Math.min(86, Math.max(52, selectedPage.height * 0.12));
-    const textBox = { id: makeId(), text: "", x: Math.max(0, (selectedPage.width - width) / 2), y: Math.max(0, (selectedPage.height - height) / 2), width, height, rotation: 0, fontSize: 18, fontFamily: "Helvetica", bold: false, italic: false, underline: false, color: "#1d211e", backgroundColor: "transparent" };
+    const text = String(initialText ?? "").replace(/\r\n/g, "\n");
+    if (text.length > 20000) {
+      setError("Pasted text is too long for a PDF text box.");
+      return;
+    }
+    const textBox = { id: makeId(), text, x: Math.max(0, (selectedPage.width - width) / 2), y: Math.max(0, (selectedPage.height - height) / 2), width, height, rotation: 0, fontSize: DEFAULT_PDF_TEXT_BOX_FONT_SIZE, fontFamily: "Helvetica", bold: false, italic: false, underline: false, color: "#1d211e", backgroundColor: "transparent" };
     updatePage(selectedPage.id, { textBoxes: [...getPageTextBoxes(selectedPage), textBox] });
     setSelectedObject({ type: "textBox", id: textBox.id, pageId: selectedPage.id });
     setError("");
+  };
+
+  useEffect(() => {
+    const handlePaste = (event) => {
+      if (activeView !== "tool" || job || !selectedPage || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=\"true\"]")) return;
+      const files = clipboardImageFiles(event.clipboardData);
+      if (files.length) {
+        event.preventDefault();
+        void addImages(files);
+        return;
+      }
+      const text = String(event.clipboardData?.getData("text/plain") || "").replace(/\r\n/g, "\n");
+      if (!text) return;
+      event.preventDefault();
+      addTextBox(text);
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [activeView, job, selectedPage, addTextBox]);
+
+  const copySelectedObject = () => {
+    if (!selectedObject?.pageId || !["image", "textBox"].includes(selectedObject.type)) {
+      setError("Select an image or text box before copying.");
+      return false;
+    }
+    const sourcePage = pagesRef.current.find((page) => page.id === selectedObject.pageId);
+    const sourceObjects = selectedObject.type === "image" ? getPageImages(sourcePage) : getPageTextBoxes(sourcePage);
+    const source = sourceObjects.find((item) => item.id === selectedObject.id);
+    if (!source) {
+      setSelectedObject(null);
+      setError("The selected object is no longer available.");
+      return false;
+    }
+    objectClipboardRef.current = {
+      type: selectedObject.type,
+      object: selectedObject.type === "textBox"
+        ? { ...source, runs: Array.isArray(source.runs) ? source.runs.map((run) => ({ ...run })) : source.runs }
+        : { ...source },
+    };
+    pasteSequenceRef.current = 0;
+    setCopiedObjectType(selectedObject.type);
+    setError("");
+    return true;
+  };
+
+  const pasteCopiedObject = () => {
+    const clipboard = objectClipboardRef.current;
+    const targetPage = pagesRef.current.find((page) => page.id === selectedId) || selectedPage;
+    if (!clipboard) {
+      setError("Copy an image or text box before pasting.");
+      return false;
+    }
+    if (!targetPage) {
+      setError("Select a PDF page before pasting.");
+      return false;
+    }
+    if (clipboard.type === "textBox" && processingMode === "browser") {
+      setError(BROWSER_TEXT_BOX_ERROR);
+      return false;
+    }
+    const source = clipboard.object;
+    if (clipboard.type === "image" && processingMode === "browser") {
+      if (source.file && !isBrowserPdfEditorImage(source.file)) {
+        setError(BROWSER_IMAGE_FORMAT_ERROR);
+        return false;
+      }
+      if (source.file?.size > BROWSER_PDF_EDITOR_IMAGE_MAX_BYTES) {
+        setError(BROWSER_IMAGE_SIZE_ERROR);
+        return false;
+      }
+    }
+    const pasteOffset = Math.min(72, (pasteSequenceRef.current + 1) * 18);
+    pasteSequenceRef.current += 1;
+    const width = Math.max(1, Number(source.width) || 1);
+    const height = Math.max(1, Number(source.height) || 1);
+    const x = Math.max(0, Math.min(Math.max(0, Number(targetPage.width) - width), Number(source.x) + pasteOffset));
+    const y = Math.max(0, Math.min(Math.max(0, Number(targetPage.height) - height), Number(source.y) + pasteOffset));
+    if (clipboard.type === "image") {
+      const image = { ...source, id: makeId(), x, y };
+      updatePage(targetPage.id, { images: [...getPageImages(targetPage), image] });
+      setSelectedObject({ type: "image", id: image.id, pageId: targetPage.id });
+    } else {
+      const textBox = { ...source, id: makeId(), x, y, runs: Array.isArray(source.runs) ? source.runs.map((run) => ({ ...run })) : source.runs };
+      updatePage(targetPage.id, { textBoxes: [...getPageTextBoxes(targetPage), textBox] });
+      setSelectedObject({ type: "textBox", id: textBox.id, pageId: targetPage.id });
+    }
+    setError("");
+    return true;
   };
 
   const removeTextBox = (pageId, textBoxId) => {
@@ -1781,13 +1878,15 @@ export function PdfEditor() {
     draggedIdRef.current = null;
     dropIntentRef.current = { targetId: null, position: null };
     imageTargetPageIdRef.current = null;
+    objectClipboardRef.current = null;
+    pasteSequenceRef.current = 0;
     pdfFilesRef.current = [];
     pagesRef.current = [];
     retainedJobIdRef.current = null;
     saveReplacementJobIdRef.current = "";
     setJobReplacementId("");
     resultFilenameTouchedRef.current = false;
-    setPdfFiles([]); setPages([]); setSelectedId(null); setSelectedObject(null); setJob(null); setSaveJob(null); setSaveNotice(null); setJobKeepResult(false); setContinuingFile(null); setError(""); setPreviewError(""); setUploadProgress(0); setResultFilenameStem(""); setPreviewZoom(1); setMoreToolsOpen(false); setPdfDragActive(false); setDraggedId(null); setDropTargetId(null); setDropPosition(null); setRecentlyDroppedId(null);
+    setPdfFiles([]); setPages([]); setSelectedId(null); setSelectedObject(null); setCopiedObjectType(""); setJob(null); setSaveJob(null); setSaveNotice(null); setJobKeepResult(false); setContinuingFile(null); setError(""); setPreviewError(""); setUploadProgress(0); setResultFilenameStem(""); setPreviewZoom(1); setMoreToolsOpen(false); setPdfDragActive(false); setDraggedId(null); setDropTargetId(null); setDropPosition(null); setRecentlyDroppedId(null);
   };
 
   const continueEditing = async (result, completedJobId = "") => {
@@ -1807,7 +1906,10 @@ export function PdfEditor() {
       retainedJobIdRef.current = retainedJobId;
       saveReplacementJobIdRef.current = "";
       setJobReplacementId("");
+      objectClipboardRef.current = null;
+      pasteSequenceRef.current = 0;
       setPdfFiles([]); setPages([]); setSelectedId(null); setSelectedObject(null); setJob(null); setJobKeepResult(false); setError(""); setPreviewError(""); setUploadProgress(0);
+      setCopiedObjectType("");
       resultFilenameTouchedRef.current = false;
       setResultFilenameStem("");
       setContinuingFile(file);
@@ -1911,8 +2013,22 @@ export function PdfEditor() {
     const handleKeyDown = (event) => {
       if (activeView !== "tool" || job || loadingFiles) return;
       const target = event.target;
-      if (target instanceof HTMLElement && target.closest("input, textarea, select, button, [contenteditable=\"true\"]")) return;
       const command = event.metaKey || event.ctrlKey;
+      const key = event.key.toLowerCase();
+      const contentEditableTarget = target instanceof HTMLElement && target.closest("[contenteditable=\"true\"]");
+      const textSelection = contentEditableTarget && typeof window !== "undefined" ? window.getSelection?.() : null;
+      const hasHighlightedText = Boolean(contentEditableTarget && textSelection && !textSelection.isCollapsed && contentEditableTarget.contains(textSelection.anchorNode));
+      const editingTarget = target instanceof HTMLElement && target.closest("input, textarea, select, button, [contenteditable=\"true\"]");
+      if (command && key === "c" && (!editingTarget || (contentEditableTarget && !hasHighlightedText))) {
+        if (copySelectedObject()) event.preventDefault();
+        return;
+      }
+      if (command && key === "v" && !(target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=\"true\"]")) && objectClipboardRef.current) {
+        event.preventDefault();
+        pasteCopiedObject();
+        return;
+      }
+      if (editingTarget) return;
       if (command && event.key.toLowerCase() === "z") {
         event.preventDefault();
         if (event.shiftKey) redoDocument();
@@ -1968,7 +2084,7 @@ export function PdfEditor() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeView, job, saveJob, loadingFiles, selectedPage, previewZoom, pages, pdfFiles, processingMode, canRedo, canUndo]);
+  }, [activeView, job, saveJob, loadingFiles, selectedPage, selectedObject, previewZoom, pages, pdfFiles, processingMode, canRedo, canUndo, copySelectedObject, pasteCopiedObject]);
 
   return <AppShell>
     <div className="tool-page-layout">
@@ -1997,6 +2113,10 @@ export function PdfEditor() {
               <button type="button" role="menuitem" disabled={!canUndo} onClick={() => { setMoreToolsOpen(false); undoDocument(); }}><Undo2 size={16} /><span>Undo</span><kbd>⌘/Ctrl+Z</kbd></button>
               <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { setMoreToolsOpen(false); redoDocument(); }}><Redo2 size={16} /><span>Redo</span><kbd>⇧⌘/Ctrl+Z</kbd></button>
               {selectedPage && <>
+                <div className="pdf-more-tools-divider" />
+                <div className="pdf-more-tools-heading">Object</div>
+                <button type="button" role="menuitem" disabled={!selectedObject} onClick={() => { setMoreToolsOpen(false); copySelectedObject(); }}><Copy size={16} /><span>Copy selected {selectedObject?.type === "textBox" ? "text box" : "image"}</span><kbd>⌘/Ctrl+C</kbd></button>
+                <button type="button" role="menuitem" disabled={!copiedObjectType} onClick={() => { setMoreToolsOpen(false); pasteCopiedObject(); }}><ClipboardPaste size={16} /><span>Paste {copiedObjectType === "textBox" ? "text box" : copiedObjectType === "image" ? "image" : "object"}</span><kbd>⌘/Ctrl+V</kbd></button>
                 <div className="pdf-more-tools-divider" />
                 <div className="pdf-more-tools-heading">Page tools</div>
                 <button type="button" role="menuitem" onClick={() => { setMoreToolsOpen(false); rotateSelectedPage(-90); }}><RotateCcw size={16} /><span>Rotate left</span><kbd>←</kbd></button>
@@ -2132,7 +2252,7 @@ function ThumbnailImageOverlayLayer({ page }) {
 }
 
 function ThumbnailTextBoxOverlayLayer({ page }) {
-  return <div className="thumbnail-text-box-overlay-layer">{getPageTextBoxes(page).map((textBox, index) => { const placement = imageDisplayPlacement(page, textBox); const thumbnailScale = Math.min(0.25, 180 / Math.max(1, page.width)); return <div className="thumbnail-text-box-overlay" key={textBox.id || index} style={imageOverlayFrameStyle(placement)}>{textBoxTextRuns(textBox).map((run, runIndex) => <span key={`${textBox.id || index}-${runIndex}`} style={{ fontFamily: textBoxCssFontFamily(run.fontFamily), fontSize: `${Math.max(3, Number(run.fontSize) || 18) * thumbnailScale}px`, fontWeight: run.bold ? 700 : 400, fontStyle: run.italic ? "italic" : "normal", textDecoration: run.underline ? "underline" : "none", color: validHexColor(run.color) ? run.color : "#1d211e", backgroundColor: run.backgroundColor === "transparent" ? "transparent" : validHexColor(run.backgroundColor) ? run.backgroundColor : "transparent", whiteSpace: "pre-wrap" }}>{run.text}</span>)}</div>; })}</div>;
+  return <div className="thumbnail-text-box-overlay-layer">{getPageTextBoxes(page).map((textBox, index) => { const placement = imageDisplayPlacement(page, textBox); const thumbnailScale = Math.min(0.25, 180 / Math.max(1, page.width)); return <div className="thumbnail-text-box-overlay" key={textBox.id || index} style={imageOverlayFrameStyle(placement)}>{textBoxTextRuns(textBox).map((run, runIndex) => <span key={`${textBox.id || index}-${runIndex}`} style={{ fontFamily: textBoxCssFontFamily(run.fontFamily), fontSize: `${Math.max(3, Number(run.fontSize) || DEFAULT_PDF_TEXT_BOX_FONT_SIZE) * thumbnailScale}px`, fontWeight: run.bold ? 700 : 400, fontStyle: run.italic ? "italic" : "normal", textDecoration: run.underline ? "underline" : "none", color: validHexColor(run.color) ? run.color : "#1d211e", backgroundColor: run.backgroundColor === "transparent" ? "transparent" : validHexColor(run.backgroundColor) ? run.backgroundColor : "transparent", whiteSpace: "pre-wrap" }}>{run.text}</span>)}</div>; })}</div>;
 }
 
 function BlankPageMiniature({ page }) {
@@ -2345,7 +2465,21 @@ function ImageOverlayLayer({ page, selectedImageId, onSelect, onChange, onRemove
     updateImageRotation(imageId, normalizeImageRotation((image?.rotation || 0) + delta));
   };
 
-  return <div ref={layerRef} className="pdf-image-overlay-layer" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{images.map((image, index) => { const placement = imageDisplayPlacement(page, image); const selected = selectedImageId === image.id; return <div className={`pdf-image-overlay ${selected ? "selected" : ""}`} key={image.id || index} style={{ ...objectFrameStyle(placement, image.rotation), zIndex: index + 1 }} onPointerDown={(event) => onPointerDown(event, "move", image)}><img src={image.url} alt={`Placed image ${index + 1}`} draggable="false" style={imagePreviewStyle(page, image, placement)} />{selected && <><ObjectTransformHandles object={image} label={`image ${index + 1}`} onResizeStart={(event, handle) => onPointerDown(event, "resize", image, handle)} onRotateStart={(event) => onPointerDown(event, "rotate", image)} /><button type="button" className="image-remove-handle" aria-label={`Remove image ${index + 1}`} title="Remove image" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRemove?.(image.id); }}><X size={11} /></button><button type="button" className="image-ratio-handle" aria-label={image.lockAspectRatio === false ? `Keep image ${index + 1} aspect ratio` : `Allow image ${index + 1} free resizing`} title={image.lockAspectRatio === false ? "Keep aspect ratio" : "Allow free resizing"} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); toggleAspectRatio(image.id); }}>{image.lockAspectRatio === false ? <Unlock size={10} /> : <Lock size={10} />}</button></>}</div>; })}</div>;
+  return <div ref={layerRef} className="pdf-image-overlay-layer" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+    <div className="pdf-image-visual-layer">{images.map((image, index) => {
+      const placement = imageDisplayPlacement(page, image);
+      return <div className="pdf-image-overlay" key={image.id || index} style={{ ...objectFrameStyle(placement, image.rotation), zIndex: index + 1 }} onPointerDown={(event) => onPointerDown(event, "move", image)}><img src={image.url} alt={`Placed image ${index + 1}`} draggable="false" style={imagePreviewStyle(page, image, placement)} /></div>;
+    })}</div>
+    <div className="pdf-image-controls-layer">{images.map((image, index) => {
+      if (selectedImageId !== image.id) return null;
+      const placement = imageDisplayPlacement(page, image);
+      return <div className="pdf-image-overlay pdf-image-overlay-controls selected" key={image.id || index} style={{ ...objectFrameStyle(placement, image.rotation), zIndex: index + 1 }}>
+        <ObjectTransformHandles object={image} label={`image ${index + 1}`} onResizeStart={(event, handle) => onPointerDown(event, "resize", image, handle)} onRotateStart={(event) => onPointerDown(event, "rotate", image)} />
+        <button type="button" className="image-remove-handle" aria-label={`Remove image ${index + 1}`} title="Remove image" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRemove?.(image.id); }}><X size={11} /></button>
+        <button type="button" className="image-ratio-handle" aria-label={image.lockAspectRatio === false ? `Keep image ${index + 1} aspect ratio` : `Allow image ${index + 1} free resizing`} title={image.lockAspectRatio === false ? "Keep aspect ratio" : "Allow free resizing"} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); toggleAspectRatio(image.id); }}>{image.lockAspectRatio === false ? <Unlock size={10} /> : <Lock size={10} />}</button>
+      </div>;
+    })}</div>
+  </div>;
 }
 
 function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRemove }) {
@@ -2464,20 +2598,20 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
     onChange?.(textBoxes.map((item) => item.id === interaction.textBoxId ? next : item), "coalesce");
   };
   const onPointerUp = () => { interactionRef.current = null; };
-  return <div ref={layerRef} className="pdf-text-box-overlay-layer" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{textBoxes.map((textBox, index) => {
+  const renderTextBoxOverlay = (textBox, index, controlsOnly = false) => {
     const placement = imageDisplayPlacement(page, textBox);
     const selectedRuns = selectedRunsFor(textBox);
     const color = String(styleValueFor(textBox, "color") || "#1d211e");
     const backgroundColor = String(styleValueFor(textBox, "backgroundColor") || "transparent");
     const fontFamily = String(styleValueFor(textBox, "fontFamily") || "Helvetica");
-    const fontSize = Number(styleValueFor(textBox, "fontSize")) || 18;
+    const fontSize = Number(styleValueFor(textBox, "fontSize")) || DEFAULT_PDF_TEXT_BOX_FONT_SIZE;
     const formatButton = (key, Icon, label) => <button type="button" className="pdf-text-box-style-button" aria-label={`${label} text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} aria-pressed={stylePressedFor(textBox, key)} title={label} onMouseDown={(event) => { event.preventDefault(); captureSelection(textBox.id); toggleTextBoxStyle(textBox, key); }}><Icon size={11} /></button>;
     const selected = selectedTextBoxId === textBox.id;
-    return <div className={`pdf-text-box-overlay ${selected ? "selected" : ""}`} key={textBox.id || index} style={{ ...objectFrameStyle(placement, textBox.rotation), zIndex: index + 3 }} onPointerDown={(event) => onPointerDown(event, "move", textBox)}>
-      <div className="pdf-text-box-content" style={textBoxPreviewStyle(page, textBox, scale)}>
+    return <div className={`pdf-text-box-overlay ${selected ? "selected" : ""}${controlsOnly ? " pdf-text-box-controls-overlay" : ""}`} key={textBox.id || index} style={{ ...objectFrameStyle(placement, textBox.rotation), zIndex: index + 3 }} onPointerDown={controlsOnly ? undefined : (event) => onPointerDown(event, "move", textBox)}>
+      {!controlsOnly && <div className="pdf-text-box-content" style={textBoxPreviewStyle(page, textBox, scale)}>
         <div ref={(element) => { if (element) editorRefs.current.set(textBox.id, element); else editorRefs.current.delete(textBox.id); }} className="pdf-text-box-editor" contentEditable suppressContentEditableWarning spellCheck="false" role="textbox" aria-label={`Text box ${index + 1} text`} data-placeholder="Type text here" onPointerDown={(event) => { event.stopPropagation(); onSelect?.(textBox.id); }} onMouseUp={() => captureSelection(textBox.id)} onKeyUp={() => captureSelection(textBox.id)} onKeyDown={(event) => handleTextBoxKeyDown(textBox, event)} onBlur={() => captureSelection(textBox.id)} onInput={(event) => updateTextBoxText(textBox, event)} dangerouslySetInnerHTML={{ __html: textBoxEditorHtml(textBox, scale) }} />
-      </div>
-      {selected && <><ObjectTransformHandles object={textBox} label={`text box ${index + 1}`} onResizeStart={(event, handle) => onPointerDown(event, "resize", textBox, handle)} onRotateStart={(event) => onPointerDown(event, "rotate", textBox)} /><div className="pdf-text-box-controls" onPointerDown={(event) => event.stopPropagation()}>
+      </div>}
+      {selected && controlsOnly && <><ObjectTransformHandles object={textBox} label={`text box ${index + 1}`} onResizeStart={(event, handle) => onPointerDown(event, "resize", textBox, handle)} onRotateStart={(event) => onPointerDown(event, "rotate", textBox)} /><div className="pdf-text-box-controls" onPointerDown={(event) => event.stopPropagation()}>
         <select value={fontFamily} aria-label={`Font for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} title="Font for text box or selection" onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "fontFamily", event.target.value)}>{PDF_TEXT_BOX_FONTS.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}</select>
         <input type="number" min="1" max="500" step="1" value={fontSize} aria-label={`Text size for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} title="Text size for text box or selection" onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "fontSize", Math.max(1, Math.min(500, Number(event.target.value) || 1)))} />
         {formatButton("bold", Bold, "Bold")}{formatButton("italic", Italic, "Italic")}{formatButton("underline", Underline, "Underline")}
@@ -2486,7 +2620,11 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
         <button type="button" className="pdf-text-box-clear-background" onMouseDown={(event) => { event.preventDefault(); captureSelection(textBox.id); applyTextBoxStyle(textBox.id, "backgroundColor", "transparent"); }}>Clear</button>
       </div><button type="button" className="text-box-remove-handle" aria-label={`Remove text box ${index + 1}`} title="Remove text box" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRemove?.(textBox.id); }}><X size={11} /></button></>}
     </div>;
-  })}</div>;
+  };
+  return <div ref={layerRef} className="pdf-text-box-overlay-layer" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+    <div className="pdf-text-box-visual-layer">{textBoxes.map((textBox, index) => renderTextBoxOverlay(textBox, index))}</div>
+    <div className="pdf-text-box-controls-layer">{textBoxes.map((textBox, index) => selectedTextBoxId === textBox.id ? renderTextBoxOverlay(textBox, index, true) : null)}</div>
+  </div>;
 }
 
 function PdfJobCard({ job: initialJob, mode = "local", keepResult = false, replacementJobId = "", onReset, onContinue }) {
