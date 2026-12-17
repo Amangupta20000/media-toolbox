@@ -288,6 +288,7 @@ test("agent resumes queued jobs after an authorized restart", async () => {
 test("dashboard exposes the trial, update, and admin actions in the bottom bar", async () => {
   const dashboardHtml = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "dashboard.html"), "utf8");
   const dashboardCss = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "dashboard.css"), "utf8");
+  const dashboardLogo = await fs.stat(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "media-toolbox-logo-128.png"));
   const dashboardRenderer = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "dashboard-renderer.js"), "utf8");
   const dashboardPreload = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "preload.cjs"), "utf8");
   const agentAuth = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "auth.js"), "utf8");
@@ -300,6 +301,11 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   const releaseWorkflow = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".github", "workflows", "agent-release.yml"), "utf8");
   assert.match(dashboardHtml, /id="start-trial-button"/);
   assert.match(dashboardHtml, /<a class="brand" href="https:\/\/native-media-agent\.vercel\.app\/" target="_blank" rel="noreferrer" aria-label="Open NativeMedia Agent home page">/);
+  assert.match(dashboardHtml, /class="brand-mark"><img src="media-toolbox-logo-128\.png"/);
+  assert.ok(dashboardLogo.isFile());
+  assert.match(dashboardCss, /\.brand-main\{display:flex;align-items:center;gap:12px\}/);
+  assert.match(dashboardCss, /\.brand-mark img\{display:block;width:100%;height:100%;object-fit:contain\}/);
+  assert.doesNotMatch(dashboardHtml, /Your browser interface\. Your computer does the work\./);
   assert.match(dashboardHtml, /id="authorization-panel" class="panel authorization-panel"/);
   assert.doesNotMatch(dashboardHtml, /Authorize processing/);
   assert.doesNotMatch(dashboardHtml, /class="divider"/);

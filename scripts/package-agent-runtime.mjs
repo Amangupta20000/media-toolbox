@@ -41,6 +41,7 @@ for (const file of [
   "agent/tls.js",
   "agent/preload.cjs",
   "agent/dashboard.html",
+  "agent/media-toolbox-logo-128.png",
   "agent/dashboard.css",
   "agent/dashboard-updates.css",
   "agent/dashboard-legal.css",
