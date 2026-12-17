@@ -1817,7 +1817,7 @@ export function PdfEditor() {
     return () => window.removeEventListener("paste", handlePaste);
   }, [activeView, job, selectedPage, addImages, addTextBox, pasteCopiedObject]);
 
-  const pasteCopiedObject = () => {
+  function pasteCopiedObject() {
     const clipboard = objectClipboardRef.current;
     const targetPage = pagesRef.current.find((page) => page.id === selectedId) || selectedPage;
     if (!clipboard) {
@@ -1860,7 +1860,7 @@ export function PdfEditor() {
     }
     setError("");
     return true;
-  };
+  }
 
   const removeTextBox = (pageId, textBoxId) => {
     const page = pagesRef.current.find((item) => item.id === pageId);
