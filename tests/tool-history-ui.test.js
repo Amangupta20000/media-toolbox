@@ -38,6 +38,8 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(history, /className=\{`icon-button history-pin-button/);
   assert.match(history, /aria-pressed=\{isPinned\}/);
   assert.match(history, /title=\{isPinned \? "Remove pin" : "Pin to top"\}/);
+  assert.match(history, /className=\{`history-item\$\{isPinned \? " is-pinned" : ""\}`\}/);
+  assert.match(history, /className="history-pin-badge">Pinned/);
   assert.match(history, /historyDate\(item\.createdAt \|\| item\.updatedAt\)/);
   assert.doesNotMatch(history, /durationFilter/);
   assert.doesNotMatch(history, /Any duration/);
@@ -50,4 +52,6 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(styles, /\.history-edit-button \{/);
   assert.match(styles, /\.history-pin-button \{/);
   assert.match(styles, /\.history-pin-button:hover, \.history-pin-button\.is-pinned/);
+  assert.match(styles, /\.history-item\.is-pinned \{/);
+  assert.match(styles, /\.history-pin-badge \{/);
 });

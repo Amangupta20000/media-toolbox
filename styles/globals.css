@@ -2664,6 +2664,8 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 .history-panel-heading p { margin: 0; color: #9ed6bd; font-size: 12px; }
 .history-list { display: grid; gap: 9px; }
 .history-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; background: #d0cbbf; border: 1px solid #d0cbbf; border-radius: 11px; }
+.history-item.is-pinned { background: rgba(239, 255, 89, .12); border-color: #d8b46f; box-shadow: inset 4px 0 0 #efff59, 0 0 0 1px rgba(239, 255, 89, .16); }
+.history-item.is-pinned:hover { background: rgba(239, 255, 89, .18); border-color: #efff59; }
 .history-item-select { display: grid; flex: 0 0 auto; width: 18px; place-items: center; }
 .history-item-select input, .history-selection-bar input { width: 15px; height: 15px; accent-color: var(--teal); cursor: pointer; }
 .history-item-select input:disabled, .history-selection-bar input:disabled { cursor: not-allowed; }
@@ -2673,6 +2675,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 .history-item-copy span, .history-item-copy small { overflow: hidden; color: #9ed6bd; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .history-item-copy small { color: #9ed6bd; }
 .history-status-badge { display: inline-block; overflow: visible; padding: 2px 6px; color: #6e6045; background: #d0cbbf; border-radius: 4px; font-size: 8px; font-weight: 800; text-transform: uppercase; }
+.history-pin-badge { display: inline-flex; align-items: center; padding: 2px 6px; color: #243322 !important; background: #efff59; border-radius: 4px; font-size: 8px; font-weight: 850; letter-spacing: .04em; line-height: 1; text-transform: uppercase; }
 .history-item-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
 .history-item-actions .secondary-button { min-height: 34px; padding-inline: 11px; font-size: 10px; }
 .history-preview-button { margin: 0; color: #9ed6bd; background: #d0cbbf; border-color: #d0cbbf; }
@@ -12057,6 +12060,27 @@ html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-s
 .app-shell .pdf-save-toast-success .toast-progress { background: rgba(255, 255, 255, .28); }
 .app-shell .pdf-save-toast-error .toast-progress { background: rgba(255, 244, 239, .28); }
 .app-shell .pdf-save-toast .toast-dismiss { color: currentColor !important; }
+
+/* Pinned history results stay visibly distinct after the Design 2 surface
+   overrides, so the pin is readable even when the row is not hovered. */
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .history-item.is-pinned,
+.pdf-editor-page-shell .history-item.is-pinned {
+  background: rgba(239, 255, 89, .12) !important;
+  border-color: #efff59 !important;
+  box-shadow: inset 4px 0 0 #efff59, 0 0 0 1px rgba(239, 255, 89, .18) !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .history-item.is-pinned:hover,
+.pdf-editor-page-shell .history-item.is-pinned:hover {
+  background: rgba(239, 255, 89, .18) !important;
+  border-color: #f7ff9a !important;
+}
+
+.app-shell.design2-public-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .history-pin-badge,
+.pdf-editor-page-shell .history-pin-badge {
+  color: #20271c !important;
+  background: #efff59 !important;
+}
 
 @media (max-width: 680px) {
   .app-shell .pdf-save-toast {
