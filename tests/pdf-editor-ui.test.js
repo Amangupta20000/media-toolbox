@@ -59,6 +59,10 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   assert.match(shell, /ObjectTransformHandles/);
   assert.match(shell, /selectedImageId/);
   assert.match(shell, /selectedTextBoxId/);
+  assert.match(shell, /const \[editingTextBoxId, setEditingTextBoxId\] = useState\(null\)/);
+  assert.match(shell, /editingTextBoxId !== textBox\.id/);
+  assert.match(shell, /editingTextBoxId === textBox\.id/);
+  assert.match(shell, /onFocus=\{\(\) => setEditingTextBoxId\(textBox\.id\)\}/);
   assert.match(shell, /selectedObject\?\.pageId === page\.id/);
   assert.match(shell, /const removeSelectedObject = \(\) =>/);
   assert.match(shell, /selectedObject\?\.type === "image" \|\| \(selectedObject\?\.type === "textBox" && !contentEditableTarget\)/);

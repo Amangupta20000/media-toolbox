@@ -2509,6 +2509,7 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
   const selectionRef = useRef(null);
   const restoreSelectionRef = useRef(false);
   const [scale, setScale] = useState(1);
+  const [editingTextBoxId, setEditingTextBoxId] = useState(null);
   const textBoxes = getPageTextBoxes(page);
   useEffect(() => {
     const layer = layerRef.current;
@@ -2583,6 +2584,7 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
   };
   const onPointerDown = (event, mode, textBox, handle = "") => {
     if (!textBox || !layerRef.current || event.button !== 0) return;
+    setEditingTextBoxId(null);
     const bounds = layerRef.current.getBoundingClientRect();
     const placement = imageDisplayPlacement(page, textBox);
     const interaction = { mode, handle, textBoxId: textBox.id, startX: event.clientX, startY: event.clientY, bounds, textBox: { ...textBox }, placement };
@@ -2629,16 +2631,16 @@ function TextBoxOverlayLayer({ page, selectedTextBoxId, onSelect, onChange, onRe
     const selected = selectedTextBoxId === textBox.id;
     return <div className={`pdf-text-box-overlay ${selected ? "selected" : ""}${controlsOnly ? " pdf-text-box-controls-overlay" : ""}`} key={textBox.id || index} style={{ ...objectFrameStyle(placement, textBox.rotation), zIndex: index + 3 }} onPointerDown={controlsOnly ? undefined : (event) => onPointerDown(event, "move", textBox)}>
       {!controlsOnly && <div className="pdf-text-box-content" style={textBoxPreviewStyle(page, textBox, scale)}>
-        <div ref={(element) => { if (element) editorRefs.current.set(textBox.id, element); else editorRefs.current.delete(textBox.id); }} className="pdf-text-box-editor" contentEditable suppressContentEditableWarning spellCheck="false" role="textbox" aria-label={`Text box ${index + 1} text`} data-placeholder="Type text here" onPointerDown={(event) => { event.stopPropagation(); onSelect?.(textBox.id); }} onMouseUp={() => captureSelection(textBox.id)} onKeyUp={() => captureSelection(textBox.id)} onKeyDown={(event) => handleTextBoxKeyDown(textBox, event)} onBlur={() => captureSelection(textBox.id)} onInput={(event) => updateTextBoxText(textBox, event)} dangerouslySetInnerHTML={{ __html: textBoxEditorHtml(textBox, scale) }} />
+        <div ref={(element) => { if (element) editorRefs.current.set(textBox.id, element); else editorRefs.current.delete(textBox.id); }} className="pdf-text-box-editor" contentEditable suppressContentEditableWarning spellCheck="false" role="textbox" aria-label={`Text box ${index + 1} text`} data-placeholder="Type text here" onPointerDown={(event) => { event.stopPropagation(); onSelect?.(textBox.id); setEditingTextBoxId(textBox.id); }} onFocus={() => setEditingTextBoxId(textBox.id)} onMouseUp={() => captureSelection(textBox.id)} onKeyUp={() => captureSelection(textBox.id)} onKeyDown={(event) => handleTextBoxKeyDown(textBox, event)} onBlur={(event) => { captureSelection(textBox.id); if (!event.relatedTarget || !layerRef.current?.contains(event.relatedTarget)) setEditingTextBoxId((current) => current === textBox.id ? null : current); }} onInput={(event) => updateTextBoxText(textBox, event)} dangerouslySetInnerHTML={{ __html: textBoxEditorHtml(textBox, scale) }} />
       </div>}
-      {selected && controlsOnly && <><ObjectTransformHandles object={textBox} label={`text box ${index + 1}`} onResizeStart={(event, handle) => onPointerDown(event, "resize", textBox, handle)} onRotateStart={(event) => onPointerDown(event, "rotate", textBox)} /><div className="pdf-text-box-controls" onPointerDown={(event) => event.stopPropagation()}>
+      {selected && controlsOnly && <>{editingTextBoxId !== textBox.id && <ObjectTransformHandles object={textBox} label={`text box ${index + 1}`} onResizeStart={(event, handle) => onPointerDown(event, "resize", textBox, handle)} onRotateStart={(event) => onPointerDown(event, "rotate", textBox)} />}{editingTextBoxId === textBox.id && <div className="pdf-text-box-controls" onPointerDown={(event) => event.stopPropagation()}>
         <select value={fontFamily} aria-label={`Font for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} title="Font for text box or selection" onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "fontFamily", event.target.value)}>{PDF_TEXT_BOX_FONTS.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}</select>
         <input type="number" min="1" max="500" step="1" value={fontSize} aria-label={`Text size for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} title="Text size for text box or selection" onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "fontSize", Math.max(1, Math.min(500, Number(event.target.value) || 1)))} />
         {formatButton("bold", Bold, "Bold")}{formatButton("italic", Italic, "Italic")}{formatButton("underline", Underline, "Underline")}
         <label className="pdf-text-box-color" title="Text color for text box or selection"><span className="sr-only">Text color</span><input type="color" value={validHexColor(color) ? color : "#1d211e"} aria-label={`Text color for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "color", event.target.value)} /></label>
         <label className="pdf-text-box-color" title="Background color for text box or selection"><span className="sr-only">Background color</span><input type="color" value={validHexColor(backgroundColor) ? backgroundColor : "#ffffff"} aria-label={`Background color for text ${selectedRuns.length ? "selection" : `box ${index + 1}`}`} onPointerDown={() => captureSelection(textBox.id)} onChange={(event) => applyTextBoxStyle(textBox.id, "backgroundColor", event.target.value)} /></label>
         <button type="button" className="pdf-text-box-clear-background" onMouseDown={(event) => { event.preventDefault(); captureSelection(textBox.id); applyTextBoxStyle(textBox.id, "backgroundColor", "transparent"); }}>Clear</button>
-      </div><button type="button" className="text-box-remove-handle" aria-label={`Remove text box ${index + 1}`} title="Remove text box" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRemove?.(textBox.id); }}><X size={11} /></button></>}
+      </div>}<button type="button" className="text-box-remove-handle" aria-label={`Remove text box ${index + 1}`} title="Remove text box" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); setEditingTextBoxId(null); onRemove?.(textBox.id); }}><X size={11} /></button></>}
     </div>;
   };
   return <div ref={layerRef} className="pdf-text-box-overlay-layer" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
