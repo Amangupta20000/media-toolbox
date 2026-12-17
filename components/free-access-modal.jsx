@@ -45,22 +45,26 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
   const authorizedLicenseActive = hasActiveAuthorizedLicense(localAgentStatus);
+  const localAgentStatusResolved = localAgentStatus !== null;
 
   useEffect(() => {
-    if (authorizedLicenseActive) {
+    const suppressedPath = ["/admin", "/license-admin", "/offers"].includes(pathname);
+    if (!localAgentStatusResolved || authorizedLicenseActive || suppressedPath) {
       setVisible(false);
       return undefined;
     }
-    if (["/admin", "/license-admin", "/offers"].includes(pathname) || hasSessionCookie()) return undefined;
     const showOnScroll = () => {
-      if (window.scrollY <= 0) return;
+      if (window.scrollY <= 0 || hasSessionCookie()) return;
       markSessionCookie();
       setVisible(true);
-      window.removeEventListener("scroll", showOnScroll);
     };
     window.addEventListener("scroll", showOnScroll, { passive: true });
+    // A browser can restore a previously scrolled position before the agent
+    // status probe resolves. Treat that as the scroll trigger once eligibility
+    // is known, without ever bypassing the cookie check.
+    if (window.scrollY > 0) showOnScroll();
     return () => window.removeEventListener("scroll", showOnScroll);
-  }, [authorizedLicenseActive, pathname]);
+  }, [authorizedLicenseActive, localAgentStatusResolved, pathname]);
 
   useEffect(() => {
     if (!visible) return undefined;

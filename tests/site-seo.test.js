@@ -334,6 +334,10 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(freeAccessModal, /media_toolbox_free_access_seen/);
   assert.match(freeAccessModal, /window\.addEventListener\("scroll", showOnScroll, \{ passive: true \}\)/);
   assert.match(freeAccessModal, /window\.scrollY <= 0/);
+  assert.match(freeAccessModal, /const localAgentStatusResolved = localAgentStatus !== null/);
+  assert.match(freeAccessModal, /if \(!localAgentStatusResolved \|\| authorizedLicenseActive \|\| suppressedPath\) \{\s*setVisible\(false\)/);
+  assert.doesNotMatch(freeAccessModal, /suppressedPath \|\| hasSessionCookie\(\)\) return/);
+  assert.match(freeAccessModal, /if \(window\.scrollY > 0\) showOnScroll\(\)/);
   assert.doesNotMatch(freeAccessModal, /5000/);
   assert.match(freeAccessModal, /Copy code/);
   assert.match(freeAccessModal, /Maybe later/);

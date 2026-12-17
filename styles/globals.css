@@ -9433,6 +9433,13 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
   margin-right: auto !important;
 }
 
+.revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap > .agent-setup-banner {
+  width: min(1240px, calc(100% - 7vw)) !important;
+  max-width: 1240px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
 .revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .breadcrumb-wrap {
   width: min(1240px, calc(100% - 7vw)) !important;
   max-width: 1240px !important;
@@ -9447,6 +9454,13 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
 
   .revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap > :where(.design2-page, .design2-tool-page),
   .revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .breadcrumb-wrap {
+    width: calc(100% - 24px) !important;
+    max-width: none !important;
+    margin-left: 12px !important;
+    margin-right: 12px !important;
+  }
+
+  .revamped-shell:not(.home-page-shell):not(.pdf-editor-page-shell) .content-wrap > .agent-setup-banner {
     width: calc(100% - 24px) !important;
     max-width: none !important;
     margin-left: 12px !important;
@@ -12090,4 +12104,12 @@ html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-s
     bottom: 18px;
     width: calc(100vw - 36px);
   }
+}
+
+/* The homepage ad shell has horizontal margins from the content grid. Let
+   its width fill the space between those margins instead of adding 100% to
+   both sides and overflowing the page. */
+html body .app-shell.home-page-shell .adsterra-standard-ad {
+  width: auto !important;
+  max-width: none !important;
 }

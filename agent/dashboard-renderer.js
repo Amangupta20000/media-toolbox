@@ -110,9 +110,21 @@
 
   function formatRemaining(value) {
     if (value === null || value === undefined) return "—";
-    const seconds = Math.max(0, Math.ceil(Number(value) / 1000));
-    if (seconds >= 3600) return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
-    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+    const milliseconds = Number(value);
+    const totalSeconds = Number.isFinite(milliseconds) ? Math.max(0, Math.ceil(milliseconds / 1000)) : 0;
+    if (!totalSeconds) return "Expired";
+
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const parts = [];
+
+    if (days) parts.push(`${days}d`);
+    if (days || hours) parts.push(`${hours}h`);
+    if (days || hours || minutes) parts.push(`${minutes}m`);
+    parts.push(`${String(seconds).padStart(2, "0")}s`);
+    return parts.join(" ");
   }
 
   function render(state) {

@@ -332,6 +332,8 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardRenderer, /el\("authorization-panel"\)\.classList\.toggle\("hidden", mode === "admin"\)/);
   assert.match(dashboardRenderer, /status-running/);
   assert.match(dashboardRenderer, /status-stopped/);
+  assert.match(dashboardRenderer, /if \(days\) parts\.push\(`\$\{days\}d`\)/);
+  assert.match(dashboardRenderer, /String\(seconds\)\.padStart\(2, "0"\)/);
   assert.match(dashboardCss, /\.dashboard-actions\{position:fixed;left:0;right:0;bottom:0/);
   assert.match(dashboardCss, /\.authorization-panel\{grid-column:1 \/ -1\}/);
   assert.match(dashboardCss, /\.license-owner-panel\{margin-top:18px\}/);
@@ -341,6 +343,11 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardCss, /prefers-reduced-motion:reduce/);
   assert.match(dashboardCss, /\.admin-action\{background:#1d211e;border:1px solid/);
   assert.match(dashboardCss, /\.brand\{[^}]*color:inherit;text-decoration:none/);
+  assert.match(dashboardCss, /\.eyebrow\{color:#d8b46f\}/);
+  assert.match(dashboardCss, /\.countdown strong\{color:#f4efe4;font-variant-numeric:tabular-nums;white-space:nowrap\}/);
+  assert.match(dashboardCss, /\.license-server-details span\{color:#d8b46f\}/);
+  assert.match(dashboardCss, /\.license-server-details code\{color:#bbb8ad\}/);
+  assert.match(dashboardCss, /\.admin-action\.active\{color:#f4efe4;border-color:#efff59\}/);
   assert.match(dashboardPreload, /agent:start-license-server/);
   assert.match(dashboardPreload, /agent:get-license-server-state/);
   assert.match(dashboardPreload, /agent:recover-license-database/);

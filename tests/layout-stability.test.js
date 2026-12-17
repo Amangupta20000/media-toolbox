@@ -515,6 +515,8 @@ test("public routes share one shell chrome and secondary content grid", async ()
   assert.match(shell, /showWorkspaceNavigation=\{publicPage\}/);
   assert.match(shell, /className=\{`mobile-scrim \$\{publicMenuOpen \? "visible" : ""\}`\}/);
   assert.match(styles, /\.revamped-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.content-wrap/);
+  assert.match(styles, /\.revamped-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.content-wrap > \.agent-setup-banner \{[\s\S]*?width: min\(1240px, calc\(100% - 7vw\)\) !important/);
+  assert.match(styles, /@media \(max-width: 680px\) \{[\s\S]*?\.revamped-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.content-wrap > \.agent-setup-banner \{[\s\S]*?width: calc\(100% - 24px\) !important;[\s\S]*?margin-left: 12px !important;/);
   assert.match(styles, /\.revamped-shell:not\(\.home-page-shell\):not\(\.pdf-editor-page-shell\) \.breadcrumb-wrap/);
   assert.doesNotMatch(styles, /\.design2-public-shell:not\(\.revamped-shell\)/);
   assert.doesNotMatch(design2Page, /\.app-shell:has\(\.design2-page\) \.topbar/);
@@ -732,6 +734,7 @@ test("common controls, footer, and ad shells keep one authoritative Design 2 con
   assert.match(contract, /background: #efff59 !important/);
   assert.match(contract, /\.app-footer-start-link:hover/);
   assert.match(contract, /\.adsterra-standard-ad, \.adsterra-native-ad/);
+  assert.match(contract, /html body \.app-shell\.home-page-shell \.adsterra-standard-ad \{[\s\S]*?width: auto !important;[\s\S]*?max-width: none !important;/);
   assert.doesNotMatch(contract, /rgba\(247,\s*245,\s*239/);
   assert.match(contract, /ProcessingMode owns the processing-location widget completely/);
   assert.doesNotMatch(contract, /\.app-shell\.design2-public-shell[^\n{}]*processing-location-widget/);

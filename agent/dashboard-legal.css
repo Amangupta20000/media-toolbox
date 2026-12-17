@@ -13,7 +13,7 @@
 
 .legal-consent p {
   margin: 0;
-  color: #9ed6bd;
+  color: #bbb8ad;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -26,7 +26,7 @@
 }
 
 .legal-links a {
-  color: #9ed6bd;
+  color: #d8b46f;
   font-size: 13px;
   font-weight: 750;
   text-decoration: underline;
@@ -34,7 +34,7 @@
 }
 
 .legal-links a:hover {
-  color: #d0cbbf;
+  color: #f4efe4;
 }
 
 .consent-check {
@@ -53,7 +53,7 @@
   height: 16px;
   flex: 0 0 auto;
   margin: 0;
-  accent-color: #9ed6bd;
+  accent-color: #efff59;
 }
 
 .legal-consent .button:disabled {
