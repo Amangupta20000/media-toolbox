@@ -290,7 +290,7 @@ test("PDF editor saves to the device in place without opening the export result 
   assert.match(toast, /toast-progress-line/);
   assert.match(styles, /\.toast \{[^}]*left: 50%;[^}]*bottom: 24px/);
   assert.match(styles, /\.toast-progress-line \{[^}]*animation: toast-progress-shrink linear forwards/);
-  assert.match(styles, /\.app-shell \.pdf-save-toast-success \{[^}]*background: #9ed6bd/);
+  assert.match(styles, /\.app-shell \.pdf-save-toast-success \{[^}]*background: #2e7d32/);
   assert.match(styles, /\.app-shell \.pdf-save-toast-error \{[^}]*background: #7c332a/);
   assert.match(styles, /\.pdf-retention-name/);
   assert.doesNotMatch(styles, /\.pdf-more-tools-bottom/);

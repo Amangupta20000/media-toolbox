@@ -12012,19 +12012,19 @@ html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-s
 }
 
 .app-shell .pdf-save-toast-success {
-  color: #173126 !important;
-  background: #9ed6bd !important;
-  border-color: #c1f2d8 !important;
+  color: #fff !important;
+  background: #2e7d32 !important;
+  border-color: #66bb6a !important;
 }
 
-.app-shell .pdf-save-toast-success .toast-content > svg { color: #173126 !important; }
+.app-shell .pdf-save-toast-success .toast-content > svg { color: #fff !important; }
 .app-shell .pdf-save-toast-error {
   color: #fff4ef !important;
   background: #7c332a !important;
   border-color: #f0a083 !important;
 }
 .app-shell .pdf-save-toast-error .toast-content > svg { color: #fff4ef !important; }
-.app-shell .pdf-save-toast-success .toast-progress { background: rgba(23, 49, 38, .22); }
+.app-shell .pdf-save-toast-success .toast-progress { background: rgba(255, 255, 255, .28); }
 .app-shell .pdf-save-toast-error .toast-progress { background: rgba(255, 244, 239, .28); }
 .app-shell .pdf-save-toast .toast-dismiss { color: currentColor !important; }
 
