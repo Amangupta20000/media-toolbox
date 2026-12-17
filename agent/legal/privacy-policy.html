@@ -11,9 +11,9 @@
     <p><strong>Last updated: 12 September 2026</strong></p>
     <div class="notice">This policy explains how the NativeMedia Agent desktop app handles information when you use local processing.</div>
     <h2>Local processing</h2>
-    <p>Files selected for Local Agent processing stay on the computer running the agent. The agent stores source files and temporary processing files in its local application-data directory while a job is running. Temporary files are cleaned up according to the job retention setting.</p>
+    <p>Files selected for Local Agent processing stay on the computer running the agent. The agent stores source files and temporary processing files in its local application-data directory while a job is running. Completed results are saved in the local Results folder and temporary job files are cleaned up according to the agent's cleanup behavior.</p>
     <h2>Results and history</h2>
-    <p>If you choose to keep a result, the final file and the related job metadata remain in the agent's local Results folder until you delete them. If you choose delete-after-download, the source, intermediate files, output, and metadata are removed according to the agent's cleanup behavior.</p>
+    <p>Completed Local Agent results and related job metadata remain in the local Results folder until you delete them from History. Source files and intermediate processing files are removed according to the agent's cleanup behavior.</p>
     <h2>Browser connection</h2>
     <p>The website communicates with the Local Agent through a loopback connection on this device. The agent uses short-lived browser session tokens and trusted website origins. Admin passwords and activation codes are handled by the desktop agent and are not sent to the website.</p>
     <h2>Information we do not collect</h2>

@@ -2751,9 +2751,6 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .history-preview-body { background: #101513; }
 [data-theme="dark"] .history-preview-pdf { border-color: #6e6045; }
 [data-theme="dark"] .history-modal-delete { color: #f0abab; background: #3b252c; border-color: #70434b; }
-.keep-result-slot { min-height: 29px; margin-top: 15px; }
-.keep-result-check { display: flex; align-items: center; gap: 8px; min-height: 29px; color: #9ed6bd; font-size: 12px; font-weight: 650; }
-.keep-result-check input { accent-color: var(--teal); }
 .pdf-retention-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 24px; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .pdf-retention-name { min-width: 0; flex: 1 1 320px; }
 .pdf-retention-name .result-filename-field { margin: 12px 0; }
@@ -8918,7 +8915,6 @@ body { font-size: 14px; }
   .action-copy p,
   .info-note,
   .limit-row,
-  .keep-result-check,
   .tool-seo-content p,
   .tool-seo-content li,
   .tool-faq-content p,

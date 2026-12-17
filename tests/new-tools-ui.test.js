@@ -31,6 +31,7 @@ test("non-PDF media tools opt into the scoped Design 2 surface", async () => {
 
 test("local tools keep their processing behavior while the approval surface is focused", async () => {
   const page = await read("components/local-processing-tool-page.jsx");
+  const svgPage = await read("components/svg-to-png-tool.jsx");
   const processingClient = await read("components/processing-client.js");
   const seo = await read("lib/tool-seo-content.js");
   const processing = await read("components/processing-options.jsx");
@@ -50,7 +51,11 @@ test("local tools keep their processing behavior while the approval surface is f
   assert.equal(metadataForPathname("/pdf-to-images").noIndex, undefined);
   assert.match(page, /ToolHistory tool=\{tool\}/);
   assert.match(page, /ToolFaqContent pathname=\{\"\/\" \+ tool\}/);
-  assert.match(page, /Keep final result on this device/);
+  assert.doesNotMatch(page, /Keep final result on this device|keep-result-slot|keep-result-check/);
+  assert.match(page, /form\.append\("retention", "keep"\)/);
+  assert.match(page, /form\.append\("historyStatus", "saved"\)/);
+  assert.match(svgPage, /processingMode === "local" \? "keep" : "delete"/);
+  assert.match(svgPage, /form\.append\("historyStatus", "saved"\)/);
   assert.match(page, /media-toolbox-active-job/);
   assert.match(page, /Restoring the job after this page was reloaded/);
   assert.match(page, /deleteProcessingJob\(jobMode, jobId\)/);

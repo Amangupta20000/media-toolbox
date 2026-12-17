@@ -18,11 +18,12 @@ test("initial tool layout reserves async processing and capability geometry", as
   assert.match(seoHead, /<meta name="viewport" content="width=device-width, initial-scale=1" \/>/);
   assert.match(processingMode, /const modes = \["local", \.\.\.\(browserAvailable \? \["browser"\] : \[\]\), \.\.\.\(serverAvailable \? \["server"\] : \[\]\)\];/);
   assert.match(processingMode, /className="processing-location-widget__help" aria-live="polite"/);
-  assert.match(toolPage, /className=\{`keep-result-slot \$\{processingMode === "local" \? "visible" : ""\}`\}/);
+  assert.doesNotMatch(toolPage, /keep-result-slot|keep-result-check|Keep final result on this device/);
+  assert.match(toolPage, /form\.append\("retention", "keep"\)/);
   assert.match(styles, /\.capability-strip \{[^}]*height: 39px[^}]*overflow: hidden/);
   assert.match(styles, /\.processing-location-widget__options \{[^}]*grid-template-columns: repeat\(auto-fit/);
   assert.match(styles, /\.processing-location-widget__help \{[^}]*min-height: 42px/);
-  assert.match(styles, /\.keep-result-slot \{[^}]*min-height: 29px/);
+  assert.doesNotMatch(styles, /keep-result-slot|keep-result-check/);
 });
 
 test("mobile layout uses one shared content gutter without nested width subtraction", async () => {

@@ -17,7 +17,7 @@ export default function PrivacyPolicyPage() {
       <p>The website offers Browser mode, Local agent mode, and, where a deployment explicitly makes it available, Server mode. The information handled depends on the mode you choose:</p>
       <ul>
         <li><strong>Browser mode:</strong> Supported image, SVG, PDF editor, PDF text editor, and PDF compression work runs in your browser. The selected files and temporary results stay in browser memory and are not uploaded by Browser mode. You choose when to download a result.</li>
-        <li><strong>Local agent mode:</strong> The Local agent runs supported processing on your connected macOS, Windows, or Linux desktop. Source files and generated results stay on that device; a result is retained there only when you choose to keep it.</li>
+        <li><strong>Local agent mode:</strong> The Local agent runs supported processing on your connected macOS, Windows, or Linux desktop. Source files and generated results stay on that device, and completed Local-agent results are retained in History on that device.</li>
         <li><strong>Server mode:</strong> If a deployment shows Server mode as available, selected files are sent to its configured processing server for the requested job. That deployment may temporarily retain files, previews, and job records for processing, security, support, and cleanup according to its configuration.</li>
       </ul>
 
@@ -45,7 +45,7 @@ export default function PrivacyPolicyPage() {
       <p>Subject to applicable law, you may withdraw analytics consent at any time through Manage privacy choices. You may also contact <a href="mailto:a20000.gupta@gmail.com">a20000.gupta@gmail.com</a> to ask about processing of your personal data, request correction or erasure where applicable, or raise a privacy grievance. We will follow the complaint and response process applicable to the relevant service and deployment.</p>
 
       <h2>Your choices</h2>
-      <p>You can use Browser mode when available, connect the Local agent on a supported macOS, Windows, or Linux desktop, choose whether to retain generated results, remove local history, reject or withdraw analytics consent, manage advertising preferences, and stop using the website. For questions about a specific deployment, contact its operator.</p>
+      <p>You can use Browser mode when available, connect the Local agent on a supported macOS, Windows, or Linux desktop, remove Local-agent results from History, reject or withdraw analytics consent, manage advertising preferences, and stop using the website. For questions about a specific deployment, contact its operator.</p>
     </article></Design2Page>
   </AppShell>;
 }
