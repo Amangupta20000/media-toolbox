@@ -13,6 +13,7 @@ import { pdfCompressionSettings, rasterizeImageHeavyPdf, recompressPdfImages } f
 import { renderPdfToImageArchive } from "../lib/pdf-to-images.js";
 import { rotatedImageDrawPlacement } from "../lib/pdf-image-placement.js";
 import { layoutPdfTextRuns, textBoxColor, textBoxDrawPlacement, textBoxFontDefinition, textBoxFontName, textBoxTextRuns } from "../lib/pdf-text-box.js";
+import { readBundledPdfFont } from "../lib/pdf-font-assets.js";
 import { safePdfOutputFilename, validateMediaSourceUrl } from "../lib/job-intake.js";
 
 let sharpPromise;
@@ -30,7 +31,7 @@ async function embedTextBoxFont(pdf, textBox) {
   }
   let bytes = bundledFontBytes.get(fontName);
   if (!bytes) {
-    bytes = await fsp.readFile(path.join(process.cwd(), "public", "fonts", fontName));
+    bytes = await readBundledPdfFont(fontName);
     bundledFontBytes.set(fontName, bytes);
   }
   return pdf.embedFont(bytes);

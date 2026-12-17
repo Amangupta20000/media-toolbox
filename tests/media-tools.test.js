@@ -858,25 +858,31 @@ test("PDF editor accepts text boxes outside the page and clips them at export", 
 test("PDF editor embeds bundled text-box fonts as searchable PDF text", async () => {
   const jobDir = path.join(testRoot, "pdf-bundled-font-job");
   await fs.mkdir(jobDir, { recursive: true });
-  const intakeResult = await createJobFromMultipart({
-    id: crypto.randomUUID(),
-    jobDir,
-    fields: {
-      tool: "pdf-editor",
-      operations: JSON.stringify([{ kind: "blank", width: 420, height: 560, rotation: 0, images: [], textBoxes: [{ id: "title", text: "Roboto export", x: 40, y: 80, width: 220, height: 48, fontSize: 18, fontFamily: "Helvetica", bold: false, italic: false, underline: false, color: "#d8b46f", backgroundColor: "transparent", runs: [{ start: 0, end: 6, fontFamily: "Roboto", fontSize: 18, bold: true, italic: false, underline: false, color: "#d8b46f", backgroundColor: "transparent" }] }] }]),
-    },
-    files: [],
-  });
-  const job = db.getJob(intakeResult.ids[0]);
-  await worker.processJob(job);
+  const originalCwd = process.cwd();
+  process.chdir(testRoot);
+  try {
+    const intakeResult = await createJobFromMultipart({
+      id: crypto.randomUUID(),
+      jobDir,
+      fields: {
+        tool: "pdf-editor",
+        operations: JSON.stringify([{ kind: "blank", width: 420, height: 560, rotation: 0, images: [], textBoxes: [{ id: "title", text: "Roboto export", x: 40, y: 80, width: 220, height: 48, fontSize: 18, fontFamily: "Roboto", bold: false, italic: false, underline: false, color: "#d8b46f", backgroundColor: "transparent" }] }]),
+      },
+      files: [],
+    });
+    const job = db.getJob(intakeResult.ids[0]);
+    await worker.processJob(job);
 
-  const completed = db.getJob(job.id);
-  const result = JSON.parse(completed.result_json);
-  const document = await getDocument({ data: new Uint8Array(await fs.readFile(result.path)), disableWorker: true }).promise;
-  const content = await document.getPage(1).then((page) => page.getTextContent({ disableCombineTextItems: true }));
-  const extractedText = content.items.map((item) => item.str).join("");
-  assert.equal(completed.status, "completed");
-  assert.match(extractedText, /Roboto\s+export/);
+    const completed = db.getJob(job.id);
+    const result = JSON.parse(completed.result_json);
+    const document = await getDocument({ data: new Uint8Array(await fs.readFile(result.path)), disableWorker: true }).promise;
+    const content = await document.getPage(1).then((page) => page.getTextContent({ disableCombineTextItems: true }));
+    const extractedText = content.items.map((item) => item.str).join("");
+    assert.equal(completed.status, "completed");
+    assert.match(extractedText, /Roboto\s+export/);
+  } finally {
+    process.chdir(originalCwd);
+  }
 });
 
 test("PDF editor embeds multiple images on one blank page", async (t) => {
