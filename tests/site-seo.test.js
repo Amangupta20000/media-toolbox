@@ -92,7 +92,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(topbar, /<header className="topbar"[^>]*>[\s\S]*<\/header>/);
   assert.match(styles, /\.home-page-shell \.topbar \{ position: relative; z-index: 30;/);
   assert.match(topbar, /<div className="brand-copy"><span>NativeMedia<\/span><strong>Agent<\/strong><\/div>/);
-  assert.match(shell, /PRODUCT_TAGLINE/);
+  assert.doesNotMatch(shell, /PRODUCT_TAGLINE/);
   assert.doesNotMatch(shell, /theme-toggle|savedTheme|toggleTheme/);
   assert.match(footer, /href="\/privacy" title="Privacy Policy"/);
   assert.match(footer, /href="\/terms" title="Terms and Conditions"/);

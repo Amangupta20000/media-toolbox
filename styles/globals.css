@@ -11942,6 +11942,33 @@ html body .app-shell :is(
   }
 }
 
+/* Final shared-state guard: the selected option must look identical on every
+   tool, including when the browser marks the selected Local agent button as
+   disabled while it is still checking or reconnecting. */
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected,
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected:hover,
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected:focus-visible,
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected:disabled {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  background: #efff59 !important;
+  background-color: #efff59 !important;
+  border-color: #efff59 !important;
+  box-shadow: 0 0 0 2px rgba(239, 255, 89, .14), 0 10px 24px rgba(0, 0, 0, .18) !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected > svg,
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected > span,
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected > span strong,
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected > span small,
+.processing-location-widget[data-component="processing-location"] .processing-location-widget__option.is-selected > em {
+  color: #20271c !important;
+  -webkit-text-fill-color: #20271c !important;
+  opacity: 1 !important;
+}
+
 /* PDF text editor hit areas must not paint over the document text.  The
    Design 2 public-button fallback is intentionally broad and also matches
    these empty button overlays, which made every selectable text run look

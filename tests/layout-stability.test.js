@@ -614,6 +614,7 @@ test("all public processing-location cards share the readable Design 2 selected 
   }
   assert.match(styles, /ProcessingMode owns the processing-location widget completely[\s\S]*?\.processing-location-widget \{/);
   assert.match(styles, /\.processing-location-widget__option\.is-selected,[\s\S]*?background: #efff59 !important;[\s\S]*?opacity: 1 !important;/);
+  assert.match(styles, /\.processing-location-widget\[data-component="processing-location"\] \.processing-location-widget__option\.is-selected,[\s\S]*?background-color: #efff59 !important;[\s\S]*?filter: none !important;/);
   assert.match(styles, /\.processing-location-widget__option\.is-selected > svg,[\s\S]*?color: #20271c !important;[\s\S]*?-webkit-text-fill-color: #20271c !important;/);
   assert.match(styles, /\.processing-location-widget__option\.is-unavailable:not\(\.is-selected\) \{[\s\S]*?opacity: \.58;/);
   assert.match(styles, /\.processing-location-widget__option:not\(\.is-selected\):not\(:disabled\):hover,[\s\S]*?background: rgba\(216, 180, 111, \.16\)/);
