@@ -48,6 +48,7 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   assert.match(shell, /clearSelectionOutsidePage/);
   assert.match(styles, /\.pdf-image-visual-layer \{[^}]*overflow: hidden/);
   assert.match(styles, /\.pdf-image-controls-layer \{[^}]*overflow: visible/);
+  assert.match(styles, /\.pdf-image-controls-layer \.image-remove-handle,\s*\.pdf-image-controls-layer \.image-ratio-handle \{[^}]*pointer-events: auto/);
   assert.match(styles, /\.pdf-text-box-visual-layer \{[^}]*overflow: hidden/);
   assert.match(styles, /\.pdf-text-box-controls-layer \{[^}]*overflow: visible/);
   assert.match(styles, /\.pdf-text-box-controls-layer \.pdf-text-box-overlay \{[^}]*pointer-events: none/);

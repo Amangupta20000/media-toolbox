@@ -1425,6 +1425,8 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .pdf-image-controls-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; }
 .pdf-image-overlay-layer .pdf-image-overlay { pointer-events: auto; }
 .pdf-image-controls-layer .pdf-image-overlay { pointer-events: none; }
+.pdf-image-controls-layer .image-remove-handle,
+.pdf-image-controls-layer .image-ratio-handle { pointer-events: auto; }
 .pdf-image-overlay img { display: block; pointer-events: none; }
 .blank-page-mini { overflow: hidden; }
 .pdf-text-box-overlay-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; }
