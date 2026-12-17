@@ -265,7 +265,8 @@ test("PDF editor saves to the device in place without opening the export result 
   assert.match(shell, /className="secondary-button pdf-save-button"/);
   assert.match(toolSeoData, /⌘\/Ctrl\+S to save to the device/);
   assert.match(shell, /className="pdf-save-progress"/);
-  assert.match(shell, /className=\{saveNotice\.type === "success" \? "success-banner pdf-save-notice"/);
+  assert.match(shell, /import \{ Toast \} from "\.\/toast\.jsx"/);
+  assert.match(shell, /<Toast className=\{`pdf-save-toast \$\{saveNotice\.type === "success"/);
   assert.match(shell, /className="pdf-retention-name"[\s\S]*ResultFilenameField/);
   assert.doesNotMatch(shell, /pdf-editor-toolbar-name/);
   assert.match(shell, /className="pdf-more-tools"/);
@@ -281,7 +282,8 @@ test("PDF editor saves to the device in place without opening the export result 
   assert.match(retentionRow, /pdf-save-button/);
   assert.match(shell.slice(toolbarStart), /pdf-editor-toolbar-tools-only/);
   assert.match(styles, /\.pdf-save-progress \{/);
-  assert.match(styles, /\.pdf-save-notice \{/);
+  assert.match(styles, /\.app-shell \.pdf-save-toast \{/);
+  assert.match(styles, /\.toast \{/);
   assert.match(styles, /\.pdf-retention-name/);
   assert.doesNotMatch(styles, /\.pdf-more-tools-bottom/);
 });

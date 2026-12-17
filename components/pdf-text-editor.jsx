@@ -13,6 +13,7 @@ import { ToolFaqContent, ToolSeoContent } from "./tool-seo-content.jsx";
 import { ProcessingOptionsPanel } from "./processing-options.jsx";
 import { PdfResultPreview } from "./pdf-result-preview.jsx";
 import { DismissibleMessage } from "./dismissible-message.jsx";
+import { Toast } from "./toast.jsx";
 import { deleteProcessingJob, getProcessingJob, inspectPdfWithOcr, isProcessingLocationReady, preferredProcessingMode, processingCapabilities, probeProcessingLocations, uploadWithProgress } from "./processing-client.js";
 import { BROWSER_PDF_TEXT_EDITOR_MAX_BYTES, BROWSER_PDF_TEXT_EDITOR_MAX_PAGES, processBrowserPdfTextEdits } from "./browser-processing.js";
 import { applyRasterTextEdits, inferRasterTextAppearance } from "../lib/pdf-ocr-raster.js";
@@ -1906,7 +1907,7 @@ export function PdfTextEditor() {
             </>
           )}
           {saveJob && <div className="pdf-save-progress" role="status" aria-live="polite"><LoaderCircle className="spin" size={16} /><span>{saveJob.message || "Saving the current PDF to this device…"}</span></div>}
-          {saveNotice && <DismissibleMessage className={saveNotice.type === "success" ? "success-banner pdf-save-notice" : "error-banner pdf-save-notice"} resetKey={saveNotice.message}>{saveNotice.type === "success" ? <CheckCircle2 size={17} /> : <AlertTriangle size={18} />}<span>{saveNotice.message}</span></DismissibleMessage>}
+          {saveNotice && <Toast className={`pdf-save-toast ${saveNotice.type === "success" ? "pdf-save-toast-success" : "pdf-save-toast-error"}`} toastKey={saveNotice.message} role={saveNotice.type === "error" ? "alert" : "status"}>{saveNotice.type === "success" ? <CheckCircle2 size={17} /> : <AlertTriangle size={18} />}<span>{saveNotice.message}</span></Toast>}
           {error && <DismissibleMessage className="error-banner" resetKey={error}><AlertTriangle size={17} /><span>{error}</span>{processingMode === "browser" && error.includes("Local agent") && <button className="secondary-button error-banner-action" type="button" onClick={useLocalAgent}>Use Local agent</button>}</DismissibleMessage>}
           {!job && <div className="trust-row"><div><FileText size={16} /> {ocrDetected && !nativePages ? "OCR regions are visual reconstructions" : ocrDetected ? "Native text stays searchable" : "Searchable text stays searchable"}</div><div><ShieldCheck size={16} /> {ocrDetected ? "Original untouched pages stay unchanged" : "No rasterization or white masking"}</div><div><Pencil size={16} /> Longer text may overflow</div></div>}
           <ToolSeoContent pathname="/pdf-text-editor" showResponsiveAd={!Boolean(job?.status === "completed" && job.result)} />

@@ -1181,6 +1181,12 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .message-dismiss { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; margin: -3px -4px -3px auto; padding: 0; color: currentColor; background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
 .message-dismiss:hover { background: rgba(0,0,0,.08); border-color: currentColor; }
 .message-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.toast { position: fixed; z-index: 120; display: flex; align-items: center; gap: 10px; width: min(620px, calc(100vw - 36px)); padding: 14px 16px; border: 1px solid; border-radius: 14px; box-shadow: 0 18px 42px rgba(0, 0, 0, .3); font-size: 12px; font-weight: 700; line-height: 1.45; }
+.toast > span { min-width: 0; flex: 1 1 auto; }
+.toast > svg { flex: 0 0 auto; }
+.toast-dismiss { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -3px -5px -3px auto; padding: 0; color: currentColor; background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.toast-dismiss:hover { background: rgba(255, 255, 255, .12); border-color: currentColor; }
+.toast-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .trust-row { display: flex; gap: 25px; margin: 23px 0 24px; color: #d8b46f; font-size: 10px; font-weight: 650; }
 .trust-row div { display: flex; align-items: center; gap: 6px; }
 .trust-row svg { color: #9ed6bd; }
@@ -11970,4 +11976,32 @@ html body .app-shell.design2-public-shell.pdf-editor-page-shell .pdf-text-page-s
   border: 2px solid #ebfa56 !important;
   border-color: #ebfa56 !important;
   box-shadow: 0 0 0 2px rgba(235, 250, 86, .16) !important;
+}
+
+/* Save confirmations are transient notifications, not content rows. Keep
+   them above the editor without allowing them to change the document layout. */
+.app-shell .pdf-save-toast {
+  top: 124px;
+  right: max(18px, 3.5vw);
+  color: #f4f0e7 !important;
+  background: rgba(34, 35, 31, .98) !important;
+  border-color: rgba(216, 180, 111, .72) !important;
+}
+
+.app-shell .pdf-save-toast-success > svg { color: #9ed6bd !important; }
+.app-shell .pdf-save-toast-error {
+  color: #f0b39c !important;
+  background: rgba(83, 36, 31, .98) !important;
+  border-color: rgba(232, 144, 113, .72) !important;
+}
+.app-shell .pdf-save-toast-error > svg { color: #f0b39c !important; }
+.app-shell .pdf-save-toast .toast-dismiss { color: #d0cbbf !important; }
+
+@media (max-width: 680px) {
+  .app-shell .pdf-save-toast {
+    top: 88px;
+    right: 18px;
+    left: 18px;
+    width: auto;
+  }
 }

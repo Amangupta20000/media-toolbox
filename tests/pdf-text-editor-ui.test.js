@@ -164,7 +164,8 @@ test("PDF text editor supports constrained browser replacement and identity-chec
   assert.match(shell, /setSaveJob\(\{ id, status: "queued"/);
   assert.match(shell, /without leaving the editor/);
   assert.match(shell, /className="pdf-save-progress"/);
-  assert.match(shell, /className=\{saveNotice\.type === "success" \? "success-banner pdf-save-notice"/);
+  assert.match(shell, /import \{ Toast \} from "\.\/toast\.jsx"/);
+  assert.match(shell, /<Toast className=\{`pdf-save-toast \$\{saveNotice\.type === "success"/);
   assert.match(shell, /if \(key === "s"\)/);
   assert.match(shell, /Save to device/);
   assert.ok(shell.indexOf('className="pdf-text-retention-row"') < shell.indexOf('className="pdf-text-toolbar"'), "the saved-file row should precede the PDF text tools row");
