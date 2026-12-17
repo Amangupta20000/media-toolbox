@@ -23,6 +23,7 @@ import { graphemeCount } from "../lib/text-metrics.js";
 import { takeHistoryEdit } from "./history-edit.js";
 import { fontFamilyFromPdfName, hasTextFormat, normalizeTextFormat, scaleTextFormat, textFormatDefaults } from "../lib/pdf-text-format.js";
 import { PDF_TEXT_BOX_FONTS } from "../lib/pdf-text-box.js";
+import { defaultPdfEditFilename } from "../lib/pdf-filenames.js";
 import { buildPreviewOffsets, calculatePreviewPageLayout, estimatePreviewPageCardHeight, previewIndexAtOffset, previewViewportLimits } from "../lib/pdf-preview-layout.js";
 import { stepPreviewZoom } from "../lib/preview-zoom.js";
 import { pushAnalyticsEvent } from "../lib/analytics.js";
@@ -1340,7 +1341,7 @@ export function PdfTextEditor() {
       if (timer) window.clearTimeout(timer);
     };
   }, [saveJob?.id]);
-  const defaultResultFilename = useMemo(() => source?.name ? `${filenameStem(source.name)}_edited.pdf` : "edited.pdf", [source?.name]);
+  const defaultResultFilename = useMemo(() => source?.name ? defaultPdfEditFilename(source.name) : "edited.pdf", [source?.name]);
   useEffect(() => {
     if (!resultFilenameTouchedRef.current) setResultFilenameStem(filenameStem(defaultResultFilename));
   }, [defaultResultFilename]);

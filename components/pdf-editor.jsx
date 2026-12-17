@@ -20,6 +20,7 @@ import { deleteProcessingJob, getProcessingJob, isProcessingLocationReady, prefe
 import { MAX_PDF_COUNT, MAX_PDF_TOTAL_BYTES } from "../lib/pdf-limits.js";
 import { normalizeImageRotation, rotatedImageDrawPlacement } from "../lib/pdf-image-placement.js";
 import { assembleBrowserPdf, BROWSER_PDF_FIDELITY_WARNING } from "../lib/pdf-browser-editor.js";
+import { defaultPdfEditFilename } from "../lib/pdf-filenames.js";
 import { calculatePreviewPageLayout, previewViewportLimits } from "../lib/pdf-preview-layout.js";
 import { stepPreviewZoom } from "../lib/preview-zoom.js";
 import { DEFAULT_PDF_TEXT_BOX_FONT_SIZE, PDF_TEXT_BOX_FONTS, textBoxCssFontFamily, textBoxTextRuns } from "../lib/pdf-text-box.js";
@@ -662,7 +663,7 @@ async function exportPdfInBrowser(pdfFiles, pages, sourceDocuments, onProgress) 
   const blob = new Blob([assembled.bytes], { type: "application/pdf" });
   const downloadUrl = URL.createObjectURL(blob);
   const filename = pdfFiles.length === 1
-    ? `${pdfFiles[0].name.replace(/\.pdf$/i, "")}_edited.pdf`
+    ? defaultPdfEditFilename(pdfFiles[0].name)
     : pdfFiles.length > 1 ? "merged_edited.pdf" : "blank_pages_edited.pdf";
   return { filename, bytes: assembled.bytes.byteLength, pageCount: pages.length, nativePageCount: assembled.nativePageCount, fallbackPageCount: assembled.fallbackPageCount, fallbackPages: assembled.fallbackPages, method: assembled.method, warnings: assembled.warnings, fidelityWarning: assembled.warnings.includes(BROWSER_PDF_FIDELITY_WARNING), downloadUrl, previewUrl: downloadUrl, previewImages, previewError };
 }
@@ -854,7 +855,7 @@ export function PdfEditor() {
   }, [saveJob?.id]);
 
   const defaultResultFilename = useMemo(() => {
-    if (pdfFiles.length === 1) return `${filenameStem(pdfFiles[0]?.name)}_edited.pdf`;
+    if (pdfFiles.length === 1) return defaultPdfEditFilename(pdfFiles[0]?.name);
     return pdfFiles.length > 1 ? "merged_edited.pdf" : "blank_pages_edited.pdf";
   }, [pdfFiles]);
 

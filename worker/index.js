@@ -15,6 +15,7 @@ import { rotatedImageDrawPlacement } from "../lib/pdf-image-placement.js";
 import { layoutPdfTextRuns, textBoxColor, textBoxDrawPlacement, textBoxFontDefinition, textBoxFontName, textBoxTextRuns } from "../lib/pdf-text-box.js";
 import { readBundledPdfFont } from "../lib/pdf-font-assets.js";
 import { safePdfOutputFilename, validateMediaSourceUrl } from "../lib/job-intake.js";
+import { pdfEditBaseStem } from "../lib/pdf-filenames.js";
 import { PDF_EDITOR_OBJECT_MARKER, attachEditablePdfProject, createEditableProject } from "../lib/pdf-editor-project.js";
 
 let sharpPromise;
@@ -879,7 +880,7 @@ async function processPdfEditor(job) {
 
   update(job.id, 90, "Writing PDF", "Saving the new merged PDF.");
   if (editableProject) attachEditablePdfProject(outputDocument, editableProject, editableAssets);
-  const outputStem = manifest.pdfs.length === 1 ? stem(manifest.pdfs[0].name) : manifest.pdfs.length > 1 ? "merged" : "blank_pages";
+  const outputStem = manifest.pdfs.length === 1 ? stem(pdfEditBaseStem(manifest.pdfs[0].name)) : manifest.pdfs.length > 1 ? "merged" : "blank_pages";
   const outputName = safePdfOutputFilename(manifest.outputFilename, `${outputStem}_edited.pdf`);
   const outputPath = path.join(path.dirname(job.source_path), outputName);
   await fsp.writeFile(outputPath, await outputDocument.save());
@@ -1253,7 +1254,7 @@ async function processPdfTextEditor(job) {
     edited = await applyPdfTextEdits(input, nativeEdits, { sourceHash: options.sourceHash, password: Boolean(options.passwordProvided), onProgress: reportReadProgress });
   }
   update(job.id, 82, "Writing PDF", isOcr ? "Rebuilding only the edited OCR page regions." : "Replacing the selected text operators without rasterizing the document.", edited.warnings);
-  const outputName = safePdfOutputFilename(options.outputFilename, `${stem(job.source_name)}_${isOcr ? "ocr_text" : "text"}_edited.pdf`);
+  const outputName = safePdfOutputFilename(options.outputFilename, `${stem(pdfEditBaseStem(job.source_name))}_${isOcr ? "ocr_text" : "text"}_edited.pdf`);
   const outputPath = path.join(path.dirname(job.source_path), outputName);
   await fsp.writeFile(outputPath, edited.bytes);
   let outputDocument;
