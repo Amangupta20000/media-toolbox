@@ -1858,6 +1858,17 @@ export function PdfEditor() {
     updatePage(pageId, { textBoxes: getPageTextBoxes(page).filter((textBox) => textBox.id !== textBoxId) });
   };
 
+  const removeSelectedObject = () => {
+    const object = selectedObject;
+    if (!object?.pageId || !object.id || !["image", "textBox"].includes(object.type)) return false;
+    const page = pagesRef.current.find((item) => item.id === object.pageId);
+    if (!page) return false;
+    if (object.type === "image") removeImage(object.pageId, object.id);
+    else removeTextBox(object.pageId, object.id);
+    setSelectedObject(null);
+    return true;
+  };
+
   const reset = () => {
     if (job && jobMode !== "browser" && (job.status === "queued" || job.status === "processing")) deleteProcessingJob(jobMode, job.id).catch(() => undefined);
     if (saveJob && (saveJob.status === "queued" || saveJob.status === "processing")) deleteProcessingJob("local", saveJob.id).catch(() => undefined);
@@ -2052,6 +2063,11 @@ export function PdfEditor() {
         return;
       }
       if (event.key === "Delete" || event.key === "Backspace") {
+        const canDeleteSelectedObject = selectedObject?.type === "image" || (selectedObject?.type === "textBox" && !contentEditableTarget);
+        if (canDeleteSelectedObject && removeSelectedObject()) {
+          event.preventDefault();
+          return;
+        }
         if (!selectedPage) return;
         event.preventDefault();
         deletePage(selectedPage.id);

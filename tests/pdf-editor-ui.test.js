@@ -60,6 +60,9 @@ test("PDF editor renders full previews at high resolution while keeping thumbnai
   assert.match(shell, /selectedImageId/);
   assert.match(shell, /selectedTextBoxId/);
   assert.match(shell, /selectedObject\?\.pageId === page\.id/);
+  assert.match(shell, /const removeSelectedObject = \(\) =>/);
+  assert.match(shell, /selectedObject\?\.type === "image" \|\| \(selectedObject\?\.type === "textBox" && !contentEditableTarget\)/);
+  assert.match(shell, /if \(canDeleteSelectedObject && removeSelectedObject\(\)\)/);
   assert.match(shell, /objectClipboardRef/);
   assert.match(shell, /const copySelectedObject = \(\) =>/);
   assert.match(shell, /const pasteCopiedObject = \(\) =>/);
