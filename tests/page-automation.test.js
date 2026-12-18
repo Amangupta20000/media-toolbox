@@ -98,6 +98,21 @@ test("page automation publishes a partial report after each completed route", ()
   assert.equal(progress[0].completedRoute.path, "/");
 });
 
+test("protected routes are skipped when Admin credentials are omitted", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-protected-skip", dialog: {} });
+  runner.createWindow = async () => {};
+  runner.discoverRoutes = async () => ["/admin", "/license-admin"];
+  runner.runPage = async (_target, route) => ({ kind: "page", path: route, method: "GET", status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] });
+  runner.runFixtures = async () => [];
+  const report = { runId: "protected-skip", startedAt: "2026-12-18T00:00:00.000Z", finishedAt: null, targets: [], summary: null };
+  await runner.runTarget({ id: "production", baseUrl: "https://native-media-agent.vercel.app" }, {}, new AbortController().signal, () => {}, "protected-skip", report);
+  const protectedRoutes = report.targets[0].routes.filter((route) => ["/admin", "/license-admin"].includes(route.path));
+  assert.equal(protectedRoutes.length, 2);
+  assert.deepEqual(protectedRoutes.map((route) => route.status), ["skipped", "skipped"]);
+  assert.ok(protectedRoutes.every((route) => !route.errors.length));
+  assert.ok(protectedRoutes.every((route) => /credentials were not provided/i.test(route.skipReason)));
+});
+
 test("page automation keeps the browser hidden and cancels downloads", async () => {
   let options;
   let downloadHandler;
@@ -139,6 +154,29 @@ test("page automation treats intercepted installer downloads as successful route
   assert.equal(result.finalUrl, "https://github.com/example/NativeMedia-Agent.AppImage");
   assert.equal(result.assetName, "NativeMedia-Agent.AppImage");
   assert.equal(result.errors.length, 0);
+});
+
+test("installer download checks follow redirects with HEAD without downloading the asset", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-download-head", dialog: {} });
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (_url, options) => {
+    request = options;
+    return new Response(null, {
+      status: 200,
+      headers: { "content-disposition": "attachment; filename=NativeMedia-Agent-1.6.1-arm64.dmg" },
+    });
+  };
+  try {
+    const result = await runner.checkInstallerDownload({ id: "production", baseUrl: "https://native-media-agent.vercel.app" }, "/downloads/macos", new AbortController().signal);
+    assert.equal(request.method, "HEAD");
+    assert.equal(request.redirect, "follow");
+    assert.equal(result.status, undefined);
+    assert.equal(result.ok, true);
+    assert.equal(result.assetName, "nativemedia-agent-1.6.1-arm64.dmg");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("production media fixtures are skipped when the worker is unavailable", async () => {

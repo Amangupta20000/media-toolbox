@@ -12,6 +12,7 @@ const INSTALLER_DOWNLOAD_ROUTES = Object.freeze({
   "/downloads/windows": { platform: "windows", extension: ".exe" },
   "/downloads/linux": { platform: "linux", extension: ".appimage" },
 });
+const PROTECTED_PAGE_ROUTES = new Set(["/admin", "/license-admin"]);
 
 // This list intentionally includes the noindex/deferred routes as well as the
 // indexable routes. The sitemap is merged at runtime so a newly published
@@ -529,7 +530,8 @@ class PageAutomationRunner {
 
   async loginAdmin(username, password) {
     const window = this.window;
-    if (!window || !username || !password) return { ok: false, message: "Admin credentials are required to check protected routes." };
+    if (!username || !password) return { ok: false, skipped: true, message: "Skipped protected routes because Admin credentials were not provided." };
+    if (!window) return { ok: false, message: "The automation browser is unavailable." };
     const values = JSON.stringify({ username: String(username), password: String(password) });
     try {
       const result = await window.webContents.executeJavaScript(`(async()=>{const values=${values};const form=document.querySelector("form.admin-login-form, form");const inputs=[...document.querySelectorAll('input')];const user=inputs.find((input)=>input.autocomplete==="username")||inputs.find((input)=>input.type!=="password");const pass=inputs.find((input)=>input.type==="password");if(!form||!user||!pass)return {ok:false,message:"The Admin login form was not found."};const set=(input,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;setter?.call(input,value);input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));};set(user,values.username);set(pass,values.password);form.requestSubmit();await new Promise((resolve)=>setTimeout(resolve,1800));const text=document.body?.innerText||"";return {ok:!(/incorrect|login failed|sign in/i.test(text)&&/admin/i.test(text)),message:text.slice(0,1000)};})()`, true);
@@ -562,6 +564,7 @@ class PageAutomationRunner {
     const routes = await this.discoverRoutes(target.baseUrl, signal);
     this.emit(progress, { runId, target: target.id, phase: "pages", current: 0, total: routes.length + API_CHECKS.length });
     let adminLogin = null;
+    const hasAdminCredentials = Boolean(String(config.username || "").trim() && String(config.password || "").trim());
     for (const [index, route] of routes.entries()) {
       if (signal.aborted) break;
       let page;
@@ -571,13 +574,17 @@ class PageAutomationRunner {
         if (signal.aborted) break;
         page = { kind: "page", path: route, method: "GET", status: "failed", httpStatus: 0, durationMs: 0, errors: [{ category: "navigation", message: sanitize(error.message || "The page could not be checked.") }], warnings: [] };
       }
-      this.publishRoute(report, target, result, page, progress, runId, "page", index + 1, routes.length + API_CHECKS.length + 13);
-      if (route === "/admin") {
+      if (PROTECTED_PAGE_ROUTES.has(route) && !hasAdminCredentials) {
+        if (!page.errors.length) page.status = "skipped";
+        page.skipReason = "Skipped protected route because Admin credentials were not provided.";
+      }
+      if (route === "/admin" && hasAdminCredentials) {
         adminLogin = await this.loginAdmin(config.username, config.password);
         if (!adminLogin.ok) page.errors.push({ category: "authentication", message: sanitize(adminLogin.message) });
-        if (!adminLogin.ok && page.status === "passed") page.status = "failed";
-        if (!adminLogin.ok) this.publishSnapshot(report, target, page, progress, runId, "authentication", index + 1, routes.length + API_CHECKS.length + 13);
+        if (!adminLogin.ok && adminLogin.skipped && !page.errors.length) page.status = "skipped";
+        else if (!adminLogin.ok && page.status === "passed") page.status = "failed";
       }
+      this.publishRoute(report, target, result, page, progress, runId, "page", index + 1, routes.length + API_CHECKS.length + 13);
     }
     for (const [index, check] of API_CHECKS.entries()) {
       if (signal.aborted) break;
@@ -633,19 +640,32 @@ class PageAutomationRunner {
     const installer = installerDownloadForRoute(route);
     if (!installer) throw new Error(`Unsupported installer route ${route}.`);
     const requestedUrl = urlFor(target.baseUrl, route);
-    const response = await fetch(requestedUrl, {
-      cache: "no-store",
-      redirect: "follow",
-      headers: { Accept: "application/octet-stream, application/x-apple-diskimage, application/vnd.microsoft.portable-executable, */*" },
-      signal,
-    });
-    const finalUrl = response.url || requestedUrl;
-    const safeFinalUrl = safeDownloadUrl(finalUrl);
-    const assetName = installerAssetName(response, finalUrl).toLowerCase();
-    try { await response.body?.cancel?.(); } catch { /* the headers are enough for this check */ }
-    if (!response.ok) return { ok: false, httpStatus: response.status, finalUrl: safeFinalUrl, message: `The ${installer.platform} installer route returned HTTP ${response.status}.` };
-    if (!assetName.endsWith(installer.extension)) return { ok: false, httpStatus: response.status, finalUrl: safeFinalUrl, message: `The ${installer.platform} installer route did not resolve to a ${installer.extension} asset.` };
-    return { ok: true, httpStatus: response.status, finalUrl: safeFinalUrl, assetName };
+    const timeoutController = new AbortController();
+    const abortRequest = () => timeoutController.abort();
+    const timeout = setTimeout(abortRequest, 15000);
+    signal?.addEventListener("abort", abortRequest, { once: true });
+    try {
+      const response = await fetch(requestedUrl, {
+        method: "HEAD",
+        cache: "no-store",
+        redirect: "follow",
+        headers: { Accept: "application/octet-stream, application/x-apple-diskimage, application/vnd.microsoft.portable-executable, */*" },
+        signal: timeoutController.signal,
+      });
+      const finalUrl = response.url || requestedUrl;
+      const safeFinalUrl = safeDownloadUrl(finalUrl);
+      const assetName = installerAssetName(response, finalUrl).toLowerCase();
+      if (!response.ok) return { ok: false, httpStatus: response.status, finalUrl: safeFinalUrl, message: `The ${installer.platform} installer route returned HTTP ${response.status}.` };
+      if (!assetName.endsWith(installer.extension)) return { ok: false, httpStatus: response.status, finalUrl: safeFinalUrl, message: `The ${installer.platform} installer route did not resolve to a ${installer.extension} asset.` };
+      return { ok: true, httpStatus: response.status, finalUrl: safeFinalUrl, assetName };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (timeoutController.signal.aborted) throw new Error(`The ${installer.platform} installer route did not respond within 15 seconds.`);
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abortRequest);
+    }
   }
 
   async runInstallerDownload(target, route, signal, index, total, progress, runId) {
