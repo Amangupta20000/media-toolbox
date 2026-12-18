@@ -439,6 +439,25 @@ test("server job cancellation removes queued jobs and marks active jobs canceled
   await fs.rm(activeDir, { recursive: true, force: true });
 });
 
+test("job status, preview, and download routes return 404 for invalid IDs", async () => {
+  const statusRoute = await import("../pages/api/jobs/[id]/index.js");
+  const previewRoute = await import("../pages/api/jobs/[id]/preview.js");
+  const downloadRoute = await import("../pages/api/jobs/[id]/download.js");
+  const request = { method: "GET", query: { id: "automation-missing" }, headers: {} };
+
+  const statusResponse = mockJsonResponse();
+  await statusRoute.default(request, statusResponse);
+  assert.equal(statusResponse.statusCode, 404);
+
+  const previewResponse = mockJsonResponse();
+  await previewRoute.default(request, previewResponse);
+  assert.equal(previewResponse.statusCode, 404);
+
+  const downloadResponse = mockJsonResponse();
+  downloadRoute.default(request, downloadResponse);
+  assert.equal(downloadResponse.statusCode, 404);
+});
+
 test("PDF editor reorders pages, creates a blank page with an image, and preserves the source", async (t) => {
   const sourcePath = path.join(testRoot, "single-source.pdf");
   await createPdf(sourcePath, "Single", [[300, 400], [500, 600]]);

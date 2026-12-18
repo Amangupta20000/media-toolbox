@@ -16,6 +16,19 @@ contextBridge.exposeInMainWorld("mediaToolboxAgent", {
   },
   runDiagnostics: () => ipcRenderer.invoke("agent:run-diagnostics"),
   openResultsFolder: () => ipcRenderer.invoke("agent:open-results-folder"),
+  startPageAutomation: (config) => ipcRenderer.invoke("agent:start-page-automation", config),
+  cancelPageAutomation: () => ipcRenderer.invoke("agent:cancel-page-automation"),
+  choosePageAutomationFolder: () => ipcRenderer.invoke("agent:choose-page-automation-folder"),
+  getPageAutomationState: () => ipcRenderer.invoke("agent:get-page-automation-state"),
+  getPageAutomationReports: () => ipcRenderer.invoke("agent:get-page-automation-reports"),
+  getPageAutomationComparison: () => ipcRenderer.invoke("agent:get-page-automation-comparison"),
+  getPageAutomationIssues: () => ipcRenderer.invoke("agent:get-page-automation-issues"),
+  deletePageAutomationIssues: (issueIds) => ipcRenderer.invoke("agent:delete-page-automation-issues", issueIds),
+  savePageAutomationReport: (report, destination) => ipcRenderer.invoke("agent:save-page-automation-report", report, destination),
+  onPageAutomationProgress: (callback) => {
+    if (typeof callback !== "function") return;
+    ipcRenderer.on("agent:page-automation-progress", (_event, value) => callback(value));
+  },
   getLicenseServerState: () => ipcRenderer.invoke("agent:get-license-server-state"),
   startLicenseServer: () => ipcRenderer.invoke("agent:start-license-server"),
   repairLicenseProxy: () => ipcRenderer.invoke("agent:repair-license-proxy"),

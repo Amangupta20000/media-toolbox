@@ -35,13 +35,32 @@ Start the development agent in a second terminal:
 npm run agent:dev
 ```
 
-Open `/local-agent`; when the agent is running it creates a browser session automatically for a trusted origin. Use the desktop dashboard to log in as Admin or activate a license. The packaged dashboard is a normal movable desktop window with native application menus; it also keeps a tray shortcut for background operation. To run the desktop agent in development, use:
+Open `/local-agent`; when the agent is running it creates a browser session automatically for a trusted origin. Use the desktop dashboard to log in as Admin or activate a license. The packaged dashboard is a normal movable desktop window with native application menus; it also keeps a tray shortcut for background operation.
+
+The desktop agent uses the profiles in `agent/build-config.cjs`. The `prod`
+profile keeps the released app identity and ports (`NativeMedia Agent`,
+4789/4788). The `dev` profile is isolated for side-by-side testing
+(`NativeMedia Agent Dev`, `com.mediatoolbox.agent.dev`, 4799/4798), including a
+separate Electron application identity and local data directory. Use these
+commands to run the desktop shell from source:
 
 ```bash
-npm run agent
+npm run agent:desktop:dev
+npm run agent:desktop:prod
 ```
 
-Build an installer for the current operating system with `npm run agent:package`. GitHub Actions builds macOS, Windows, and Linux installers on an `agent-v*` tag. Set `NEXT_PUBLIC_AGENT_RELEASES_URL` in the website environment to the repository's latest Releases page. The setup page links users to those installers.
+Build an installer for the current operating system with the production profile:
+
+```bash
+npm run agent:package:prod
+```
+
+For an isolated development installer, use `npm run agent:package:dev`. The
+selected profile is applied to the generated Electron metadata and runtime
+defaults before packaging; GitHub Actions continues to use the production
+profile by default. Set `NEXT_PUBLIC_AGENT_RELEASES_URL` in the website
+environment to the repository's latest Releases page. The setup page links
+users to those installers.
 
 Packaged agents check GitHub Releases shortly after startup and periodically while running. When a newer signed release is available, the desktop dashboard shows an **Agent update** notification. Click **Update now** to download it, then click **Restart and install** after the download completes. Automatic replacement is enabled for Developer ID-signed macOS builds and packaged Windows/Linux builds. Unsigned macOS builds show an **Open latest release** button instead; macOS cannot reliably validate automatic updates when each ad-hoc signature has a different executable hash. Development agents do not attempt release updates. The release workflow publishes updater metadata (`latest*.yml` and blockmaps) alongside the installers; this is handled by `.github/workflows/agent-release.yml`.
 

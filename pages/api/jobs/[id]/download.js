@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { getJob } from "../../../../lib/db.js";
+import { isValidJobId } from "../../../../lib/job-id.js";
 
 export const config = { api: { responseLimit: false } };
 
@@ -48,7 +49,12 @@ function contentType(filename) {
 }
 
 export default function handler(request, response) {
-  const job = getJob(request.query.id);
+  const id = String(request.query.id || "");
+  if (!isValidJobId(id)) {
+    response.status(404).json({ error: "Result is not available" });
+    return;
+  }
+  const job = getJob(id);
   if (!job || job.status !== "completed" || !job.result_json) {
     response.status(404).json({ error: "Result is not available" });
     return;

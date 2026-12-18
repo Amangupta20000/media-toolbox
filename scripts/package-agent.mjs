@@ -1,11 +1,35 @@
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const stagingDirectory = path.join(projectDirectory, ".agent-build");
 const scriptDirectory = path.join(projectDirectory, "scripts");
-const packageArguments = process.argv.slice(2);
+const require = createRequire(import.meta.url);
+const { resolveAgentBuildConfig } = require("../agent/build-config.cjs");
+
+function readArguments(argumentsList) {
+  const forwarded = [];
+  let mode = process.env.AGENT_BUILD_MODE || "prod";
+  for (let index = 0; index < argumentsList.length; index += 1) {
+    const value = argumentsList[index];
+    if (value === "--mode") {
+      mode = argumentsList[index + 1] || mode;
+      index += 1;
+    } else if (value.startsWith("--mode=")) {
+      mode = value.slice("--mode=".length) || mode;
+    } else {
+      forwarded.push(value);
+    }
+  }
+  return { mode, forwarded };
+}
+
+const { mode, forwarded } = readArguments(process.argv.slice(2));
+const buildConfig = resolveAgentBuildConfig({ mode });
+process.env.AGENT_BUILD_MODE = buildConfig.mode;
+const packageArguments = forwarded;
 
 function run(command, args, cwd) {
   return new Promise((resolve, reject) => {

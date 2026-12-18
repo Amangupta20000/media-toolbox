@@ -5,14 +5,17 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { getJob } from "../../../../lib/db.js";
 import { firstAvailable, runCommand } from "../../../../lib/command.js";
+import { isValidJobId } from "../../../../lib/job-id.js";
 
 export const config = { api: { responseLimit: false } };
 
 export default async function handler(request, response) {
   if (request.method !== "GET") return response.status(405).json({ error: "Method not allowed" });
+  const id = String(request.query.id || "");
+  if (!isValidJobId(id)) return response.status(404).json({ error: "Result is not available" });
   const page = Number(request.query.page || 1);
   if (!Number.isInteger(page) || page < 1 || page > 2000) return response.status(400).json({ error: "The PDF preview page is invalid." });
-  const job = getJob(request.query.id);
+  const job = getJob(id);
   if (!job || job.status !== "completed" || !job.result_json) return response.status(404).json({ error: "Result is not available" });
 
   let result;

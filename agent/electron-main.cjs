@@ -6,8 +6,12 @@ const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, shell, Tray }
 const { autoUpdater } = require("electron-updater");
 const { createLicenseServerManager, findNode22Executable } = require("./license-server-manager.cjs");
 const { compareVersions, createRuntimeUpdater, readInstalledRuntime } = require("./runtime-update.cjs");
-const PRODUCT_NAME = "NativeMedia Agent";
+const { PageAutomationRunner } = require("./page-automation.cjs");
+const { resolveAgentBuildConfig } = require("./build-config.cjs");
+const BUILD_CONFIG = resolveAgentBuildConfig({ applicationName: app.getName() });
+const PRODUCT_NAME = BUILD_CONFIG.productName;
 const PRODUCT_TAGLINE = "Your browser interface. Your computer does the work.";
+if (app.getName() !== PRODUCT_NAME) app.setName(PRODUCT_NAME);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -17,6 +21,7 @@ if (!app.requestSingleInstanceLock()) {
   let pairingWindow;
   let pairingWatch;
   let dashboardWindow;
+  let pageAutomationRunner;
   let licenseServerManager;
   let runtimeUpdater;
   let installedRuntimeDirectory = "";
@@ -53,6 +58,7 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   function updateUnavailableMessage() {
+    if (!BUILD_CONFIG.updatesEnabled) return "Updates are disabled for development builds.";
     if (process.platform === "darwin" && app.isPackaged && !hasDeveloperIdSignature()) {
       return "Automatic macOS updates are unavailable for this unsigned build. Download the latest Mac release manually from GitHub Releases.";
     }
@@ -110,7 +116,7 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   function canUseAutoUpdater() {
-    return app.isPackaged && !process.defaultApp && hasDeveloperIdSignature();
+    return BUILD_CONFIG.updatesEnabled && app.isPackaged && !process.defaultApp && hasDeveloperIdSignature();
   }
 
   function setupAutoUpdater() {
@@ -150,6 +156,7 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   async function checkForUpdates() {
+    if (!BUILD_CONFIG.updatesEnabled) return publishUpdateState({ kind: "electron", status: "unavailable", error: updateUnavailableMessage(), checkedAt: new Date().toISOString() });
     if (!canUseAutoUpdater()) return isUnsignedMacPackage() ? checkForRuntimeUpdates() : publishUpdateState({ kind: "electron", status: "unavailable", error: updateUnavailableMessage(), checkedAt: new Date().toISOString() });
     try {
       await autoUpdater.checkForUpdates();
@@ -216,7 +223,10 @@ if (!app.requestSingleInstanceLock()) {
         preload: path.join(dashboardDirectory, "preload.cjs"),
       },
     });
-    dashboardWindow.on("closed", () => { dashboardWindow = null; });
+    dashboardWindow.on("closed", () => {
+      pageAutomationRunner?.cancel();
+      dashboardWindow = null;
+    });
     dashboardWindow.loadFile(path.join(dashboardDirectory, "dashboard.html"));
     dashboardWindow.once("ready-to-show", () => {
       dashboardWindow?.show();
@@ -265,6 +275,19 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   function registerDashboardIpc() {
+    pageAutomationRunner = new PageAutomationRunner({
+      BrowserWindow,
+      preloadPath: path.join(__dirname, "page-automation-preload.cjs"),
+      userDataPath: app.getPath("userData"),
+      dialog,
+    });
+
+    async function requireAdminAutomation() {
+      const state = await agent?.getManagementState?.();
+      if (state?.authorization?.mode !== "admin") throw new Error("Admin access is required for page automation.");
+      return state;
+    }
+
     async function ensureOwnerLicenseServer() {
       if (!licenseServerManager?.getState || !licenseServerManager?.start) return;
       try {
@@ -322,6 +345,44 @@ if (!app.requestSingleInstanceLock()) {
       if (error) throw new Error(error);
       return { ok: true, path: directory };
     });
+    ipcMain.handle("agent:start-page-automation", async (_event, config = {}) => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.run(config, (value) => {
+        if (dashboardWindow && !dashboardWindow.isDestroyed()) dashboardWindow.webContents.send("agent:page-automation-progress", value);
+      });
+    });
+    ipcMain.handle("agent:cancel-page-automation", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.cancel();
+    });
+    ipcMain.handle("agent:choose-page-automation-folder", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.chooseFolder();
+    });
+    ipcMain.handle("agent:get-page-automation-state", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.getStoredState();
+    });
+    ipcMain.handle("agent:get-page-automation-reports", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.getReports();
+    });
+    ipcMain.handle("agent:get-page-automation-comparison", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.getComparison();
+    });
+    ipcMain.handle("agent:get-page-automation-issues", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.getIssues();
+    });
+    ipcMain.handle("agent:delete-page-automation-issues", async (_event, issueIds = []) => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.deleteIssues(issueIds);
+    });
+    ipcMain.handle("agent:save-page-automation-report", async (_event, report, destination = "") => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.savePageAutomationReport(report, destination);
+    });
     ipcMain.handle("agent:get-license-server-state", () => licenseServerManager?.getState?.() || { available: false, healthy: false, running: false, error: "The licensing server manager is not ready." });
     ipcMain.handle("agent:start-license-server", () => licenseServerManager?.start?.() || Promise.reject(new Error("The licensing server manager is not ready.")));
     ipcMain.handle("agent:repair-license-proxy", () => licenseServerManager?.repairPublicConnection?.() || Promise.reject(new Error("The licensing server manager is not ready.")));
@@ -369,6 +430,7 @@ if (!app.requestSingleInstanceLock()) {
       return { ok: true };
     });
     ipcMain.handle("agent:logout", async () => {
+      pageAutomationRunner?.cancel();
       await agent.logoutLicenseAdmin();
       agent.logoutAdmin();
       return withDesktopMetadata(agent.getManagementState());
@@ -500,6 +562,10 @@ if (!app.requestSingleInstanceLock()) {
   async function start() {
     loadLocalEnvironment();
     app.setName?.(PRODUCT_NAME);
+    process.env.AGENT_BUILD_MODE = BUILD_CONFIG.mode;
+    process.env.AGENT_APP_NAME = process.env.AGENT_APP_NAME || BUILD_CONFIG.appName;
+    process.env.AGENT_PORT = process.env.AGENT_PORT || String(BUILD_CONFIG.agentPort);
+    process.env.AGENT_NATIVE_HTTP_PORT = process.env.AGENT_NATIVE_HTTP_PORT || String(BUILD_CONFIG.nativeHttpPort);
     watchForInstalledBundleReplacement();
     // Use Chromium's trusted network stack for all licensing requests in the
     // desktop process. This also keeps an older verified runtime compatible

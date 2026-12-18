@@ -1,9 +1,13 @@
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const stagingDirectory = path.join(projectDirectory, ".agent-build");
+const require = createRequire(import.meta.url);
+const { resolveAgentBuildConfig } = require("../agent/build-config.cjs");
+const buildConfig = resolveAgentBuildConfig({ mode: process.env.AGENT_BUILD_MODE });
 
 await fs.rm(stagingDirectory, { recursive: true, force: true });
 await fs.mkdir(stagingDirectory, { recursive: true });
@@ -23,6 +27,31 @@ await copy("build/app-update.yml");
 await copy("electron-builder.yml");
 await copy("agent/package.json", "package.json");
 await copy("agent/package-lock.json", "package-lock.json");
+
+// Electron does not reliably expose electron-builder's productName through
+// app.getName() before the main process selects its runtime configuration.
+// Embed the selected profile so installed Dev and production apps cannot
+// accidentally share ports or storage defaults.
+await fs.writeFile(
+  path.join(stagingDirectory, "agent", "build-profile.cjs"),
+  `module.exports = ${JSON.stringify({ mode: buildConfig.mode }, null, 2)};\n`,
+  "utf8",
+);
+
+// Keep the builder metadata in lockstep with the runtime profile. The release
+// workflow uses this staging script directly, while local packaging can select
+// the dev profile through `npm run agent:package:dev`.
+const builderConfigPath = path.join(stagingDirectory, "electron-builder.yml");
+let builderConfig = await fs.readFile(builderConfigPath, "utf8");
+const yamlScalar = (value) => JSON.stringify(String(value));
+if (!/^appId:\s*.+$/m.test(builderConfig) || !/^productName:\s*.+$/m.test(builderConfig)) {
+  throw new Error("electron-builder.yml is missing appId or productName metadata.");
+}
+builderConfig = builderConfig
+  .replace(/^appId:\s*.+$/m, `appId: ${yamlScalar(buildConfig.appId)}`)
+  .replace(/^productName:\s*.+$/m, `productName: ${yamlScalar(buildConfig.productName)}`);
+builderConfig = `# Selected NativeMedia Agent build profile: ${buildConfig.mode}\n${builderConfig}`;
+await fs.writeFile(builderConfigPath, builderConfig);
 
 // Keep the packaged Local agent aligned with the website PDF editor. In
 // particular, blank-page-only projects are valid and must not be regressed by
@@ -50,4 +79,4 @@ for (const filename of ["token.js", "free-access.js"]) {
   }
 }
 
-console.log(`Staged the agent-only package at ${stagingDirectory}`);
+console.log(`Staged the ${buildConfig.mode} agent-only package at ${stagingDirectory}`);

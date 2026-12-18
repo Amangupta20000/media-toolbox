@@ -40,6 +40,8 @@ for (const file of [
   "agent/token.js",
   "agent/tls.js",
   "agent/preload.cjs",
+  "agent/page-automation-preload.cjs",
+  "agent/page-automation.cjs",
   "agent/dashboard.html",
   "agent/media-toolbox-logo-128.png",
   "agent/dashboard.css",

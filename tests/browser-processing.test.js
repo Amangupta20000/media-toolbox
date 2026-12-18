@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BROWSER_IMAGE_MAX_BYTES, BROWSER_IMAGE_TARGET_TOLERANCE_BYTES, BROWSER_PDF_EDITOR_IMAGE_MAX_BYTES, BROWSER_PDF_EDITOR_MAX_TOTAL_BYTES, BROWSER_PDF_MAX_BYTES, BROWSER_PDF_TEXT_EDITOR_MAX_BYTES, BROWSER_PDF_TEXT_EDITOR_MAX_PAGES, browserOutputMime, browserPdfPageNeedsRaster, browserSupportsFormat, browserSupportsTool, padJpegToTarget, processBrowserPdfTextEdits } from "../components/browser-processing.js";
+import { BROWSER_IMAGE_MAX_BYTES, BROWSER_IMAGE_TARGET_TOLERANCE_BYTES, BROWSER_PDF_EDITOR_IMAGE_MAX_BYTES, BROWSER_PDF_EDITOR_MAX_TOTAL_BYTES, BROWSER_PDF_MAX_BYTES, BROWSER_PDF_TEXT_EDITOR_MAX_BYTES, BROWSER_PDF_TEXT_EDITOR_MAX_PAGES, browserOriginalTargetFormat, browserOutputMime, browserPdfPageNeedsRaster, browserSupportsFormat, browserSupportsTool, padJpegToTarget, processBrowserPdfTextEdits } from "../components/browser-processing.js";
 
 test("browser image conversion uses a conservative 5 MB per-image limit", () => {
   assert.equal(BROWSER_IMAGE_MAX_BYTES, 5 * 1024 * 1024);
@@ -13,6 +13,13 @@ test("browser JPG target sizing can increase a smaller encoded result", async ()
   assert.ok(result.size >= target);
   assert.ok(result.size - target <= BROWSER_IMAGE_TARGET_TOLERANCE_BYTES);
   assert.equal(result.type, "image/jpeg");
+});
+
+test("browser original targets preserve JPG and PNG encoding", () => {
+  assert.equal(browserOriginalTargetFormat({ name: "photo.jpg", type: "image/jpeg" }), "jpeg");
+  assert.equal(browserOriginalTargetFormat({ name: "photo.jpeg", type: "" }), "jpeg");
+  assert.equal(browserOriginalTargetFormat({ name: "graphic.png", type: "image/png" }), "png");
+  assert.equal(browserOriginalTargetFormat({ name: "graphic.webp", type: "image/webp" }), "");
 });
 
 test("browser processing includes lightweight PDF editors", () => {

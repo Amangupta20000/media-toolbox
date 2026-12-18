@@ -1339,7 +1339,7 @@ function ImageSettingsCard({ files, settings, activeIndex, sameConversion, sameS
   const selectImage = (index) => onActiveIndexChange(Math.max(0, Math.min(index, files.length - 1)));
   return <section className="tool-card settings-card image-batch-settings-card">
     <div className="card-heading"><div><span className="card-index">02</span><h2>{files.length ? "Set output" : "Choose output"}</h2></div><span className="optional-label">{files.length > 1 ? `${activeIndex + 1} of ${files.length}` : "Per-image target"}</span></div>
-    <p className="card-description">Choose a conversion and optional KB target for the selected image. Pixel dimensions stay unchanged.{processingMode === "browser" ? " Browser targets are approximate within about ±10 KB." : ""}</p>
+    <p className="card-description">Choose a conversion and optional KB target for the selected image. Pixel dimensions stay unchanged unless a browser target requires safe downscaling.{processingMode === "browser" ? " Browser targets are approximate within about ±10 KB." : ""}</p>
     {!files.length ? <div className="batch-settings-empty"><Info size={18} /><span>Add images above to configure each output.</span></div> : <>
       <div className="image-settings-pager" aria-label="Select image to configure">
         <button className="image-settings-pager-arrow" type="button" onClick={() => selectImage(activeIndex - 1)} disabled={activeIndex === 0} aria-label="Previous image" title="Previous image"><ChevronLeft size={16} /></button>
@@ -1378,7 +1378,7 @@ function BatchJobStatusCard({ jobs, tool, mode, onReset }) {
       return <article className={`batch-job-row ${done ? "complete" : itemFailed ? "failed" : ""}`} key={entry.id}>
         <div className="batch-job-row-status">{done ? <CheckCircle2 size={17} /> : itemFailed ? <AlertTriangle size={17} /> : <LoaderCircle className="spin" size={17} />}<span>{index + 1}</span></div>
         <div className="batch-job-row-copy"><strong title={entry.result?.filename || entry.message}>{entry.result?.filename || `Image ${index + 1}`}</strong><span>{done ? `${formatBytes(entry.result.bytes)} · ready` : itemFailed ? entry.error || "Conversion failed." : `${entry.stage || "Queued"} · ${progress}%`}</span></div>
-        {done && <BatchDownloadAction result={entry.result} tool={tool} />}
+        {done && <BatchDownloadAction result={entry.result} tool={tool} mode={mode} />}
       </article>;
     })}</div>
     <div className="job-actions"><button className="secondary-button" onClick={onReset}><RotateCcw size={17} /> {finished ? "Convert more images" : "Cancel batch"}</button></div>
@@ -1386,10 +1386,48 @@ function BatchJobStatusCard({ jobs, tool, mode, onReset }) {
   </section>;
 }
 
-function BatchDownloadAction({ result, tool }) {
+async function downloadBrowserResult(url, filename) {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error("The converted image could not be downloaded.");
+  const blob = await response.blob();
+  const isMobile = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isMobile && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+    const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
+    if (navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      return;
+    }
+  }
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
+function BatchDownloadAction({ result, tool, mode }) {
   const [filenameStemValue, setFilenameStemValue] = useState(() => filenameStem(result?.filename));
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const filename = downloadFilename(filenameStemValue, result?.filename);
-  return <div className="batch-download-action"><ResultFilenameField originalFilename={result.filename} value={filenameStemValue} onChange={setFilenameStemValue} /><a className="secondary-button" href={downloadUrlWithFilename(result.downloadUrl, filename)} download={filename} onClick={() => pushAnalyticsEvent("result_downloaded", { tool, result_type: "image" })}><Download size={16} /> Download</a></div>;
+  const download = async () => {
+    setDownloadError("");
+    setDownloading(true);
+    try {
+      await downloadBrowserResult(result.downloadUrl, filename);
+      pushAnalyticsEvent("result_downloaded", { tool, result_type: "image" });
+    } catch (error) {
+      if (error?.name !== "AbortError") setDownloadError(error?.message || "Download failed. Try again or use Share/Save from the browser.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+  return <div className="batch-download-action"><ResultFilenameField originalFilename={result.filename} value={filenameStemValue} onChange={setFilenameStemValue} />{mode === "browser" ? <><button className="secondary-button" type="button" onClick={download} disabled={downloading}><Download size={16} /> {downloading ? "Preparing…" : "Download"}</button>{downloadError && <small className="batch-download-error" role="alert">{downloadError}</small>}</> : <a className="secondary-button" href={downloadUrlWithFilename(result.downloadUrl, filename)} download={filename} onClick={() => pushAnalyticsEvent("result_downloaded", { tool, result_type: "image" })}><Download size={16} /> Download</a>}</div>;
 }
 
 function VideoRecoverySummary({ hasMatchingReference, hasUntrunc }) {
@@ -1474,7 +1512,7 @@ function ConversionProgress({ conversion }) {
 
 function ResultImagePreview({ result }) {
   const [previewError, setPreviewError] = useState(false);
-  const browserResult = result.method === "Browser canvas conversion";
+  const browserResult = result.method?.startsWith("Browser canvas");
   return <div className="result-image-preview"><div className="preview-heading"><span>Converted preview</span><small>{browserResult ? "Rendered in this browser" : "Rendered from worker output"}</small></div><div className="result-preview-frame">{previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-preview`}><AlertTriangle size={18} /><span>This browser cannot preview {result.filename}, but the converted file is ready to download.</span></DismissibleMessage> : <img src={result.previewUrl || `${result.downloadUrl}?preview=1`} alt={`Converted preview of ${result.filename}`} onError={() => setPreviewError(true)} />}</div></div>;
 }
 

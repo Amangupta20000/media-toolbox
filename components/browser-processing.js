@@ -7,6 +7,8 @@ export const BROWSER_PDF_EDITOR_IMAGE_MAX_BYTES = 1 * 1024 * 1024;
 export const BROWSER_PDF_TEXT_EDITOR_MAX_BYTES = 25 * 1024 * 1024;
 export const BROWSER_PDF_TEXT_EDITOR_MAX_PAGES = 100;
 export const BROWSER_IMAGE_TARGET_TOLERANCE_BYTES = 10 * 1000;
+const BROWSER_TARGET_MAX_PIXELS = 12_000_000;
+const BROWSER_TARGET_MIN_SCALE = 0.08;
 export const BROWSER_SUPPORTED_TOOLS = new Set(["image-converter", "svg-to-png", "pdf-compressor", "pdf-editor", "pdf-text-editor", "sign-images-pdfs"]);
 
 const BROWSER_OUTPUT_MIME = {
@@ -76,6 +78,18 @@ function imageExtension(filename) {
   return match ? match[1].toLowerCase() : "png";
 }
 
+function normalizedMime(file) {
+  return String(file?.type || "").toLowerCase().split(";", 1)[0];
+}
+
+export function browserOriginalTargetFormat(file) {
+  const mime = normalizedMime(file);
+  const extension = String(file?.name || "").match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase() || "";
+  if (mime === "image/jpeg" || extension === "jpg" || extension === "jpeg") return "jpeg";
+  if (mime === "image/png" || extension === "png") return "png";
+  return "";
+}
+
 function safeStem(filename) {
   return String(filename || "image")
     .replace(/\.[a-z0-9]{1,8}$/i, "")
@@ -140,6 +154,16 @@ function createCanvas(width, height) {
   } catch (error) {
     throw browserProcessingError(error);
   }
+}
+
+function scaledCanvas(source, scale) {
+  const width = Math.max(1, Math.round(source.width * scale));
+  const height = Math.max(1, Math.round(source.height * scale));
+  const rendered = createCanvas(width, height);
+  rendered.context.imageSmoothingEnabled = true;
+  rendered.context.imageSmoothingQuality = "high";
+  rendered.context.drawImage(source, 0, 0, width, height);
+  return rendered;
 }
 
 function hexRgb(color) {
@@ -226,43 +250,101 @@ function canvasBlob(canvas, mime, quality) {
   });
 }
 
+async function encodeCanvasAtScale(canvas, format, scale, quality) {
+  const rendered = scale === 1 ? { canvas } : scaledCanvas(canvas, scale);
+  try {
+    return await canvasBlob(rendered.canvas, browserOutputMime(format), quality);
+  } finally {
+    if (rendered.canvas !== canvas) {
+      rendered.canvas.width = 0;
+      rendered.canvas.height = 0;
+    }
+  }
+}
+
+function nextTargetScale(scale, blobSize, targetBytes) {
+  const ratio = Math.sqrt(targetBytes / Math.max(1, blobSize)) * 0.92;
+  return Math.max(BROWSER_TARGET_MIN_SCALE, Math.min(scale * 0.82, scale * Math.max(0.35, Math.min(0.82, ratio))));
+}
+
+async function encodeJpegToTarget(canvas, targetBytes, onProgress) {
+  let scale = 1;
+  let closest = null;
+  for (let pass = 0; pass < 10; pass += 1) {
+    let bestUnder = null;
+    for (let quality = 95; quality >= 5; quality -= 10) {
+      const blob = await encodeCanvasAtScale(canvas, "jpeg", scale, quality / 100);
+      const candidate = { blob, quality, scale };
+      const distance = Math.abs(blob.size - targetBytes);
+      if (!closest || distance < Math.abs(closest.blob.size - targetBytes)) closest = candidate;
+      if (blob.size <= targetBytes && (!bestUnder || bestUnder.blob.size < blob.size)) bestUnder = candidate;
+      onProgress?.(Math.min(90, 25 + Math.round((pass * 10 + (95 - quality) / 10) / 100 * 65)), `Testing JPG quality ${quality}${scale < 1 ? ` at ${Math.round(scale * 100)}% size` : ""}`);
+    }
+    if (bestUnder) {
+      onProgress?.(96, "Adjusting JPG size");
+      const padded = await padJpegToTarget(bestUnder.blob, targetBytes);
+      const targetMet = Math.abs(padded.size - targetBytes) <= BROWSER_IMAGE_TARGET_TOLERANCE_BYTES;
+      return {
+        blob: padded,
+        quality: bestUnder.quality,
+        scale: bestUnder.scale,
+        targetMet,
+        warnings: [bestUnder.scale < 1
+          ? `JPG target sizing reduced the output dimensions to ${Math.round(bestUnder.scale * 100)}% and used quality ${bestUnder.quality}.`
+          : `JPG quality was set to ${bestUnder.quality} to target approximately ${Math.round(targetBytes / 1000)} KB.`],
+      };
+    }
+    if (!closest || closest.blob.size <= targetBytes || scale <= BROWSER_TARGET_MIN_SCALE) break;
+    scale = nextTargetScale(scale, closest.blob.size, targetBytes);
+  }
+  if (!closest) throw new Error("This browser could not create JPG output.");
+  return {
+    blob: closest.blob,
+    quality: closest.quality,
+    scale: closest.scale,
+    targetMet: false,
+    warnings: [`The ${Math.round(targetBytes / 1000)} KB JPG target could not be reached safely; the closest result was kept.`],
+  };
+}
+
+async function encodePngToTarget(canvas, targetBytes, onProgress) {
+  let scale = 1;
+  let closest = null;
+  for (let pass = 0; pass < 10; pass += 1) {
+    const blob = await encodeCanvasAtScale(canvas, "png", scale);
+    const candidate = { blob, scale };
+    const distance = Math.abs(blob.size - targetBytes);
+    if (!closest || distance < Math.abs(closest.blob.size - targetBytes)) closest = candidate;
+    onProgress?.(Math.min(94, 35 + pass * 6), `Testing PNG size${scale < 1 ? ` at ${Math.round(scale * 100)}% dimensions` : ""}`);
+    if (blob.size <= targetBytes) {
+      return {
+        blob,
+        scale,
+        targetMet: true,
+        warnings: [scale < 1
+          ? `PNG target sizing reduced the output dimensions to ${Math.round(scale * 100)}% because PNG has no quality setting.`
+          : `PNG output is within the requested ${Math.round(targetBytes / 1000)} KB target.`],
+      };
+    }
+    if (scale <= BROWSER_TARGET_MIN_SCALE) break;
+    scale = nextTargetScale(scale, blob.size, targetBytes);
+  }
+  if (!closest) throw new Error("This browser could not create PNG output.");
+  return {
+    blob: closest.blob,
+    scale: closest.scale,
+    targetMet: false,
+    warnings: [`The ${Math.round(targetBytes / 1000)} KB PNG target could not be reached safely; the closest result was kept.`],
+  };
+}
+
 async function encodeImage(canvas, format, targetBytes, onProgress) {
   const mime = browserOutputMime(format);
   if (!mime) throw new Error(`Browser mode cannot create ${browserOutputLabel(format)} files. Use the Local agent for this format.`);
-  if (format !== "jpeg" || !targetBytes) return { blob: await canvasBlob(canvas, mime), quality: undefined, targetMet: undefined, warnings: [] };
-
-  let closest = null;
-  let bestUnder = null;
-  for (let quality = 95; quality >= 5; quality -= 10) {
-    const blob = await canvasBlob(canvas, mime, quality / 100);
-    const candidate = { blob, quality };
-    const distance = Math.abs(blob.size - targetBytes);
-    if (!closest || distance < Math.abs(closest.blob.size - targetBytes)) closest = candidate;
-    if (blob.size <= targetBytes && (!bestUnder || blob.size > bestUnder.blob.size)) bestUnder = candidate;
-    onProgress?.(Math.min(90, 35 + Math.round((95 - quality) / 90 * 55)), `Testing JPG quality ${quality}`);
-  }
-  const selected = bestUnder || closest;
-  if (!selected) throw new Error("This browser could not create JPG output.");
-  if (selected.blob.size < targetBytes) {
-    onProgress?.(96, "Adjusting JPG size");
-    const padded = await padJpegToTarget(selected.blob, targetBytes);
-    const targetMet = Math.abs(padded.size - targetBytes) <= BROWSER_IMAGE_TARGET_TOLERANCE_BYTES;
-    return {
-      blob: padded,
-      quality: selected.quality,
-      targetMet,
-      warnings: [`JPG quality was set to ${selected.quality} and the output was adjusted to approximately ${Math.round(targetBytes / 1000)} KB without changing pixel dimensions.`],
-    };
-  }
-  const targetMet = Math.abs(selected.blob.size - targetBytes) <= BROWSER_IMAGE_TARGET_TOLERANCE_BYTES;
-  return {
-    blob: selected.blob,
-    quality: selected.quality,
-    targetMet,
-    warnings: [targetMet
-      ? `JPG quality was set to ${selected.quality} to target approximately ${Math.round(targetBytes / 1000)} KB.`
-      : `The ${Math.round(targetBytes / 1000)} KB JPG target could not be reached without changing pixel dimensions; the closest safe result was kept.`],
-  };
+  if (!targetBytes) return { blob: await canvasBlob(canvas, mime), quality: undefined, scale: 1, targetMet: undefined, warnings: [] };
+  if (format === "jpeg") return encodeJpegToTarget(canvas, targetBytes, onProgress);
+  if (format === "png") return encodePngToTarget(canvas, targetBytes, onProgress);
+  throw new Error(`Browser mode cannot target the size of ${browserOutputLabel(format)} files.`);
 }
 
 export async function padJpegToTarget(blob, targetBytes) {
@@ -575,13 +657,15 @@ export async function processBrowserPdfCompression(source, { profile = "balanced
 
 export async function processBrowserImage(file, options = {}, { onProgress } = {}) {
   const format = String(options.format || "original");
-  const targetBytes = options.maxSizeKb ? Number(options.maxSizeKb) * 1000 : 0;
+  const requestedTargetKb = Number(options.maxSizeKb);
+  const targetBytes = Number.isFinite(requestedTargetKb) && requestedTargetKb > 0 ? requestedTargetKb * 1000 : 0;
   if (!file || file.size > BROWSER_IMAGE_MAX_BYTES) {
     throw new Error("Browser mode supports images up to 5 MB each. Use the Local agent for larger images.");
   }
   if (format !== "original" && !browserSupportsFormat(format)) throw new Error(`Browser mode cannot create ${browserOutputLabel(format)} files. Use the Local agent for this format.`);
   onProgress?.(10, "Reading image");
-  if (format === "original") {
+  const encodingFormat = format === "original" ? browserOriginalTargetFormat(file) : format;
+  if (format === "original" && !targetBytes) {
     return {
       blob: file,
       result: {
@@ -599,20 +683,25 @@ export async function processBrowserImage(file, options = {}, { onProgress } = {
       },
     };
   }
+  if (!encodingFormat) {
+    throw new Error("Browser mode can target JPG and PNG originals only. Use the Local agent for this format.");
+  }
 
   let decoded;
   try {
     decoded = await decodeImage(file);
     onProgress?.(25, "Rendering image");
-    const rendered = drawImage(decoded.image, decoded.width, decoded.height);
-    const hasTransparency = format === "jpeg" && canvasHasTransparency(rendered);
+    const sourcePixels = decoded.width * decoded.height;
+    const initialScale = targetBytes ? Math.min(1, Math.sqrt(BROWSER_TARGET_MAX_PIXELS / Math.max(1, sourcePixels))) : 1;
+    const rendered = drawImage(decoded.image, Math.max(1, Math.round(decoded.width * initialScale)), Math.max(1, Math.round(decoded.height * initialScale)));
+    const hasTransparency = encodingFormat === "jpeg" && canvasHasTransparency(rendered);
     const encodedCanvas = hasTransparency
-      ? drawImage(decoded.image, decoded.width, decoded.height, { background: "color", backgroundColor: "#ffffff", flatten: true }).canvas
+      ? drawImage(decoded.image, rendered.width, rendered.height, { background: "color", backgroundColor: "#ffffff", flatten: true }).canvas
       : rendered.canvas;
-    const encoded = await encodeImage(encodedCanvas, format, targetBytes, onProgress);
+    const encoded = await encodeImage(encodedCanvas, encodingFormat, targetBytes, onProgress);
     const warnings = [...encoded.warnings];
     if (hasTransparency) warnings.unshift("JPG cannot preserve transparency; transparent pixels were flattened against white.");
-    if (format === "png" && targetBytes && encoded.blob.size > targetBytes) warnings.push(`The ${Math.round(targetBytes / 1000)} KB PNG target could not be reached because Browser mode keeps the original pixel dimensions.`);
+    if (initialScale < 1) warnings.unshift(`The image dimensions were bounded to ${rendered.width} × ${rendered.height} pixels to keep target compression reliable on mobile browsers.`);
     onProgress?.(100, "Conversion complete");
     return {
       blob: encoded.blob,
@@ -620,14 +709,14 @@ export async function processBrowserImage(file, options = {}, { onProgress } = {
         filename: outputName(file.name, format),
         bytes: encoded.blob.size,
         inputBytes: file.size,
-        width: decoded.width,
-        height: decoded.height,
+        width: Math.max(1, Math.round(rendered.width * (encoded.scale || 1))),
+        height: Math.max(1, Math.round(rendered.height * (encoded.scale || 1))),
         quality: encoded.quality,
         targetSizeKb: options.maxSizeKb || undefined,
         targetMet: encoded.targetMet ?? (targetBytes ? encoded.blob.size <= targetBytes : undefined),
         inputFormat: imageExtension(file.name),
-        outputFormat: format,
-        method: "Browser canvas conversion",
+        outputFormat: format === "original" ? imageExtension(file.name) : format,
+        method: targetBytes ? "Browser canvas compression" : "Browser canvas conversion",
         warnings,
       },
     };

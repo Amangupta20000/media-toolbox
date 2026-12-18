@@ -7,6 +7,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import buildConfigModule from "./build-config.cjs";
 import { getJob, getJobForPublic, claimNextJob, deleteJob, listExpiredJobs, listRetainedJobs, replaceRetainedJob, updateJob, appendJobLog } from "../lib/db.js";
 import { config, paths } from "../lib/config.js";
 import { createJobFromMultipart, likelyFileForTool, parseMultipart } from "../lib/job-intake.js";
@@ -21,8 +22,10 @@ import { isFreeAccessCode } from "./free-access.js";
 
 const AGENT_VERSION = process.env.AGENT_VERSION || "0.2.1";
 const PROTOCOL_VERSION = 1;
-const DEFAULT_PORT = 4789;
-const DEFAULT_NATIVE_HTTP_PORT = 4788;
+const { resolveAgentBuildConfig } = buildConfigModule;
+const BUILD_CONFIG = resolveAgentBuildConfig();
+const DEFAULT_PORT = BUILD_CONFIG.agentPort;
+const DEFAULT_NATIVE_HTTP_PORT = BUILD_CONFIG.nativeHttpPort;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const HISTORY_TOOLS = new Set(["image-converter", "svg-to-png", "video-repair", "video-compressor", "audio-extractor", "pdf-to-images", "pdf-editor", "pdf-text-editor", "pdf-compressor", "sign-images-pdfs"]);
 const state = {

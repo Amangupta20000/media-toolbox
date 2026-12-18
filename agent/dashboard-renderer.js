@@ -18,11 +18,354 @@
   let licenseAuditSearch = "";
   let licenseAuditOsFilter = "all";
   let licenseAuditSort = "newest";
+  let automationReport = null;
+  let automationIssues = [];
+  let automationFolder = "";
+  let automationTabActive = false;
+  let automationRunning = false;
+  let automationView = "run";
+  let automationComparison = null;
+  let automationIssueBucket = "all";
+  const automationIssueBuckets = ["critical", "error", "warning", "info"];
+  const automationSelectedIssueIds = new Set();
+  let automationRouteSearch = "";
+  let automationRouteSort = "route";
+  let automationRouteSortDirection = "asc";
+  const automationRouteSortFields = [
+    ["target", "Target"],
+    ["method", "Method"],
+    ["route", "Route"],
+    ["status", "Status"],
+    ["http", "HTTP"],
+    ["details", "Details"],
+  ];
 
   function showNotice(message) {
     const notice = el("notice");
     notice.textContent = message || "";
     notice.classList.toggle("hidden", !message);
+  }
+
+  function setAutomationTab(active) {
+    automationTabActive = Boolean(active);
+    const dashboardTab = el("dashboard-tab");
+    const automationTab = el("automation-tab");
+    const dashboardContent = el("dashboard-content");
+    const automationPanel = el("page-automation-panel");
+    if (!dashboardTab || !automationTab || !dashboardContent || !automationPanel) return;
+    dashboardTab.classList.toggle("active", !automationTabActive);
+    automationTab.classList.toggle("active", automationTabActive);
+    dashboardTab.setAttribute("aria-selected", String(!automationTabActive));
+    automationTab.setAttribute("aria-selected", String(automationTabActive));
+    dashboardContent.classList.toggle("hidden", automationTabActive);
+    automationPanel.classList.toggle("hidden", !automationTabActive);
+  }
+
+  function setAutomationView(view) {
+    automationView = view === "comparison" ? "comparison" : "run";
+    const runTab = el("automation-run-tab");
+    const comparisonTab = el("automation-comparison-tab");
+    const runView = el("automation-run-view");
+    const comparisonView = el("automation-comparison-view");
+    if (!runTab || !comparisonTab || !runView || !comparisonView) return;
+    const showingComparison = automationView === "comparison";
+    runTab.classList.toggle("active", !showingComparison);
+    comparisonTab.classList.toggle("active", showingComparison);
+    runTab.setAttribute("aria-selected", String(!showingComparison));
+    comparisonTab.setAttribute("aria-selected", String(showingComparison));
+    runView.classList.toggle("hidden", showingComparison);
+    comparisonView.classList.toggle("hidden", !showingComparison);
+    if (showingComparison) refreshAutomationComparison();
+  }
+
+  function renderAutomationAccess(state = {}) {
+    const isAdmin = state.authorization?.mode === "admin";
+    const tabs = el("dashboard-tabs");
+    if (!tabs) return;
+    tabs.classList.toggle("hidden", !isAdmin);
+    if (!isAdmin) setAutomationTab(false);
+    else setAutomationTab(automationTabActive);
+    if (!isAdmin && automationRunning) {
+      automationRunning = false;
+      api.cancelPageAutomation?.().catch(() => {});
+    }
+  }
+
+  function renderAutomationProgress(value = null) {
+    const panel = el("automation-progress");
+    if (!panel) return;
+    if (!value) { panel.classList.add("hidden"); return; }
+    if (value.report) {
+      automationReport = value.report;
+      if (automationReport) renderAutomationReport(automationReport);
+    }
+    panel.classList.remove("hidden");
+    const current = Number(value.current) || 0;
+    const total = Math.max(current, Number(value.total) || 0);
+    const percentage = total ? Math.min(100, Math.round((current / total) * 100)) : 0;
+    panel.querySelector("strong").textContent = `${value.phase || "Working"}${value.path ? ` · ${value.path}` : ""}`;
+    panel.querySelector("span").textContent = `${current} / ${total}`;
+    panel.querySelector("i").style.width = `${percentage}%`;
+  }
+
+  function renderAutomationBars(values = {}, type = "status") {
+    const entries = Object.entries(values || {});
+    const max = Math.max(1, ...entries.map(([, count]) => Number(count) || 0));
+    return entries.map(([label, count]) => `<div class="automation-bar-row"><span>${escapeHtml(label)}</span><div class="automation-bar ${type === "category" ? "warning" : label === "4xx" || label === "5xx" ? "failed" : ""}"><i style="width:${Math.round(((Number(count) || 0) / max) * 100)}%"></i></div><strong>${Number(count) || 0}</strong></div>`).join("");
+  }
+
+  function getAutomationRouteEntries(report) {
+    return (report?.targets || []).flatMap((item) => (item.routes || []).map((route, originalIndex) => {
+      const target = item.id || item.baseUrl || "target";
+      const details = [...(route.errors || []), ...(route.warnings || [])].map((issue) => issue.message).join(" · ") || route.skipReason || "—";
+      return {
+        item,
+        route,
+        originalIndex,
+        target,
+        baseUrl: item.baseUrl || "",
+        method: route.method || "GET",
+        path: route.path || "",
+        status: route.status || "",
+        http: route.httpStatus ? String(route.httpStatus) : "",
+        details,
+      };
+    }));
+  }
+
+  function getAutomationRouteSortValue(entry, key) {
+    if (key === "target") return `${entry.target} ${entry.baseUrl}`;
+    if (key === "method") return entry.method;
+    if (key === "route") return entry.path;
+    if (key === "status") return entry.status;
+    if (key === "http") return entry.http;
+    return entry.details;
+  }
+
+  function getFilteredAutomationRoutes(report) {
+    const query = automationRouteSearch.trim().toLocaleLowerCase();
+    const entries = getAutomationRouteEntries(report).filter((entry) => {
+      if (!query) return true;
+      return [entry.target, entry.baseUrl, entry.method, entry.path, entry.status, entry.http, entry.details]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(query);
+    });
+    const direction = automationRouteSortDirection === "desc" ? -1 : 1;
+    return entries.sort((left, right) => {
+      if (automationRouteSort === "http") {
+        const leftNumber = Number(left.http);
+        const rightNumber = Number(right.http);
+        if (Number.isFinite(leftNumber) || Number.isFinite(rightNumber)) {
+          if (!Number.isFinite(leftNumber)) return 1;
+          if (!Number.isFinite(rightNumber)) return -1;
+          if (leftNumber !== rightNumber) return (leftNumber - rightNumber) * direction;
+        }
+      }
+      const comparison = String(getAutomationRouteSortValue(left, automationRouteSort)).localeCompare(String(getAutomationRouteSortValue(right, automationRouteSort)), undefined, { numeric: true, sensitivity: "base" });
+      return comparison ? comparison * direction : left.originalIndex - right.originalIndex;
+    });
+  }
+
+  function updateAutomationRouteDetails(report) {
+    const container = el("automation-route-details");
+    const body = el("automation-route-details-body");
+    const count = el("automation-route-details-count");
+    if (!container || !body) return;
+    const allEntries = getAutomationRouteEntries(report);
+    const visibleEntries = getFilteredAutomationRoutes(report);
+    const routePayloads = [];
+    body.innerHTML = visibleEntries.length ? visibleEntries.map((entry) => {
+      const { item, route, details } = entry;
+      const routeIndex = routePayloads.push({
+        target: { id: item.id || null, baseUrl: item.baseUrl || null },
+        route,
+      }) - 1;
+      const collapsible = details.length > 220 || details.split(/\r?\n/).length > 3;
+      const detailMarkup = `<div class="automation-route-detail${collapsible ? " is-collapsed" : ""}"><span class="automation-route-detail-text">${escapeHtml(details)}</span>${collapsible ? '<button class="automation-detail-toggle" type="button" aria-expanded="false">Read more</button>' : ""}</div>`;
+      return `<tr><td>${escapeHtml(entry.target)}</td><td>${escapeHtml(entry.method)}</td><td>${escapeHtml(entry.path)}</td><td class="${escapeHtml(route.status || "")}">${escapeHtml(route.status || "")}</td><td>${entry.http || "—"}</td><td>${detailMarkup}</td><td class="automation-route-actions"><button class="button secondary automation-copy-route" type="button" data-route-index="${routeIndex}">Copy JSON</button></td></tr>`;
+    }).join("") : '<tr><td colspan="7" class="automation-route-empty">No routes match this search.</td></tr>';
+    if (count) count.textContent = automationRouteSearch.trim() ? `${visibleEntries.length} of ${allEntries.length} routes` : `${allEntries.length} route${allEntries.length === 1 ? "" : "s"}`;
+    container.querySelectorAll("[data-route-sort]").forEach((button) => {
+      const key = button.dataset.routeSort;
+      const active = key === automationRouteSort;
+      const heading = button.closest("th");
+      if (heading) heading.setAttribute("aria-sort", active ? (automationRouteSortDirection === "asc" ? "ascending" : "descending") : "none");
+      button.classList.toggle("active", active);
+      const indicator = button.querySelector("span");
+      if (indicator) indicator.textContent = active ? (automationRouteSortDirection === "asc" ? "↑" : "↓") : "↕";
+    });
+    container.querySelectorAll(".automation-detail-toggle").forEach((button) => button.addEventListener("click", () => {
+      const detail = button.closest(".automation-route-detail");
+      const expanded = detail?.classList.toggle("expanded") || false;
+      button.textContent = expanded ? "Show less" : "Read more";
+      button.setAttribute("aria-expanded", String(expanded));
+    }));
+    container.querySelectorAll(".automation-copy-route").forEach((button) => button.addEventListener("click", async () => {
+      const payload = routePayloads[Number(button.dataset.routeIndex)];
+      if (!payload) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+        showNotice("Route details copied as JSON.");
+      } catch (error) {
+        showNotice(error.message || "The route details could not be copied.");
+      }
+    }));
+  }
+
+  function renderAutomationRouteDetails(report) {
+    const target = el("automation-route-details");
+    if (!target) return;
+    target.innerHTML = `<div class="automation-route-controls" aria-label="Route details filters"><label>Search route details<input id="automation-route-search" type="search" placeholder="Target, method, route, status, HTTP, or details" value="${escapeHtml(automationRouteSearch)}"></label><span id="automation-route-details-count" class="automation-route-details-count" aria-live="polite"></span></div><div class="automation-table-wrap"><table class="automation-route-table automation-route-details-table"><thead><tr>${automationRouteSortFields.map(([key, label]) => `<th scope="col" aria-sort="none"><button class="automation-route-sort-button${key === automationRouteSort ? " active" : ""}" type="button" data-route-sort="${key}">${label}<span aria-hidden="true">${key === automationRouteSort ? (automationRouteSortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>`).join("")}<th scope="col">Actions</th></tr></thead><tbody id="automation-route-details-body"></tbody></table></div>`;
+    const search = el("automation-route-search");
+    search?.addEventListener("input", () => {
+      automationRouteSearch = search.value;
+      updateAutomationRouteDetails(report);
+    });
+    target.querySelectorAll("[data-route-sort]").forEach((button) => button.addEventListener("click", () => {
+      const key = button.dataset.routeSort || "route";
+      if (key === automationRouteSort) automationRouteSortDirection = automationRouteSortDirection === "asc" ? "desc" : "asc";
+      else {
+        automationRouteSort = key;
+        automationRouteSortDirection = "asc";
+      }
+      updateAutomationRouteDetails(report);
+    }));
+    updateAutomationRouteDetails(report);
+  }
+
+  function renderAutomationReport(report = null) {
+    const target = el("automation-report");
+    if (!target) return;
+    if (!report) { target.innerHTML = '<div class="empty">Run the automation to generate a report.</div>'; return; }
+    const saveButton = el("save-automation-report");
+    if (saveButton) saveButton.disabled = false;
+    const summary = report.summary || {};
+    const cards = [["Routes checked", summary.total], ["Passed", summary.passed], ["Failed", summary.failed], ["Warnings", summary.warnings], ["Skipped", summary.skipped], ["Cleanup failures", summary.cleanupFailures]];
+    const targetRows = (report.targets || []).map((item) => {
+      const targetSummary = { total: 0, passed: 0, failed: 0, warnings: 0, cleanupFailures: 0 };
+      (item.routes || []).forEach((route) => {
+        targetSummary.total += 1;
+        if (route.status === "passed") targetSummary.passed += 1;
+        else if (route.status === "failed") targetSummary.failed += 1;
+        else if (route.status === "warning") targetSummary.warnings += 1;
+        if (route.cleanup === "failed") targetSummary.cleanupFailures += 1;
+      });
+      return `<tr><td>${escapeHtml(item.id || item.baseUrl || "target")}</td><td>${targetSummary.total}</td><td>${targetSummary.passed}</td><td>${targetSummary.failed}</td><td>${targetSummary.warnings}</td><td>${targetSummary.cleanupFailures}</td></tr>`;
+    }).join("");
+    target.innerHTML = `<div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-chart-grid"><section class="automation-chart"><h3>HTTP status buckets</h3>${renderAutomationBars(summary.statusBuckets, "status") || "<p class=\"empty\">No HTTP responses recorded.</p>"}</section><section class="automation-chart"><h3>Runtime and issue categories</h3>${renderAutomationBars(summary.categories, "category") || "<p class=\"empty\">No runtime issues recorded.</p>"}</section></div><section class="automation-chart"><h3>Production versus local</h3><div class="automation-table-wrap"><table class="automation-route-table automation-summary-table"><thead><tr><th>Target</th><th>Total</th><th>Passed</th><th>Failed</th><th>Warnings</th><th>Cleanup failures</th></tr></thead><tbody>${targetRows || '<tr><td colspan="6">No target results.</td></tr>'}</tbody></table></div></section><section class="automation-chart"><h3>Route details${automationRunning ? " · live results" : ""}</h3><div id="automation-route-details"></div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as checks finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}${report.resolvedIssueCount ? ` · ${report.resolvedIssueCount} issue(s) resolved automatically` : ""}</p>`;
+    renderAutomationRouteDetails(report);
+  }
+
+  function updateAutomationDeleteButton() {
+    const button = el("delete-automation-issues");
+    if (button) button.disabled = automationSelectedIssueIds.size === 0;
+  }
+
+  function updateAutomationCopyButton(visibleIssues = []) {
+    const button = el("copy-automation-issues");
+    if (button) button.disabled = visibleIssues.length === 0;
+  }
+
+  function renderAutomationIssues(items = automationIssues) {
+    automationIssues = Array.isArray(items) ? items : [];
+    const knownIds = new Set(automationIssues.map((issue) => String(issue.id || "")));
+    [...automationSelectedIssueIds].forEach((id) => { if (!knownIds.has(id)) automationSelectedIssueIds.delete(id); });
+    const counts = Object.fromEntries(automationIssueBuckets.map((bucket) => [bucket, 0]));
+    automationIssues.forEach((issue) => {
+      const bucket = automationIssueBuckets.includes(issue.bucket) ? issue.bucket : "info";
+      counts[bucket] += 1;
+    });
+    const tabs = el("automation-issue-tabs");
+    if (tabs) {
+      tabs.innerHTML = [{ bucket: "all", label: "All", count: automationIssues.length }, ...automationIssueBuckets.map((bucket) => ({ bucket, label: bucket[0].toUpperCase() + bucket.slice(1), count: counts[bucket] }))]
+        .map(({ bucket, label, count }) => `<button class="automation-issue-tab${automationIssueBucket === bucket ? " active" : ""}" type="button" data-issue-bucket="${bucket}" aria-selected="${automationIssueBucket === bucket}">${label}<span>${count}</span></button>`).join("");
+      tabs.querySelectorAll("[data-issue-bucket]").forEach((button) => button.addEventListener("click", () => {
+        automationIssueBucket = button.dataset.issueBucket || "all";
+        renderAutomationIssues(automationIssues);
+      }));
+    }
+    const target = el("automation-issues");
+    if (!target) return;
+    const visibleIssues = automationIssueBucket === "all" ? automationIssues : automationIssues.filter((issue) => (automationIssueBuckets.includes(issue.bucket) ? issue.bucket : "info") === automationIssueBucket);
+    updateAutomationCopyButton(visibleIssues);
+    if (!visibleIssues.length) { target.innerHTML = `<div class="empty">No ${automationIssueBucket === "all" ? "active" : escapeHtml(automationIssueBucket)} issues.</div>`; updateAutomationDeleteButton(); return; }
+    target.innerHTML = visibleIssues.map((issue) => {
+      const issueId = String(issue.id || "");
+      const rawTimestamp = String(issue.lastSeen || "");
+      const timestamp = formatAutomationTimestamp(rawTimestamp);
+      return `<article class="automation-issue"><input class="automation-issue-check" aria-label="Select issue ${escapeHtml(issueId)}" type="checkbox" value="${escapeHtml(issueId)}"${automationSelectedIssueIds.has(issueId) ? " checked" : ""}><span><strong>${escapeHtml(issue.bucket || issue.severity || "warning")} · ${escapeHtml(issue.category || "issue")}</strong><small>${escapeHtml(issue.target || "")} · ${escapeHtml(issue.method || "GET")} ${escapeHtml(issue.path || "")} · HTTP ${issue.httpStatus || "—"}<br>${escapeHtml(issue.message || "")}</small></span><div class="automation-issue-meta"><time datetime="${escapeHtml(rawTimestamp)}" title="${escapeHtml(rawTimestamp)}">${Number(issue.occurrences) || 1} occurrence(s)<br><span>${escapeHtml(timestamp)}</span></time><button class="button secondary automation-copy-issue" type="button" data-issue-id="${escapeHtml(issueId)}">Copy JSON</button></div></article>`;
+    }).join("");
+    target.querySelectorAll(".automation-issue-check").forEach((checkbox) => checkbox.addEventListener("change", () => {
+      if (checkbox.checked) automationSelectedIssueIds.add(checkbox.value);
+      else automationSelectedIssueIds.delete(checkbox.value);
+      updateAutomationDeleteButton();
+    }));
+    target.querySelectorAll(".automation-copy-issue").forEach((button) => button.addEventListener("click", async () => {
+      const issue = automationIssues.find((entry) => String(entry.id || "") === button.dataset.issueId);
+      if (!issue) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(issue, null, 2));
+        showNotice("Issue details copied as JSON.");
+      } catch (error) {
+        showNotice(error.message || "The issue details could not be copied.");
+      }
+    }));
+    updateAutomationDeleteButton();
+  }
+
+  function formatAutomationTimestamp(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value || "Unknown time";
+    return date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  function renderAutomationComparison(value = automationComparison) {
+    const target = el("automation-comparison");
+    if (!target) return;
+    automationComparison = value || null;
+    const comparison = value?.comparison;
+    if (!comparison) {
+      target.innerHTML = '<div class="empty">Save at least two completed automation runs to compare them here.</div>';
+      return;
+    }
+    const formatRun = (run) => run ? `${escapeHtml(run.startedAt || "Unknown time")} · ${escapeHtml(run.runId || "Unknown run")}` : "Unknown run";
+    const issueMarkup = (items, emptyMessage) => items.length ? `<div class="automation-comparison-issues">${items.map((issue) => `<article class="automation-comparison-issue"><div><strong>${escapeHtml(issue.bucket || issue.severity || "issue")} · ${escapeHtml(issue.category || "other")}</strong><small>${escapeHtml(issue.target || "")} · ${escapeHtml(issue.method || "GET")} ${escapeHtml(issue.path || "")} · HTTP ${issue.httpStatus || "—"}</small><p>${escapeHtml(issue.message || "")}</p></div><button class="button secondary automation-copy-comparison" type="button" data-issue-id="${escapeHtml(issue.id || "")}">Copy JSON</button></article>`).join("")}</div>` : `<div class="empty">${escapeHtml(emptyMessage)}</div>`;
+    target.innerHTML = `<div class="automation-comparison-runs"><div><small>Latest saved run</small><strong>${formatRun(comparison.current)}</strong></div><span aria-hidden="true">vs</span><div><small>Previous saved run</small><strong>${formatRun(comparison.previous)}</strong></div></div><div class="automation-comparison-summary"><div class="automation-summary-card"><small>New issues found</small><strong>${Number(comparison.summary?.newIssues) || 0}</strong></div><div class="automation-summary-card"><small>Fully fixed issues</small><strong>${Number(comparison.summary?.fixedIssues) || 0}</strong></div><div class="automation-summary-card"><small>Still present</small><strong>${Number(comparison.summary?.unchangedIssues) || 0}</strong></div></div><div class="automation-comparison-grid"><section class="automation-chart"><h3>New issues found</h3>${issueMarkup(comparison.newIssues || [], "No new issues were found.")}</section><section class="automation-chart"><h3>Fully fixed issues</h3>${issueMarkup(comparison.fixedIssues || [], "No issues were fully fixed in the latest run.")}</section></div>`;
+    target.querySelectorAll(".automation-copy-comparison").forEach((button) => button.addEventListener("click", async () => {
+      const issue = [...(comparison.newIssues || []), ...(comparison.fixedIssues || [])].find((entry) => entry.id === button.dataset.issueId);
+      if (!issue) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(issue, null, 2));
+        showNotice("Issue details copied as JSON.");
+      } catch (error) {
+        showNotice(error.message || "The issue details could not be copied.");
+      }
+    }));
+  }
+
+  async function refreshAutomationComparison() {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.getPageAutomationComparison !== "function") return;
+    const target = el("automation-comparison");
+    if (!target) return;
+    try {
+      const value = await api.getPageAutomationComparison();
+      renderAutomationComparison(value);
+    } catch (error) {
+      target.innerHTML = `<div class="diagnostics-summary fail"><strong>Comparison unavailable</strong><span>${escapeHtml(error.message || "The automation comparison could not be loaded.")}</span></div>`;
+    }
+  }
+
+  async function refreshAutomationState() {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.getPageAutomationState !== "function") return;
+    try {
+      const state = await api.getPageAutomationState();
+      automationFolder = state.folder || automationFolder;
+      el("automation-storage-folder").textContent = automationFolder || "Results/Automation";
+      renderAutomationIssues(state.activeIssues || []);
+    } catch (error) {
+      if (currentState?.authorization?.mode === "admin") showNotice(error.message || "The saved automation state could not be loaded.");
+    }
   }
 
   brand?.addEventListener("click", (event) => {
@@ -192,6 +535,8 @@
     renderSessions(currentState.sessions || []);
     renderCapabilities(currentState.capabilities || {});
     renderLicenseServer(licenseServerState, currentState?.authorization?.mode === "admin");
+    renderAutomationAccess(currentState);
+    if (currentState?.authorization?.mode === "admin") refreshAutomationState();
   }
 
   function setLicenseServerNotice(message, kind = "") {
@@ -847,6 +1192,126 @@
     }
   });
   el("admin-control-button").addEventListener("click", openAdminModal);
+  el("dashboard-tab")?.addEventListener("click", () => setAutomationTab(false));
+  el("automation-tab")?.addEventListener("click", () => {
+    if (currentState?.authorization?.mode !== "admin") return;
+    setAutomationTab(true);
+    refreshAutomationState();
+  });
+  el("automation-run-tab")?.addEventListener("click", () => setAutomationView("run"));
+  el("automation-comparison-tab")?.addEventListener("click", () => setAutomationView("comparison"));
+  el("choose-automation-folder")?.addEventListener("click", async () => {
+    const button = el("choose-automation-folder");
+    button.disabled = true;
+    try {
+      const value = await api.choosePageAutomationFolder();
+      if (!value.canceled) {
+        automationFolder = value.folder || automationFolder;
+        el("automation-storage-folder").textContent = automationFolder;
+        showNotice("Automation report folder updated.");
+      }
+    } catch (error) {
+      showNotice(error.message || "The automation report folder could not be changed.");
+    } finally { button.disabled = false; }
+  });
+  el("start-page-automation")?.addEventListener("click", async () => {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.startPageAutomation !== "function") return;
+    const button = el("start-page-automation");
+    const cancel = el("cancel-page-automation");
+    automationRunning = true;
+    automationReport = null;
+    button.disabled = true;
+    cancel.disabled = false;
+    renderAutomationProgress({ phase: "Starting", current: 0, total: 0 });
+    el("automation-report").innerHTML = '<div class="empty">Automation is running…</div>';
+    showNotice("");
+    const password = el("automation-password").value;
+    try {
+      const result = await api.startPageAutomation({
+        targetMode: el("automation-target-mode").value,
+        localUrl: el("automation-local-url").value,
+        username: el("automation-username").value,
+        password,
+        saveReport: el("automation-save-report").checked,
+        storageFolder: automationFolder,
+      });
+      automationReport = result.report || null;
+      renderAutomationReport(automationReport);
+      if (result.saved) {
+        automationFolder = result.saved.folder || automationFolder;
+        el("automation-storage-folder").textContent = automationFolder;
+        renderAutomationIssues(result.saved.activeIssues || []);
+        showNotice(`Automation completed. Report saved to ${result.saved.folder}.`);
+      } else {
+        showNotice("Automation completed. The report is available in this tab and was not saved.");
+      }
+      if (result.storageError) showNotice(`Automation completed, but the report could not be saved: ${result.storageError}`);
+      refreshAutomationComparison();
+    } catch (error) {
+      el("automation-report").innerHTML = `<div class="diagnostics-summary fail"><strong>Automation failed</strong><span>${escapeHtml(error.message || "The automation could not be completed.")}</span></div>`;
+      showNotice(error.message || "The automation could not be completed.");
+    } finally {
+      el("automation-password").value = "";
+      automationRunning = false;
+      button.disabled = false;
+      cancel.disabled = true;
+      if (automationReport) renderAutomationReport(automationReport);
+      renderAutomationProgress(null);
+      refreshAutomationState();
+    }
+  });
+  el("cancel-page-automation")?.addEventListener("click", async () => {
+    try { await api.cancelPageAutomation?.(); showNotice("Automation cancellation requested."); } catch (error) { showNotice(error.message || "The automation could not be cancelled."); }
+  });
+  el("save-automation-report")?.addEventListener("click", async () => {
+    if (!automationReport || typeof api.savePageAutomationReport !== "function") return;
+    const button = el("save-automation-report");
+    button.disabled = true;
+    try {
+      const saved = await api.savePageAutomationReport(automationReport, automationFolder);
+      automationFolder = saved.folder || automationFolder;
+      el("automation-storage-folder").textContent = automationFolder;
+      renderAutomationIssues(saved.activeIssues || []);
+      showNotice(`Automation report saved to ${saved.folder}.`);
+    } catch (error) {
+      showNotice(error.message || "The automation report could not be saved.");
+      button.disabled = false;
+    }
+  });
+  el("refresh-automation-state")?.addEventListener("click", refreshAutomationState);
+  el("refresh-automation-comparison")?.addEventListener("click", refreshAutomationComparison);
+  el("automation-select-all")?.addEventListener("click", () => {
+    const visibleIssues = automationIssueBucket === "all" ? automationIssues : automationIssues.filter((issue) => (automationIssueBuckets.includes(issue.bucket) ? issue.bucket : "info") === automationIssueBucket);
+    const visibleIds = visibleIssues.map((issue) => String(issue.id || ""));
+    const shouldSelect = visibleIds.some((id) => !automationSelectedIssueIds.has(id));
+    visibleIds.forEach((id) => { if (shouldSelect) automationSelectedIssueIds.add(id); else automationSelectedIssueIds.delete(id); });
+    renderAutomationIssues(automationIssues);
+  });
+  el("copy-automation-issues")?.addEventListener("click", async () => {
+    const visibleIssues = automationIssueBucket === "all" ? automationIssues : automationIssues.filter((issue) => (automationIssueBuckets.includes(issue.bucket) ? issue.bucket : "info") === automationIssueBucket);
+    if (!visibleIssues.length) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(visibleIssues, null, 2));
+      showNotice(`${visibleIssues.length} active issue(s) copied as JSON.`);
+    } catch (error) {
+      showNotice(error.message || "The active issues could not be copied.");
+    }
+  });
+  el("delete-automation-issues")?.addEventListener("click", async () => {
+    const ids = [...automationSelectedIssueIds];
+    if (!ids.length) return;
+    const button = el("delete-automation-issues");
+    button.disabled = true;
+    try {
+      const state = await api.deletePageAutomationIssues(ids);
+      ids.forEach((id) => automationSelectedIssueIds.delete(id));
+      renderAutomationIssues(state.activeIssues || []);
+      showNotice(`${state.deleted || ids.length} automation issue(s) deleted.`);
+    } catch (error) {
+      showNotice(error.message || "The selected automation issues could not be deleted.");
+      updateAutomationDeleteButton();
+    }
+  });
   el("refresh-license-requests").addEventListener("click", refreshLicenseOwnerRequests);
   el("refresh-license-audit")?.addEventListener("click", refreshLicenseOwnerRequests);
   el("license-audit-search")?.addEventListener("input", (event) => { licenseAuditSearch = event.target.value; renderLicenseAudit(); });
@@ -956,6 +1421,7 @@
   refreshLicenseServer();
   refresh();
   if (api.onUpdateState) api.onUpdateState(renderUpdate);
+  if (api.onPageAutomationProgress) api.onPageAutomationProgress(renderAutomationProgress);
   refreshUpdateState();
   setInterval(async () => { if (currentState?.authorization?.mode !== "admin") await refresh(); }, 1000);
   setInterval(refreshLicenseServer, 5000);

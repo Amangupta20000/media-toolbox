@@ -18,6 +18,11 @@
         </div>
         <div id="connection-pill" class="pill">Starting…</div>
       </header>
+      <nav id="dashboard-tabs" class="dashboard-tabs hidden" aria-label="Dashboard sections">
+        <button id="dashboard-tab" class="dashboard-tab active" type="button" aria-selected="true">Dashboard</button>
+        <button id="automation-tab" class="dashboard-tab" type="button" aria-selected="false">Page automation</button>
+      </nav>
+      <div id="dashboard-content">
       <section class="hero">
         <div><span class="eyebrow">AUTHORIZATION</span><h1 id="authorization-title">Checking agent status</h1><p id="authorization-message">The dashboard stays available even when processing access is locked.</p></div>
         <div class="countdown"><div class="countdown-label"><span>Real time remaining</span><button id="timer-info" class="timer-info" type="button" aria-label="Explain activation session timing">i</button></div><strong id="countdown">—</strong><small id="original-countdown" class="countdown-original hidden">Original time remaining: —</small><div id="timer-rule" class="timer-rule hidden" role="tooltip">Activation access allows two browser sessions without a time reduction. Starting a third session changes the real remaining time to two-thirds of the current original remaining time. Each additional session repeats the two-thirds factor. Ending a session recalculates the real time, so it can increase again, but never beyond the original remaining time.</div></div>
@@ -41,6 +46,33 @@
       <section class="panel capabilities-panel"><div class="panel-heading"><div><span class="eyebrow">TOOLS</span><h2>Capabilities</h2></div></div><div id="capabilities" class="capabilities"><div class="empty">Loading capabilities…</div></div></section>
       <section class="panel diagnostics-panel"><div class="panel-heading"><div><span class="eyebrow">DIAGNOSTICS</span><h2>Agent self-test</h2></div><button id="run-self-test" class="button secondary" type="button">Run self-test</button></div><p class="panel-description">Check connectivity, folder permissions, free disk space, and the media tools available to this installation.</p><div id="diagnostics" class="diagnostics"><div class="empty">Run the self-test to check this installation.</div></div></section>
       <div class="dashboard-actions" aria-label="Agent actions"><button id="admin-control-button" class="button admin-action" type="button">Admin login</button><button id="check-updates-bottom" class="button update-action" type="button">Check for updates</button><button id="start-trial-button" class="button primary trial-action" type="button">Start 5-minute trial</button></div>
+      </div>
+      <section id="page-automation-panel" class="panel page-automation-panel hidden" aria-labelledby="page-automation-title">
+        <div class="panel-heading"><div><span class="eyebrow">ADMIN AUTOMATION</span><h2 id="page-automation-title">Page health automation</h2></div><span class="badge admin">Admin only</span></div>
+        <p class="panel-description">Scan production, local, or both targets for page, API, runtime, and reversible fixture failures. Credentials are used only for this run and are never stored in reports.</p>
+        <nav class="automation-view-tabs" aria-label="Automation views">
+          <button id="automation-run-tab" class="automation-view-tab active" type="button" aria-selected="true">Run automation</button>
+          <button id="automation-comparison-tab" class="automation-view-tab" type="button" aria-selected="false">Compare last two runs</button>
+        </nav>
+        <section id="automation-run-view" aria-labelledby="automation-run-tab">
+        <div class="automation-controls">
+          <label>Targets<select id="automation-target-mode"><option value="production">Production</option><option value="local">Local</option><option value="both">Production + local</option></select></label>
+          <label>Local URL<input id="automation-local-url" type="url" value="http://localhost:3000" autocomplete="url"></label>
+          <label>Admin username<input id="automation-username" value="Admin" autocomplete="username"></label>
+          <label>Admin password<input id="automation-password" type="password" autocomplete="current-password"></label>
+        </div>
+        <div class="automation-storage"><div><span class="eyebrow">REPORT STORAGE</span><strong id="automation-storage-folder">Loading default folder…</strong><small>Default: Results/Automation. Choose another folder to remember it for future runs.</small></div><button id="choose-automation-folder" class="button secondary" type="button">Choose folder</button><label class="automation-save-toggle"><input id="automation-save-report" type="checkbox" checked> Save reports automatically</label></div>
+        <div class="panel-actions automation-actions"><button id="start-page-automation" class="button primary" type="button">Start automation</button><button id="cancel-page-automation" class="button secondary" type="button" disabled>Cancel run</button><button id="save-automation-report" class="button secondary" type="button" disabled>Save current report</button><button id="refresh-automation-state" class="button secondary" type="button">Refresh saved issues</button></div>
+        <div id="automation-progress" class="automation-progress hidden" aria-live="polite"><div class="automation-progress-heading"><strong>Preparing automation…</strong><span>0 / 0</span></div><div class="automation-progress-track"><i></i></div></div>
+        <div id="automation-report" class="automation-report"><div class="empty">Run the automation to generate a report.</div></div>
+        <section class="automation-issues-panel" aria-labelledby="automation-issues-title"><div class="panel-heading"><div><span class="eyebrow">PERSISTENT FINDINGS</span><h3 id="automation-issues-title">Active issues</h3></div><div class="panel-actions"><button id="automation-select-all" class="button secondary" type="button">Select all</button><button id="copy-automation-issues" class="button secondary" type="button" disabled>Copy all JSON</button><button id="delete-automation-issues" class="button warning" type="button" disabled>Delete selected issues</button></div></div><nav id="automation-issue-tabs" class="automation-issue-tabs" aria-label="Issue type folders"></nav><div id="automation-issues" class="automation-issues"><div class="empty">No active issues.</div></div></section>
+        </section>
+        <section id="automation-comparison-view" class="automation-comparison-view hidden" aria-labelledby="automation-comparison-title">
+          <div class="panel-heading"><div><span class="eyebrow">RUN DIFFERENCE</span><h3 id="automation-comparison-title">What changed since the last run?</h3></div><button id="refresh-automation-comparison" class="button secondary" type="button">Refresh comparison</button></div>
+          <p class="panel-description">New issues are fingerprints present in the latest saved run but not the previous run. Fully fixed issues were present in the previous run and are absent from the latest run.</p>
+          <div id="automation-comparison" class="automation-comparison"><div class="empty">Loading the latest two saved runs…</div></div>
+        </section>
+      </section>
       <div id="admin-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title"><div class="modal-backdrop" data-close-admin-modal></div><section class="modal-card"><button id="close-admin-modal" class="modal-close" type="button" aria-label="Close Admin access">×</button><span class="eyebrow">OPTIONAL OWNER ACCESS</span><h2 id="admin-modal-title">Admin access</h2><p class="modal-copy">Admin access gives this installation unlimited processing until you explicitly log out. The credentials stay inside the agent.</p><div id="admin-access" class="access-block"><form id="login-form"><label>Username<input id="username" autocomplete="username" value="Admin"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button class="button primary" type="submit">Log in as Admin</button></form></div><div id="logout-access" class="access-block hidden"><h3>Admin access is active</h3><p>You can process without a time limit on this installation.</p><button id="logout-button" class="button secondary" type="button">Log out Admin</button></div></section></div>
     </main>
     <script src="dashboard-renderer.js"></script>
