@@ -1,0 +1,192 @@
+/* Shared interaction states for the Electron dashboard. Keep these controls visibly interactive. */
+.button,
+.copy-button,
+.modal-close,
+.timer-info,
+.duration-option,
+.dashboard-tab,
+.automation-view-tab,
+.automation-issue-tab,
+.automation-route-details-toggle,
+.automation-route-sort-button,
+.automation-detail-toggle {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .08s ease;
+}
+
+button:not(:disabled) { cursor: pointer; }
+
+.primary { color: #25291f; }
+
+.button:hover:not(:disabled),
+.button:focus-visible:not(:disabled) {
+  border-color: #9ed6bd;
+  box-shadow: 0 8px 18px #0004;
+}
+
+.button:focus-visible:not(:disabled),
+.copy-button:focus-visible,
+.modal-close:focus-visible,
+.timer-info:focus-visible,
+.duration-option:focus-visible,
+.dashboard-tab:focus-visible,
+.automation-view-tab:focus-visible,
+.automation-issue-tab:focus-visible,
+.automation-route-details-toggle:focus-visible,
+.automation-route-sort-button:focus-visible,
+.automation-detail-toggle:focus-visible {
+  outline: 2px solid #9ed6bd;
+  outline-offset: 2px;
+}
+
+.button:active:not(:disabled),
+.copy-button:active,
+.modal-close:active,
+.timer-info:active,
+.duration-option:active,
+.dashboard-tab:active:not(:disabled),
+.automation-view-tab:active:not(:disabled),
+.automation-issue-tab:active:not(:disabled),
+.automation-route-details-toggle:active:not(:disabled),
+.automation-route-sort-button:active:not(:disabled),
+.automation-detail-toggle:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.primary:hover:not(:disabled),
+.primary:focus-visible:not(:disabled) {
+  background: #f8ff83;
+  border-color: #f8ff83;
+  color: #25291f;
+  box-shadow: 0 8px 18px #efff5933;
+}
+
+.primary:active:not(:disabled) {
+  background: #dce83e;
+  border-color: #dce83e;
+}
+
+.secondary:hover:not(:disabled),
+.secondary:focus-visible:not(:disabled) {
+  background: #332f23;
+  border-color: #9ed6bd;
+  color: #f4efe4;
+}
+
+.secondary:active:not(:disabled) {
+  background: #1d211e;
+  border-color: #9ed6bd;
+}
+
+.button.warning:hover:not(:disabled),
+.button.warning:focus-visible:not(:disabled) {
+  background: #6b4d26;
+  border-color: #d8b46f;
+  color: #fff0bd;
+}
+
+.button.warning:active:not(:disabled) {
+  background: #4a351d;
+}
+
+.copy-button:hover,
+.copy-button:focus-visible {
+  background: #25291f;
+  border-color: #9ed6bd;
+  color: #f4efe4;
+  box-shadow: 0 6px 14px #0004;
+}
+
+.copy-button:active {
+  background: #1d211e;
+  box-shadow: none;
+}
+
+.modal-close:hover,
+.modal-close:focus-visible {
+  background: #25291f;
+  color: #f4efe4;
+}
+
+.timer-info:hover,
+.timer-info:focus-visible {
+  background: #25291f;
+  border-color: #9ed6bd;
+  color: #f4efe4;
+}
+
+.duration-option:hover:not(:disabled),
+.duration-option:focus-visible:not(:disabled) {
+  background: #25291f;
+  border-color: #9ed6bd;
+  color: #f4efe4;
+}
+
+.duration-option.selected:hover:not(:disabled),
+.duration-option[aria-pressed="true"]:hover:not(:disabled),
+.duration-option.selected:focus-visible:not(:disabled),
+.duration-option[aria-pressed="true"]:focus-visible:not(:disabled) {
+  background: #f8ff83;
+  border-color: #f8ff83;
+  color: #25291f;
+}
+
+.dashboard-tab:hover:not(:disabled),
+.dashboard-tab:focus-visible:not(:disabled),
+.automation-view-tab:hover:not(:disabled),
+.automation-view-tab:focus-visible:not(:disabled),
+.automation-issue-tab:hover:not(:disabled),
+.automation-issue-tab:focus-visible:not(:disabled) {
+  border-color: #9ed6bd;
+  color: #f4efe4;
+}
+
+.dashboard-tab.active:hover:not(:disabled),
+.dashboard-tab.active:focus-visible:not(:disabled),
+.automation-view-tab.active:hover:not(:disabled),
+.automation-view-tab.active:focus-visible:not(:disabled),
+.automation-issue-tab.active:hover:not(:disabled),
+.automation-issue-tab.active:focus-visible:not(:disabled) {
+  background: #f8ff83;
+  border-color: #f8ff83;
+  color: #25291f;
+}
+
+.automation-route-details-toggle:hover:not(:disabled),
+.automation-route-details-toggle:focus-visible:not(:disabled) {
+  background: #332f23;
+  border-color: #9ed6bd;
+  color: #f4efe4;
+}
+
+.automation-route-details-toggle:active:not(:disabled) {
+  background: #1d211e;
+}
+
+.automation-route-sort-button:hover:not(:disabled),
+.automation-route-sort-button:focus-visible:not(:disabled) {
+  color: #f4efe4;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.automation-route-sort-button.active {
+  color: #f4efe4;
+}
+
+.automation-detail-toggle:hover:not(:disabled),
+.automation-detail-toggle:focus-visible:not(:disabled) {
+  color: #f4efe4;
+  text-decoration: underline;
+}
+
+.automation-detail-toggle:active:not(:disabled) {
+  color: #9ed6bd;
+}
+
+.admin-action:hover:not(:disabled),
+.update-action:hover:not(:disabled) {
+  background: #332f23;
+  border-color: #9ed6bd;
+  color: #f4efe4;
+}

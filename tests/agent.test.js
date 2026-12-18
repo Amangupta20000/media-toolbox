@@ -288,6 +288,7 @@ test("agent resumes queued jobs after an authorized restart", async () => {
 test("dashboard exposes the trial, update, and admin actions in the bottom bar", async () => {
   const dashboardHtml = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "dashboard.html"), "utf8");
   const dashboardCss = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "dashboard.css"), "utf8");
+  const dashboardInteractionsCss = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "dashboard-interactions.css"), "utf8");
   const dashboardLogo = await fs.stat(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "media-toolbox-logo-128.png"));
   const dashboardRenderer = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "dashboard-renderer.js"), "utf8");
   const dashboardPreload = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "agent", "preload.cjs"), "utf8");
@@ -401,6 +402,13 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardRenderer, /currentState\?\.authorization\?\.mode === "admin"/);
   assert.match(dashboardRenderer, /value\.report/);
   assert.match(dashboardRenderer, /live results/);
+  assert.match(dashboardRenderer, /automation-route-details-toggle/);
+  assert.match(dashboardRenderer, /automationRouteDetailsExpanded/);
+  assert.match(dashboardHtml, /dashboard-interactions\.css/);
+  assert.match(dashboardInteractionsCss, /\.button:active:not\(:disabled\)/);
+  assert.match(dashboardInteractionsCss, /\.button:focus-visible:not\(:disabled\)/);
+  assert.match(dashboardInteractionsCss, /\.copy-button:hover/);
+  assert.match(dashboardInteractionsCss, /\.automation-route-details-toggle:active:not\(:disabled\)/);
   assert.match(dashboardRenderer, /authorization\.deviceId/);
   assert.match(dashboardRenderer, /currentState\.appVersion/);
   assert.match(dashboardRenderer, /el\("locked-help"\)\.classList\.toggle\("hidden"/);

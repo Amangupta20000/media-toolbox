@@ -31,6 +31,7 @@
   let automationRouteSearch = "";
   let automationRouteSort = "route";
   let automationRouteSortDirection = "asc";
+  let automationRouteDetailsExpanded = true;
   const automationRouteSortFields = [
     ["target", "Target"],
     ["method", "Method"],
@@ -234,6 +235,28 @@
     updateAutomationRouteDetails(report);
   }
 
+  function bindAutomationRouteDetailsToggle(report) {
+    const toggle = el("automation-route-details-toggle");
+    const details = el("automation-route-details");
+    if (!toggle || !details) return;
+    const label = toggle.querySelector("[data-route-details-toggle-label]");
+    const icon = toggle.querySelector("[data-route-details-toggle-icon]");
+    const update = () => {
+      const expanded = automationRouteDetailsExpanded;
+      toggle.setAttribute("aria-expanded", String(expanded));
+      if (label) label.textContent = expanded ? "Hide details" : "Show details";
+      if (icon) icon.textContent = expanded ? "⌃" : "⌄";
+      details.classList.toggle("hidden", !expanded);
+      if (expanded) renderAutomationRouteDetails(report);
+      else details.innerHTML = "";
+    };
+    toggle.addEventListener("click", () => {
+      automationRouteDetailsExpanded = !automationRouteDetailsExpanded;
+      update();
+    });
+    update();
+  }
+
   function renderAutomationReport(report = null) {
     const target = el("automation-report");
     if (!target) return;
@@ -253,8 +276,8 @@
       });
       return `<tr><td>${escapeHtml(item.id || item.baseUrl || "target")}</td><td>${targetSummary.total}</td><td>${targetSummary.passed}</td><td>${targetSummary.failed}</td><td>${targetSummary.warnings}</td><td>${targetSummary.cleanupFailures}</td></tr>`;
     }).join("");
-    target.innerHTML = `<div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-chart-grid"><section class="automation-chart"><h3>HTTP status buckets</h3>${renderAutomationBars(summary.statusBuckets, "status") || "<p class=\"empty\">No HTTP responses recorded.</p>"}</section><section class="automation-chart"><h3>Runtime and issue categories</h3>${renderAutomationBars(summary.categories, "category") || "<p class=\"empty\">No runtime issues recorded.</p>"}</section></div><section class="automation-chart"><h3>Production versus local</h3><div class="automation-table-wrap"><table class="automation-route-table automation-summary-table"><thead><tr><th>Target</th><th>Total</th><th>Passed</th><th>Failed</th><th>Warnings</th><th>Cleanup failures</th></tr></thead><tbody>${targetRows || '<tr><td colspan="6">No target results.</td></tr>'}</tbody></table></div></section><section class="automation-chart"><h3>Route details${automationRunning ? " · live results" : ""}</h3><div id="automation-route-details"></div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as checks finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}${report.resolvedIssueCount ? ` · ${report.resolvedIssueCount} issue(s) resolved automatically` : ""}</p>`;
-    renderAutomationRouteDetails(report);
+    target.innerHTML = `<div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-chart-grid"><section class="automation-chart"><h3>HTTP status buckets</h3>${renderAutomationBars(summary.statusBuckets, "status") || "<p class=\"empty\">No HTTP responses recorded.</p>"}</section><section class="automation-chart"><h3>Runtime and issue categories</h3>${renderAutomationBars(summary.categories, "category") || "<p class=\"empty\">No runtime issues recorded.</p>"}</section></div><section class="automation-chart"><h3>Production versus local</h3><div class="automation-table-wrap"><table class="automation-route-table automation-summary-table"><thead><tr><th>Target</th><th>Total</th><th>Passed</th><th>Failed</th><th>Warnings</th><th>Cleanup failures</th></tr></thead><tbody>${targetRows || '<tr><td colspan="6">No target results.</td></tr>'}</tbody></table></div></section><section class="automation-chart automation-route-details-panel"><div class="automation-route-details-heading"><h3>Route details${automationRunning ? " · live results" : ""}</h3><button id="automation-route-details-toggle" class="automation-route-details-toggle" type="button" aria-controls="automation-route-details" aria-expanded="${automationRouteDetailsExpanded}"><span data-route-details-toggle-label>${automationRouteDetailsExpanded ? "Hide details" : "Show details"}</span><span data-route-details-toggle-icon aria-hidden="true">${automationRouteDetailsExpanded ? "⌃" : "⌄"}</span></button></div><div id="automation-route-details"></div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as checks finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}${report.resolvedIssueCount ? ` · ${report.resolvedIssueCount} issue(s) resolved automatically` : ""}</p>`;
+    bindAutomationRouteDetailsToggle(report);
   }
 
   function updateAutomationDeleteButton() {
