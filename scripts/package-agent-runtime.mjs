@@ -34,6 +34,8 @@ async function copy(relativeSource, relativeDestination = relativeSource) {
 for (const file of [
   "agent/index.js",
   "agent/server.js",
+  "agent/build-config.cjs",
+  "agent/build-profile.cjs",
   "agent/auth.js",
   "agent/free-access.js",
   "agent/license-proxy.cjs",
