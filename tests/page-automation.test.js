@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const {
   PageAutomationRunner,
   BUILTIN_PAGE_ROUTES,
+  API_CHECKS,
   compareReports,
   issueBucket,
   issueFingerprint,
@@ -50,6 +51,14 @@ test("page automation keeps all required route classes and groups statuses", () 
   assert.equal(statusGroup(302), "3xx");
   assert.equal(statusGroup(404), "4xx");
   assert.equal(statusGroup(503), "5xx");
+});
+
+test("page automation uses the same page and API checks for every target", async () => {
+  assert.equal(BUILTIN_PAGE_ROUTES.length, 33);
+  assert.equal(API_CHECKS.length, 17);
+  const source = await fs.readFile(new URL("../agent/page-automation.cjs", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /runFixtures|phase:\s*[\"']fixtures[\"']/);
+  assert.doesNotMatch(source, /\+\s*13/);
 });
 
 test("page automation fingerprints normalize equivalent issue messages", () => {
@@ -103,7 +112,6 @@ test("protected routes are skipped when Admin credentials are omitted", async ()
   runner.createWindow = async () => {};
   runner.discoverRoutes = async () => ["/admin", "/license-admin"];
   runner.runPage = async (_target, route) => ({ kind: "page", path: route, method: "GET", status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] });
-  runner.runFixtures = async () => [];
   const report = { runId: "protected-skip", startedAt: "2026-12-18T00:00:00.000Z", finishedAt: null, targets: [], summary: null };
   await runner.runTarget({ id: "production", baseUrl: "https://native-media-agent.vercel.app" }, {}, new AbortController().signal, () => {}, "protected-skip", report);
   const protectedRoutes = report.targets[0].routes.filter((route) => ["/admin", "/license-admin"].includes(route.path));
@@ -177,23 +185,6 @@ test("installer download checks follow redirects with HEAD without downloading t
   } finally {
     globalThis.fetch = originalFetch;
   }
-});
-
-test("production media fixtures are skipped when the worker is unavailable", async () => {
-  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-worker-skip", dialog: {} });
-  const requests = [];
-  runner.executeRequest = async (_baseUrl, descriptor) => {
-    requests.push(descriptor);
-    if (descriptor.path === "/api/mock-apis") return { status: 400, body: "{}" };
-    if (descriptor.path === "/api/capabilities") return { status: 503, body: JSON.stringify({ status: "starting", error: "The processing worker is not ready." }) };
-    throw new Error(`Unexpected fixture request: ${descriptor.path}`);
-  };
-  const routes = await runner.runFixtures({ id: "production", baseUrl: "https://native-media-agent.vercel.app" }, new AbortController().signal, 0, 1, () => {}, "worker-skip", () => {});
-  const mediaFixture = routes.find((route) => route.path === "/api/jobs" && route.method === "POST");
-  assert.equal(mediaFixture?.status, "skipped");
-  assert.equal(mediaFixture?.httpStatus, 503);
-  assert.match(mediaFixture?.skipReason || "", /worker is not ready/i);
-  assert.equal(requests.some((descriptor) => descriptor.path === "/api/jobs"), false);
 });
 
 test("page automation atomically saves reports and removes resolved issues", async () => {

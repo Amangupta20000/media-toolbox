@@ -73,8 +73,6 @@ const API_CHECKS = [
   { path: "/api/license/v1/health", method: "GET", expected: [200, 502, 503, 504], unavailableWarning: true },
 ];
 
-const ONE_PIXEL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
-const ONE_PAGE_PDF = "JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAzMDAgMzAwXT4+CmVuZG9iago0IDAgb2JqCjw8L1R5cGUvQ2F0YWxvZz4+CmVuZG9iagp4cmVmCjAgNQowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAxOTggMDAwMDAgbiAKdHJhaWxlcgo8PC9Sb290IDEgMCBSPj4Kc3RhcnR4cmVmCjI2NQolJUVPRgo=";
 
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
@@ -584,16 +582,13 @@ class PageAutomationRunner {
         if (!adminLogin.ok && adminLogin.skipped && !page.errors.length) page.status = "skipped";
         else if (!adminLogin.ok && page.status === "passed") page.status = "failed";
       }
-      this.publishRoute(report, target, result, page, progress, runId, "page", index + 1, routes.length + API_CHECKS.length + 13);
+      this.publishRoute(report, target, result, page, progress, runId, "page", index + 1, routes.length + API_CHECKS.length);
     }
     for (const [index, check] of API_CHECKS.entries()) {
       if (signal.aborted) break;
       const apiResult = await this.runApiCheck(target, check, signal, routes.length + index, routes.length + API_CHECKS.length, progress, runId);
-      this.publishRoute(report, target, result, apiResult, progress, runId, "api", routes.length + index + 1, routes.length + API_CHECKS.length + 13);
+      this.publishRoute(report, target, result, apiResult, progress, runId, "api", routes.length + index + 1, routes.length + API_CHECKS.length);
     }
-    await this.runFixtures(target, signal, routes.length + API_CHECKS.length, routes.length + API_CHECKS.length + 13, progress, runId, (route, fixtureIndex) => {
-      this.publishRoute(report, target, result, route, progress, runId, "fixtures", routes.length + API_CHECKS.length + fixtureIndex, routes.length + API_CHECKS.length + 13);
-    });
     return result;
   }
 
@@ -708,111 +703,6 @@ class PageAutomationRunner {
     return result;
   }
 
-  async runFixtures(target, signal, startIndex, total, progress, runId, onRoute) {
-    const routes = [];
-    if (signal.aborted) return routes;
-    const fixtureId = `automation-${runId.slice(0, 8)}`;
-    const started = Date.now();
-    this.emit(progress, { runId, target: target.id, phase: "fixtures", path: "/api/mock-apis", current: startIndex + 1, total });
-    let projectCreated = false;
-    let jobId = "";
-    const add = (pathName, method, status, httpStatus, errors = [], warnings = [], cleanup = "not-required", skipReason = "") => {
-      const route = { kind: "api", path: pathName, method, status, httpStatus, durationMs: Date.now() - started, errors, warnings, cleanup, ...(skipReason ? { skipReason } : {}) };
-      routes.push(route);
-      onRoute?.(route, routes.length);
-    };
-    try {
-      const project = {
-        id: fixtureId,
-        name: `Automation ${fixtureId}`,
-        mode: "database",
-        collections: [{ name: "items", methods: ["GET", "POST", "PUT", "PATCH", "DELETE"], records: [{ id: "seed", value: "ok" }] }],
-        endpoints: [
-          { id: "items-get", mode: "database", method: "GET", path: "/items", collection: "items" },
-          { id: "items-post", mode: "database", method: "POST", path: "/items", collection: "items" },
-          { id: "items-put", mode: "database", method: "PUT", path: "/items/:id", collection: "items" },
-          { id: "items-patch", mode: "database", method: "PATCH", path: "/items/:id", collection: "items" },
-          { id: "items-delete", mode: "database", method: "DELETE", path: "/items/:id", collection: "items" },
-        ],
-      };
-      const created = await this.executeRequest(target.baseUrl, { path: "/api/mock-apis", method: "POST", bodyType: "json", body: project });
-      projectCreated = created.status >= 200 && created.status < 300;
-      add("/api/mock-apis", "POST", projectCreated ? "passed" : "failed", created.status, projectCreated ? [] : [{ category: "fixture", message: `Mock project fixture creation returned HTTP ${created.status}.` }]);
-      if (projectCreated) {
-        const read = await this.executeRequest(target.baseUrl, { path: `/api/mock-apis/${fixtureId}`, method: "GET" });
-        add(`/api/mock-apis/${fixtureId}`, "GET", read.status === 200 ? "passed" : "failed", read.status, read.status === 200 ? [] : [{ category: "fixture", message: `Mock project fixture read returned HTTP ${read.status}.` }]);
-        const updated = await this.executeRequest(target.baseUrl, { path: `/api/mock-apis/${fixtureId}`, method: "PUT", bodyType: "json", body: { ...project, name: `${project.name} updated` } });
-        add(`/api/mock-apis/${fixtureId}`, "PUT", updated.status === 200 ? "passed" : "failed", updated.status, updated.status === 200 ? [] : [{ category: "fixture", message: `Mock project fixture update returned HTTP ${updated.status}.` }]);
-        const endpoint = await this.executeRequest(target.baseUrl, { path: `/api/mock/${fixtureId}/items`, method: "GET" });
-        add(`/api/mock/${fixtureId}/items`, "GET", endpoint.status === 200 ? "passed" : "failed", endpoint.status, endpoint.status === 200 ? [] : [{ category: "fixture", message: `Mock endpoint fixture returned HTTP ${endpoint.status}.` }]);
-        const recordId = `${fixtureId}-record`;
-        const createdRecord = await this.executeRequest(target.baseUrl, { path: `/api/mock/${fixtureId}/items`, method: "POST", bodyType: "json", body: { id: recordId, value: "created" } });
-        add(`/api/mock/${fixtureId}/items`, "POST", createdRecord.status === 201 ? "passed" : "failed", createdRecord.status, createdRecord.status === 201 ? [] : [{ category: "fixture", message: `Mock record creation returned HTTP ${createdRecord.status}.` }]);
-        const replacedRecord = await this.executeRequest(target.baseUrl, { path: `/api/mock/${fixtureId}/items/${recordId}`, method: "PUT", bodyType: "json", body: { id: recordId, value: "replaced" } });
-        add(`/api/mock/${fixtureId}/items/${recordId}`, "PUT", replacedRecord.status === 200 ? "passed" : "failed", replacedRecord.status, replacedRecord.status === 200 ? [] : [{ category: "fixture", message: `Mock record replacement returned HTTP ${replacedRecord.status}.` }]);
-        const patchedRecord = await this.executeRequest(target.baseUrl, { path: `/api/mock/${fixtureId}/items/${recordId}`, method: "PATCH", bodyType: "json", body: { value: "patched" } });
-        add(`/api/mock/${fixtureId}/items/${recordId}`, "PATCH", patchedRecord.status === 200 ? "passed" : "failed", patchedRecord.status, patchedRecord.status === 200 ? [] : [{ category: "fixture", message: `Mock record patch returned HTTP ${patchedRecord.status}.` }]);
-        const deletedRecord = await this.executeRequest(target.baseUrl, { path: `/api/mock/${fixtureId}/items/${recordId}`, method: "DELETE" });
-        add(`/api/mock/${fixtureId}/items/${recordId}`, "DELETE", deletedRecord.status === 204 ? "passed" : "failed", deletedRecord.status, deletedRecord.status === 204 ? [] : [{ category: "fixture", message: `Mock record deletion returned HTTP ${deletedRecord.status}.` }]);
-      }
-      let mediaWorkerAvailable = true;
-      let mediaWorkerReason = "";
-      let mediaWorkerStatus = 0;
-      if (target.id === "production") {
-        try {
-          const capabilities = await this.executeRequest(target.baseUrl, { path: "/api/capabilities", method: "GET" });
-          mediaWorkerStatus = capabilities.status || 0;
-          let body = {};
-          try { body = JSON.parse(capabilities.body || "{}"); } catch { /* use the HTTP status */ }
-          mediaWorkerAvailable = capabilities.status === 200 && body.status === "ready";
-          mediaWorkerReason = body.error || "The production media worker is not ready.";
-        } catch (error) {
-          mediaWorkerAvailable = false;
-          mediaWorkerReason = sanitize(error.message || "The production media worker could not be checked.");
-        }
-      }
-      if (!mediaWorkerAvailable) {
-        add("/api/jobs", "POST", "skipped", mediaWorkerStatus, [], [], "not-required", `Skipped media fixture: ${sanitize(mediaWorkerReason)}`);
-      } else {
-        const image = await this.executeRequest(target.baseUrl, { path: "/api/jobs", method: "POST", bodyType: "image", base64: ONE_PIXEL_PNG, fields: { tool: "image-converter", format: "png", method: "auto", retention: "delete", jpegConfirmed: "false" } });
-        if (image.status === 202) {
-          try { jobId = JSON.parse(image.body || "{}").jobId || ""; } catch { jobId = ""; }
-        }
-        add("/api/jobs", "POST", image.status === 202 && jobId ? "passed" : "failed", image.status, image.status === 202 && jobId ? [] : [{ category: "fixture", message: `Media job fixture returned HTTP ${image.status}.` }]);
-        if (jobId) {
-          let terminal = null;
-          for (let attempt = 0; attempt < 30 && !signal.aborted; attempt += 1) {
-            terminal = await this.executeRequest(target.baseUrl, { path: `/api/jobs/${encodeURIComponent(jobId)}`, method: "GET" });
-            let body = {}; try { body = JSON.parse(terminal.body || "{}"); } catch { /* keep polling */ }
-            if (["completed", "failed"].includes(body.status)) break;
-            await sleep(1000);
-          }
-          const body = (() => { try { return JSON.parse(terminal?.body || "{}"); } catch { return {}; } })();
-          add(`/api/jobs/${jobId}`, "GET", body.status === "completed" ? "passed" : "failed", terminal?.status || 0, body.status === "completed" ? [] : [{ category: "fixture", message: `Media job fixture ended with status ${body.status || "unknown"}.` }]);
-          if (body.status === "completed") {
-            const download = await this.executeRequest(target.baseUrl, { path: `/api/jobs/${jobId}/download`, method: "GET" });
-            add(`/api/jobs/${jobId}/download`, "GET", download.status === 200 ? "passed" : "failed", download.status, download.status === 200 ? [] : [{ category: "fixture", message: `Fixture download returned HTTP ${download.status}.` }]);
-          }
-        }
-      }
-    } catch (error) {
-      add("/api/fixtures", "POST", "failed", 0, [{ category: "fixture", message: sanitize(error.message || "The fixture workflow failed.") }]);
-    } finally {
-      if (projectCreated) {
-        try {
-          const removed = await this.executeRequest(target.baseUrl, { path: `/api/mock-apis/${fixtureId}`, method: "DELETE" });
-          add(`/api/mock-apis/${fixtureId}`, "DELETE", [200, 204].includes(removed.status) ? "passed" : "warning", removed.status, [200, 204].includes(removed.status) ? [] : [], [200, 204].includes(removed.status) ? [] : [{ category: "cleanup", message: `Mock project cleanup returned HTTP ${removed.status}.` }], [200, 204].includes(removed.status) ? "passed" : "failed");
-        } catch (error) { add(`/api/mock-apis/${fixtureId}`, "DELETE", "warning", 0, [], [{ category: "cleanup", message: sanitize(error.message || "Mock project cleanup failed.") }], "failed"); }
-      }
-      if (jobId) {
-        try {
-          const removed = await this.executeRequest(target.baseUrl, { path: `/api/jobs/${encodeURIComponent(jobId)}`, method: "DELETE" });
-          add(`/api/jobs/${jobId}`, "DELETE", removed.status === 200 ? "passed" : "warning", removed.status, [], removed.status === 200 ? [] : [{ category: "cleanup", message: `Media job cleanup returned HTTP ${removed.status}.` }], removed.status === 200 ? "passed" : "failed");
-        } catch (error) { add(`/api/jobs/${jobId}`, "DELETE", "warning", 0, [], [{ category: "cleanup", message: sanitize(error.message || "Media job cleanup failed.") }], "failed"); }
-      }
-    }
-    return routes;
-  }
 }
 
 module.exports = {

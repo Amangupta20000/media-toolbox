@@ -245,7 +245,10 @@
       const expanded = automationRouteDetailsExpanded;
       toggle.setAttribute("aria-expanded", String(expanded));
       if (label) label.textContent = expanded ? "Hide details" : "Show details";
-      if (icon) icon.textContent = expanded ? "⌃" : "⌄";
+      if (icon) {
+        icon.textContent = "";
+        icon.dataset.expanded = String(expanded);
+      }
       details.classList.toggle("hidden", !expanded);
       if (expanded) renderAutomationRouteDetails(report);
       else details.innerHTML = "";

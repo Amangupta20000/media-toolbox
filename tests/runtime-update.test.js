@@ -314,6 +314,7 @@ test("runtime package includes the verified dashboard shell used after an unsign
     "agent/dashboard.css",
     "agent/dashboard-updates.css",
     "agent/dashboard-legal.css",
+    "agent/dashboard-interactions.css",
     "agent/dashboard-renderer.js",
     "agent/legal/privacy-policy.html",
     "agent/legal/terms.html",

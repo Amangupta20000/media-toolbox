@@ -184,6 +184,23 @@ button:not(:disabled) { cursor: pointer; }
   color: #9ed6bd;
 }
 
+.automation-route-details-toggle [data-route-details-toggle-icon] {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  font-size: 0;
+  line-height: 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+  transition: transform .16s ease;
+}
+
+.automation-route-details-toggle [data-route-details-toggle-icon][data-expanded="true"] {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+
 .admin-action:hover:not(:disabled),
 .update-action:hover:not(:disabled) {
   background: #332f23;
