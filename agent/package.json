@@ -1,6 +1,6 @@
 {
   "name": "media-toolbox-agent-runtime",
-  "version": "1.6.4",
+  "version": "1.6.5",
   "private": true,
   "description": "Runtime and packaging dependencies for the NativeMedia Agent desktop app.",
   "homepage": "https://native-media-agent.vercel.app",

@@ -74,6 +74,22 @@ const API_CHECKS = [
 ];
 
 const PAGE_FLOW_MODES = Object.freeze(["browser", "mobile-browser", "local-connected", "local-disconnected"]);
+// Keep this catalog aligned with lib/pdf-text-box.js. The flow intentionally
+// exercises every user-selectable text-box font through the rendered editor.
+const PDF_EDITOR_AUTOMATION_FONTS = Object.freeze([
+  { value: "Helvetica", label: "Helvetica", cssNeedle: "arial" },
+  { value: "Times-Roman", label: "Times Roman", cssNeedle: "georgia" },
+  { value: "Courier", label: "Courier", cssNeedle: "courier" },
+  { value: "Roboto", label: "Roboto", cssNeedle: "roboto" },
+  { value: "OpenSans", label: "Open Sans", cssNeedle: "open sans" },
+  { value: "Lato", label: "Lato", cssNeedle: "lato" },
+  { value: "Montserrat", label: "Montserrat", cssNeedle: "montserrat" },
+  { value: "Nunito", label: "Nunito", cssNeedle: "nunito" },
+  { value: "Merriweather", label: "Merriweather", cssNeedle: "merriweather" },
+  { value: "FiraMono", label: "Fira Mono", cssNeedle: "fira mono" },
+  { value: "NotoSansDevanagari", label: "Noto Sans Devanagari", cssNeedle: "noto sans devanagari" },
+  { value: "NotoSerifDevanagari", label: "Noto Serif Devanagari", cssNeedle: "noto serif devanagari" },
+]);
 const PAGE_FLOW_PAGES = Object.freeze([
   { path: "/pdf-editor", label: "PDF editor", expectedText: ["Start a PDF project", "Processing location"] },
   { path: "/pdf-text-editor", label: "PDF text editor", expectedText: ["PDF text editor", "Processing location"] },
@@ -208,6 +224,28 @@ const PDF_EDITOR_FLOW_DEFINITIONS = Object.freeze([
       { id: "view-history-preview", name: "View the saved PDF preview", localOnly: true },
       { id: "verify-history-preview", name: "Verify the PDF preview", localOnly: true },
       { id: "check-history-actions", name: "Check History actions", localOnly: true },
+    ],
+  },
+  {
+    id: "pdf-editor-font-export",
+    label: "Text box font export",
+    description: "Create one matching text box for every supported font, export the PDF, and verify the rendered preview.",
+    journey: "font-export",
+    modes: ["local-connected"],
+    steps: [
+      { id: "open-editor", name: "Open PDF editor", localOnly: true },
+      { id: "start-blank-page", name: "Start with a blank page", localOnly: true },
+      ...PDF_EDITOR_AUTOMATION_FONTS.map((font) => ({
+        id: `add-font-${font.value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        name: `Add ${font.label} text`,
+        fontFamily: font.value,
+        fontLabel: font.label,
+        localOnly: true,
+      })),
+      { id: "verify-fonts", name: "Verify every font is applied", localOnly: true },
+      { id: "export-pdf", name: "Export the PDF", localOnly: true },
+      { id: "verify-export", name: "Verify the generated PDF", localOnly: true },
+      { id: "verify-font-preview", name: "Verify the font preview", localOnly: true },
     ],
   },
 ]);
@@ -449,11 +487,27 @@ function installerDownloadForRoute(route) {
 }
 
 const WEB_VITAL_PROFILES = Object.freeze(["desktop", "mobile"]);
+const WEB_VITAL_METRICS = Object.freeze(["fcpMs", "lcpMs", "tbtMs", "cls", "speedIndexMs", "pltMs"]);
 const WEB_VITAL_THRESHOLDS = Object.freeze({
+  fcpMs: Object.freeze({ good: 1800, needsImprovement: 3000 }),
   lcpMs: Object.freeze({ good: 2500, needsImprovement: 4000 }),
+  tbtMs: Object.freeze({ good: 200, needsImprovement: 600 }),
   cls: Object.freeze({ good: 0.1, needsImprovement: 0.25 }),
+  speedIndexMs: Object.freeze({ good: 3400, needsImprovement: 5800 }),
   pltMs: Object.freeze({ good: 2500, needsImprovement: 4000 }),
 });
+// LCP and CLS are observer-based metrics. A page can finish navigation before
+// either metric has been emitted, so sample each profile for a bounded window
+// instead of reading the performance buffer immediately after load. Two
+// profiles across the full route set intentionally take several minutes, like
+// a real site-wide performance pass, while still guaranteeing completion.
+const WEB_VITAL_SAMPLE_WINDOW_MS = 10000;
+
+function metricNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
 
 function isWebVitalsPageRoute(route) {
   const value = String(route || "");
@@ -465,30 +519,34 @@ function createWebVitalsReport() {
 }
 
 function webVitalRating(metric, value) {
-  if (!Number.isFinite(Number(value))) return "unavailable";
+  if (metricNumber(value) === null) return "unavailable";
   const threshold = WEB_VITAL_THRESHOLDS[metric];
   if (!threshold) return "unavailable";
-  if (Number(value) <= threshold.good) return "good";
-  if (Number(value) <= threshold.needsImprovement) return "needs-improvement";
+  if (metricNumber(value) <= threshold.good) return "good";
+  if (metricNumber(value) <= threshold.needsImprovement) return "needs-improvement";
   return "poor";
 }
 
 function averageMetric(metrics, key) {
-  const values = metrics.map((metric) => Number(metric?.[key])).filter(Number.isFinite);
+  const values = metrics.map((metric) => metricNumber(metric?.[key])).filter((value) => value !== null);
   return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
 }
 
 function formatWebVitalMetrics(metrics = {}) {
   const result = {
-    lcpMs: Number.isFinite(Number(metrics.lcpMs)) ? Number(metrics.lcpMs) : null,
-    cls: Number.isFinite(Number(metrics.cls)) ? Number(metrics.cls) : null,
-    pltMs: Number.isFinite(Number(metrics.pltMs)) ? Number(metrics.pltMs) : null,
+    fcpMs: metricNumber(metrics.fcpMs),
+    lcpMs: metricNumber(metrics.lcpMs),
+    tbtMs: metricNumber(metrics.tbtMs),
+    cls: metricNumber(metrics.cls),
+    speedIndexMs: metricNumber(metrics.speedIndexMs),
+    pltMs: metricNumber(metrics.pltMs),
+    source: metrics.source || "browser-performance",
     status: metrics.status || "measured",
     durationMs: Number(metrics.durationMs) || 0,
     errors: Array.isArray(metrics.errors) ? metrics.errors : [],
     warnings: Array.isArray(metrics.warnings) ? metrics.warnings : [],
   };
-  for (const key of ["lcpMs", "cls", "pltMs"]) result[`${key}Rating`] = webVitalRating(key, result[key]);
+  for (const key of WEB_VITAL_METRICS) result[`${key}Rating`] = webVitalRating(key, result[key]);
   return result;
 }
 
@@ -499,8 +557,11 @@ function summarizeWebVitals(webVitals = {}) {
   for (const profile of profiles) {
     const metrics = pages.map((page) => page?.[profile]).filter(Boolean);
     averages[profile] = formatWebVitalMetrics({
+      fcpMs: averageMetric(metrics, "fcpMs"),
       lcpMs: averageMetric(metrics, "lcpMs"),
+      tbtMs: averageMetric(metrics, "tbtMs"),
       cls: averageMetric(metrics, "cls"),
+      speedIndexMs: averageMetric(metrics, "speedIndexMs"),
       pltMs: averageMetric(metrics, "pltMs"),
       status: metrics.some((metric) => metric.status === "failed")
         ? "failed"
@@ -514,8 +575,11 @@ function summarizeWebVitals(webVitals = {}) {
     for (const profile of profiles) {
       const metrics = targetPages.map((page) => page?.[profile]).filter(Boolean);
       value[profile] = formatWebVitalMetrics({
+        fcpMs: averageMetric(metrics, "fcpMs"),
         lcpMs: averageMetric(metrics, "lcpMs"),
+        tbtMs: averageMetric(metrics, "tbtMs"),
         cls: averageMetric(metrics, "cls"),
+        speedIndexMs: averageMetric(metrics, "speedIndexMs"),
         pltMs: averageMetric(metrics, "pltMs"),
         status: metrics.some((metric) => metric.status === "failed")
           ? "failed"
@@ -717,7 +781,17 @@ function compareReports(current, previous) {
 function webVitalValue(metric, key) {
   const value = Number(metric?.[key]);
   if (!Number.isFinite(value)) return "—";
-  return key === "cls" ? value.toFixed(3) : `${Math.round(value)} ms`;
+  if (key === "cls") return value.toFixed(3);
+  if (["fcpMs", "lcpMs", "speedIndexMs"].includes(key)) return `${(value / 1000).toFixed(1)} s`;
+  return `${Math.round(value)} ms`;
+}
+
+function webVitalLabel(key) {
+  return ({ fcpMs: "FCP", lcpMs: "LCP", tbtMs: "TBT", cls: "CLS", speedIndexMs: "Speed Index", pltMs: "PLT" })[key] || key;
+}
+
+function webVitalThresholdValue(key, value) {
+  return key === "cls" ? value.toFixed(2) : `${value} ms`;
 }
 
 function webVitalGraphHtml(metric, key) {
@@ -726,15 +800,16 @@ function webVitalGraphHtml(metric, key) {
   const max = threshold ? threshold.needsImprovement * 1.5 : 1;
   const marker = Number.isFinite(value) ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   const rating = metric?.[`${key}Rating`] || webVitalRating(key, value);
-  return `<div class="vitals-metric"><div><strong>${htmlEscape(key === "lcpMs" ? "LCP" : key === "pltMs" ? "PLT" : "CLS")}</strong><span class="${htmlEscape(rating)}">${htmlEscape(webVitalValue(metric, key))}</span></div><div class="vitals-track" role="img" aria-label="${htmlEscape(key)} ${htmlEscape(webVitalValue(metric, key))}"><i class="good"></i><i class="needs"></i><i class="poor"></i><b style="left:${marker}%"></b></div><small>Good ≤ ${htmlEscape(key === "cls" ? threshold.good.toFixed(2) : `${threshold.good} ms`)} · Needs improvement ≤ ${htmlEscape(key === "cls" ? threshold.needsImprovement.toFixed(2) : `${threshold.needsImprovement} ms`)}</small></div>`;
+  return `<div class="vitals-metric"><div><strong>${htmlEscape(webVitalLabel(key))}</strong><span class="${htmlEscape(rating)}">${htmlEscape(webVitalValue(metric, key))}</span></div><div class="vitals-track" role="img" aria-label="${htmlEscape(webVitalLabel(key))} ${htmlEscape(webVitalValue(metric, key))}"><i class="good"></i><i class="needs"></i><i class="poor"></i><b style="left:${marker}%"></b></div><small>Good ≤ ${htmlEscape(webVitalThresholdValue(key, threshold.good))} · Needs improvement ≤ ${htmlEscape(webVitalThresholdValue(key, threshold.needsImprovement))}</small></div>`;
 }
 
 function webVitalsHtml(webVitals = {}) {
   const normalized = summarizeWebVitals(webVitals);
   if (!normalized.pages.length && !normalized.averages.desktop && !normalized.averages.mobile) return "";
-  const profileCard = (profile) => `<article class="vitals-profile"><h3>${htmlEscape(profile[0].toUpperCase() + profile.slice(1))}</h3>${["lcpMs", "cls", "pltMs"].map((key) => webVitalGraphHtml(normalized.averages[profile] || {}, key)).join("")}</article>`;
-  const pageRows = normalized.pages.map((page) => `<tr><td>${htmlEscape(page.targetId || "target")}</td><td>${htmlEscape(page.path || "")}</td><td>${htmlEscape(webVitalValue(page.desktop, "lcpMs"))} · ${htmlEscape(webVitalValue(page.desktop, "cls"))} · ${htmlEscape(webVitalValue(page.desktop, "pltMs"))}</td><td>${htmlEscape(webVitalValue(page.mobile, "lcpMs"))} · ${htmlEscape(webVitalValue(page.mobile, "cls"))} · ${htmlEscape(webVitalValue(page.mobile, "pltMs"))}</td></tr>`).join("");
-  return `<section class="chart web-vitals"><h2>Web Vitals and performance</h2><p>Google-style thresholds are shown independently for desktop and mobile. Per-page values and site averages are measured separately.</p><div class="vitals-profiles">${profileCard("desktop")}${profileCard("mobile")}</div><h3>Per-page measurements</h3><table><thead><tr><th>Target</th><th>Page</th><th>Desktop · LCP / CLS / PLT</th><th>Mobile · LCP / CLS / PLT</th></tr></thead><tbody>${pageRows || "<tr><td colspan=\"4\">No page measurements yet.</td></tr>"}</tbody></table></section>`;
+  const profileCard = (profile) => `<article class="vitals-profile"><h3>${htmlEscape(profile[0].toUpperCase() + profile.slice(1))}</h3>${WEB_VITAL_METRICS.map((key) => webVitalGraphHtml(normalized.averages[profile] || {}, key)).join("")}</article>`;
+  const pageMetricValues = (page, profile) => WEB_VITAL_METRICS.map((key) => `${webVitalLabel(key)} ${webVitalValue(page?.[profile], key)}`).join(" · ");
+  const pageRows = normalized.pages.map((page) => `<tr><td>${htmlEscape(page.targetId || "target")}</td><td>${htmlEscape(page.path || "")}</td><td>${htmlEscape(pageMetricValues(page, "desktop"))}</td><td>${htmlEscape(pageMetricValues(page, "mobile"))}</td></tr>`).join("");
+  return `<section class="chart web-vitals"><h2>Web Vitals and performance</h2><p>Google-style thresholds are shown independently for desktop and mobile. FCP, LCP, TBT, CLS, Speed Index, and page-load timing are measured separately per page and averaged across the site.</p><div class="vitals-profiles">${profileCard("desktop")}${profileCard("mobile")}</div><h3>Per-page measurements</h3><table><thead><tr><th>Target</th><th>Page</th><th>Desktop · FCP / LCP / TBT / CLS / Speed Index / PLT</th><th>Mobile · FCP / LCP / TBT / CLS / Speed Index / PLT</th></tr></thead><tbody>${pageRows || "<tr><td colspan=\"4\">No page measurements yet.</td></tr>"}</tbody></table></section>`;
 }
 
 function reportHtml(report, activeIssues = [], resolvedCount = 0) {
@@ -1157,8 +1232,62 @@ class PageAutomationRunner {
       const images=[...document.querySelectorAll(".pdf-image-overlay")].filter(visible);
       const texts=[...document.querySelectorAll(".pdf-text-box-overlay")].filter(visible);
       const textboxes=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')].filter(visible);
-      return {ok:true,pageCount:pages.length||previews.length,imageCount:images.length,textCount:Math.max(texts.length,textboxes.length),pageLabels:pages.map((node)=>node.getAttribute("aria-label")||"")};
+      const textObjects=textboxes.map((node)=>{const sample=node.querySelector("span")||node;return {text:String(node.innerText||"").trim(),fontFamily:String(getComputedStyle(sample).fontFamily||"").toLocaleLowerCase()};});
+      return {ok:true,pageCount:pages.length||previews.length,imageCount:images.length,textCount:Math.max(texts.length,textboxes.length),pageLabels:pages.map((node)=>node.getAttribute("aria-label")||""),textObjects};
     `);
+  }
+
+  async addPdfFontTextBox(fontFamily, fontLabel, fontIndex = 0) {
+    const before = await this.inspectPdfEditorObjects();
+    const beforeTextCount = Number(before.textCount || 0);
+    await this.clickAutomationControl({ text: "Open other PDF tools", selector: 'button[aria-label="Open other PDF tools"]' });
+    await this.clickAutomationControl({ text: "Add text box", selector: '[role="menuitem"]' });
+    const added = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.textCount>${beforeTextCount},...state};}`, {}, 10000);
+    if (!added.ok) throw new Error(`The ${fontLabel} text box could not be added.`);
+    const sampleText = "NativeMedia font sample";
+    const edited = await this.executeAutomationBrowserScript(`
+      const boxes=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')];
+      const box=boxes.at(-1);
+      if(!box)return {ok:false,message:"The new text box editor was not found."};
+      box.focus();
+      box.dispatchEvent(new FocusEvent("focus",{bubbles:true}));
+      box.textContent=args.sampleText;
+      box.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:args.sampleText}));
+      return {ok:true,text:box.innerText||""};
+    `, { sampleText });
+    if (!edited?.ok) throw new Error(edited?.message || `The ${fontLabel} text could not be entered.`);
+    const styled = await this.waitForAutomationCondition(`async(args)=>{
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const select=[...document.querySelectorAll('select[aria-label^="Font for text"]')].filter(visible).at(-1);
+      if(!select)return {ok:false,message:"The text-box font control did not appear."};
+      const setter=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value")?.set;
+      if(setter)setter.call(select,args.fontFamily);else select.value=args.fontFamily;
+      select.dispatchEvent(new Event("input",{bubbles:true}));
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+      return {ok:select.value===args.fontFamily,selectedFont:select.value};
+    }`, { fontFamily }, 10000);
+    if (!styled.ok) throw new Error(`The ${fontLabel} font could not be selected for the text box.`);
+    await sleep(120);
+    return { fontFamily, fontLabel, text: sampleText, index: fontIndex + 1, ...(await this.inspectPdfEditorObjects()) };
+  }
+
+  async verifyPdfEditorFontPreview(expectedFonts = PDF_EDITOR_AUTOMATION_FONTS) {
+    const expected = expectedFonts.map((font) => ({ value: font.value, label: font.label, cssNeedle: font.cssNeedle }));
+    const preview = await this.waitForAutomationCondition(`async(args)=>{
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const state=${awaitableInspectScript()};
+      const boxes=(state.textObjects||[]).slice(-args.expected.length);
+      const mismatches=args.expected.filter((font,index)=>!String(boxes[index]?.fontFamily||"").includes(font.cssNeedle));
+      const card=document.querySelector(".pdf-job-card.success");
+      const preview=card?.querySelector(".pdf-result-preview");
+      const previewError=preview?.querySelector(".preview-unavailable, .pdf-preview-error");
+      const renderedPages=[...(preview?.querySelectorAll(".pdf-result-page img")||[])].filter(visible);
+      if(!preview||!visible(preview)||previewError&&visible(previewError)||renderedPages.length<1)return {ok:false,message:"The exported PDF preview is blank or unavailable.",state,renderedPages:renderedPages.length};
+      if(mismatches.length)return {ok:false,message:"The editor did not preserve every selected font before export: "+mismatches.map((font)=>font.label).join(", ")+".",mismatches,observed:boxes,state,renderedPages:renderedPages.length};
+      return {ok:true,renderedPages:renderedPages.length,observed:boxes.map((box)=>box.fontFamily)};
+    }`, { expected }, 30000);
+    if (!preview.ok) throw new Error(preview.last?.message || "The exported PDF preview was not rendered with the selected fonts.");
+    return preview;
   }
 
   async waitForPdfEditorState(predicate, timeout = 15000) {
@@ -1361,7 +1490,7 @@ class PageAutomationRunner {
             const selection = mode === "local-disconnected"
               ? { selected: false, available: false, ready: true }
               : await this.selectProcessingMode(mode, { waitForAvailability: true });
-            if (mode === "local-connected" && !selection.available) throw new Error(modeState.message || "The page does not expose a ready Local agent processing mode.");
+            if (mode === "local-connected" && !selection.available) throw new Error(selection.message || "The page does not expose a ready Local agent processing mode.");
             if (["save-reopen", "history-preview"].includes(definition.journey)) await this.setPdfEditorFilename(historyFilename.replace(/\.pdf$/i, ""));
             editorOpen = true;
             return {
@@ -1479,6 +1608,36 @@ class PageAutomationRunner {
             const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.textCount>=1,...state};}`, {}, 10000);
             if (!state.ok) throw new Error("The text box was not added to the page.");
             return state;
+          });
+          break;
+        case "add-font-helvetica":
+        case "add-font-times-roman":
+        case "add-font-courier":
+        case "add-font-roboto":
+        case "add-font-opensans":
+        case "add-font-lato":
+        case "add-font-montserrat":
+        case "add-font-nunito":
+        case "add-font-merriweather":
+        case "add-font-firamono":
+        case "add-font-notosansdevanagari":
+        case "add-font-notoserifdevanagari":
+          ok = await runStep(definitionStep, async () => this.addPdfFontTextBox(
+            definitionStep.fontFamily,
+            definitionStep.fontLabel,
+            PDF_EDITOR_AUTOMATION_FONTS.findIndex((font) => font.value === definitionStep.fontFamily),
+          ));
+          break;
+        case "verify-fonts":
+          ok = await runStep(definitionStep, async () => {
+            const state = await this.inspectPdfEditorObjects();
+            const expected = PDF_EDITOR_AUTOMATION_FONTS;
+            const boxes = (state.textObjects || []).slice(-expected.length);
+            const mismatches = expected.filter((font, index) => !String(boxes[index]?.fontFamily || "").includes(font.cssNeedle));
+            if (boxes.length !== expected.length || mismatches.length) {
+              throw new Error(`Expected ${expected.length} text boxes with the selected fonts; missing or mismatched fonts: ${mismatches.map((font) => font.label).join(", ") || "text boxes"}.`);
+            }
+            return { ...state, expectedFonts: expected.map((font) => font.value), observedFonts: boxes.map((box) => box.fontFamily) };
           });
           break;
         case "verify-objects":
@@ -1655,9 +1814,12 @@ class PageAutomationRunner {
           break;
         case "verify-export":
           ok = await runStep(definitionStep, async () => {
-            const expectedPageCount = definition.journey === "blank-page-export" || definition.journey === "image-text-export" ? 1 : 2;
+            const expectedPageCount = ["blank-page-export", "image-text-export", "font-export"].includes(definition.journey) ? 1 : 2;
             return this.exportPdfAndVerify(signal, expectedPageCount);
           });
+          break;
+        case "verify-font-preview":
+          ok = await runStep(definitionStep, async () => this.verifyPdfEditorFontPreview());
           break;
         default:
           await skip(definitionStep, "Skipped because this flow step has no browser implementation yet.");
@@ -1934,7 +2096,7 @@ class PageAutomationRunner {
 
   async createWindow({ show = false } = {}) {
     await this.closeWindow();
-    const window = new this.BrowserWindow({ show: false, skipTaskbar: !show, focusable: show, width: 1280, height: 900, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: this.preloadPath, partition: `page-automation-${Date.now()}` } });
+    const window = new this.BrowserWindow({ show: false, skipTaskbar: !show, focusable: show, width: 1280, height: 900, paintWhenInitiallyHidden: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, preload: this.preloadPath, partition: `page-automation-${Date.now()}` } });
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     // The automation browser uses a fresh partition, so it cannot inherit the
     // trusted certificate decision from the visible browser. Trust only
@@ -2227,18 +2389,63 @@ class PageAutomationRunner {
     const started = Date.now();
     try {
       const metrics = await this.executeAutomationBrowserScript(`
-        await new Promise((resolve) => setTimeout(resolve, 120));
+        const sampleWindowMs = ${WEB_VITAL_SAMPLE_WINDOW_MS};
+        const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
+        if (document.readyState !== "complete") {
+          await Promise.race([
+            new Promise((resolve) => window.addEventListener("load", resolve, { once: true })),
+            wait(2000),
+          ]);
+        }
+        if (document.fonts?.ready) {
+          await Promise.race([document.fonts.ready, wait(2000)]);
+        }
+
+        // Let late-loading fonts, images, ads, and route-owned widgets settle.
+        // The preload observer has been collecting entries since before the
+        // application bundle ran. Reading it after this window captures the
+        // final LCP and all layout shifts observed during the measurement.
+        await wait(sampleWindowMs);
         const navigation = performance.getEntriesByType("navigation")[0];
-        const lcpEntries = performance.getEntriesByType("largest-contentful-paint");
-        const layoutShifts = performance.getEntriesByType("layout-shift");
-        const lcpMs = lcpEntries.length ? Number(lcpEntries[lcpEntries.length - 1].startTime) : null;
-        const cls = layoutShifts.reduce((total, entry) => total + (entry.hadRecentInput ? 0 : Number(entry.value) || 0), 0);
+        const snapshot = globalThis.__pageAutomation?.getWebVitals?.() || {};
+        const supportedTypes = new Set(globalThis.PerformanceObserver?.supportedEntryTypes || []);
+        const paintEntries = [...(snapshot.paint || []), ...performance.getEntriesByType("paint").map((entry) => ({ name: entry.name, startTime: entry.startTime }))];
+        const lcpEntries = [...(snapshot.lcp || []), ...performance.getEntriesByType("largest-contentful-paint")];
+        const layoutShifts = snapshot.layoutShifts?.length ? snapshot.layoutShifts : performance.getEntriesByType("layout-shift");
+        const longTasks = snapshot.longTasks?.length ? snapshot.longTasks : performance.getEntriesByType("longtask");
+        const fcpEntry = paintEntries.filter((entry) => entry.name === "first-contentful-paint").reduce((latest, entry) => Math.max(latest, Number(entry.startTime) || 0), 0);
+        const lcpCandidate = lcpEntries.reduce((latest, entry) => Math.max(latest, Number(entry.renderTime) || Number(entry.loadTime) || Number(entry.startTime) || 0), 0);
+        const fcpMs = fcpEntry > 0 ? fcpEntry : null;
+        const lcpMs = lcpCandidate > 0 ? lcpCandidate : null;
+        const cls = supportedTypes.has("layout-shift") || layoutShifts.length
+          ? layoutShifts.reduce((total, entry) => total + (entry.hadRecentInput ? 0 : Number(entry.value) || 0), 0)
+          : null;
         const pltCandidate = navigation?.loadEventEnd || navigation?.domComplete || navigation?.responseEnd || null;
         const pltMs = Number.isFinite(Number(pltCandidate)) && Number(pltCandidate) > 0 ? Number(pltCandidate) : null;
-        return { profile: ${JSON.stringify(profile)}, lcpMs, cls, pltMs, finalUrl: location.href };
+        const tbtStart = fcpMs ?? 0;
+        const tbtEnd = Math.max(Number(pltMs) || 0, performance.now());
+        const tbtMs = longTasks.length && tbtEnd > tbtStart
+          ? longTasks.reduce((total, entry) => {
+              const start = Number(entry.startTime) || 0;
+              const duration = Number(entry.duration) || 0;
+              if (start < tbtStart || start > tbtEnd) return total;
+              return total + Math.max(0, duration - 50);
+            }, 0)
+          : (longTasks.length ? 0 : null);
+        // A browser-native visual-completion estimate is available even when
+        // Chromium does not expose the Lighthouse trace filmstrip. It uses the
+        // final page-load timing, never invents a value before LCP, and is
+        // marked in the report so it is not confused with field data.
+        const speedIndexCandidate = [pltMs, lcpMs, fcpMs].filter((value) => Number.isFinite(Number(value))).map(Number);
+        const speedIndexMs = speedIndexCandidate.length ? Math.max(...speedIndexCandidate) : null;
+        return { profile: ${JSON.stringify(profile)}, fcpMs, lcpMs, tbtMs: tbtMs === null ? null : Number(tbtMs.toFixed(1)), cls: cls === null ? null : Number(cls.toFixed(4)), speedIndexMs, pltMs, speedIndexSource: "browser-paint-estimate", sampleWindowMs, finalUrl: location.href };
       `);
-      const value = formatWebVitalMetrics({ ...metrics, durationMs: Date.now() - started, status: "measured" });
+      const value = formatWebVitalMetrics({ ...metrics, source: metrics.speedIndexSource || "browser-performance", durationMs: Date.now() - started, status: "measured" });
+      if (value.fcpMs === null) value.warnings.push({ category: "web-vitals", message: "FCP was not reported by the page." });
       if (value.lcpMs === null) value.warnings.push({ category: "web-vitals", message: "LCP was not reported by the page." });
+      if (value.tbtMs === null) value.warnings.push({ category: "web-vitals", message: "TBT was not reported by the browser." });
+      if (value.cls === null) value.warnings.push({ category: "web-vitals", message: "CLS was not supported by the browser." });
+      if (value.speedIndexMs === null) value.warnings.push({ category: "web-vitals", message: "Speed Index could not be estimated from browser paint timings." });
       if (value.pltMs === null) value.warnings.push({ category: "web-vitals", message: "Page load time was not reported by the browser." });
       value.status = value.errors.length ? "failed" : value.warnings.length ? "warning" : "passed";
       return value;
@@ -2381,12 +2588,14 @@ module.exports = {
   PAGE_FLOW_MODES,
   PAGE_FLOW_CATALOG,
   AD_FLOW_PAGE_PATHS,
+  PDF_EDITOR_AUTOMATION_FONTS,
   PDF_EDITOR_FLOW_DEFINITIONS,
   PAGE_FLOW_API_CHECKS,
   AUTOMATION_PDF_FIXTURE_BASE64,
   AUTOMATION_PNG_FIXTURE_BASE64,
   ISSUE_BUCKETS,
   WEB_VITAL_PROFILES,
+  WEB_VITAL_METRICS,
   WEB_VITAL_THRESHOLDS,
   normalizeBaseUrl,
   filterNonBlockingResourceWarnings,

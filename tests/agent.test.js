@@ -420,6 +420,8 @@ assert.match(dashboardRenderer, /step\.status === "warning" \|\| \(step\.warning
   assert.match(dashboardPreload, /agent:get-page-automation-comparison/);
   assert.match(dashboardPreload, /agent:get-page-automation-issues/);
   assert.match(automationPreload, /exposeInMainWorld\("__pageAutomation"/);
+  assert.match(automationPreload, /largest-contentful-paint/);
+  assert.match(automationPreload, /getWebVitals/);
   assert.match(electronMain, /requireAdminAutomation/);
   assert.match(electronMain, /agent:start-page-automation/);
   assert.match(electronMain, /agent:get-page-automation-comparison/);

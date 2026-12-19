@@ -1,6 +1,37 @@
 const { contextBridge } = require("electron");
 
 const runtimeErrors = [];
+const webVitalEntries = {
+  paint: [],
+  lcp: [],
+  layoutShifts: [],
+  longTasks: [],
+};
+
+function rememberEntry(collection, entry, fields) {
+  if (!entry || collection.length >= 500) return;
+  collection.push(Object.fromEntries(fields.map((field) => [field, entry[field]])));
+}
+
+function observe(type, collection, fields) {
+  try {
+    if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes(type)) return;
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) rememberEntry(collection, entry, fields);
+    });
+    observer.observe({ type, buffered: true });
+  } catch {
+    // Some Chromium versions expose the entry type but reject buffered observers.
+  }
+}
+
+// Start before the application bundle runs. LCP is a final candidate selected
+// from the whole page lifetime; attaching only after did-finish-load misses it
+// in hidden automation windows.
+observe("paint", webVitalEntries.paint, ["name", "startTime"]);
+observe("largest-contentful-paint", webVitalEntries.lcp, ["startTime", "size", "renderTime", "loadTime"]);
+observe("layout-shift", webVitalEntries.layoutShifts, ["startTime", "value", "hadRecentInput"]);
+observe("longtask", webVitalEntries.longTasks, ["startTime", "duration"]);
 
 function record(error) {
   const message = typeof error === "string" ? error : error?.message || String(error || "Unknown runtime error");
@@ -12,4 +43,10 @@ window.addEventListener("unhandledrejection", (event) => record(event.reason));
 
 contextBridge.exposeInMainWorld("__pageAutomation", {
   getErrors: () => runtimeErrors.slice(),
+  getWebVitals: () => ({
+    paint: webVitalEntries.paint.slice(),
+    lcp: webVitalEntries.lcp.slice(),
+    layoutShifts: webVitalEntries.layoutShifts.slice(),
+    longTasks: webVitalEntries.longTasks.slice(),
+  }),
 });

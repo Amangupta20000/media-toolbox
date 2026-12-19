@@ -13,6 +13,7 @@ const {
   PAGE_FLOW_MODES,
   PAGE_FLOW_CATALOG,
   AD_FLOW_PAGE_PATHS,
+  PDF_EDITOR_AUTOMATION_FONTS,
   PDF_EDITOR_FLOW_DEFINITIONS,
   AUTOMATION_PDF_FIXTURE_BASE64,
   AUTOMATION_PNG_FIXTURE_BASE64,
@@ -95,9 +96,10 @@ test("page flow catalog registers the PDF editor journeys and ad rendering check
     "pdf-editor-save-reopen",
     "pdf-editor-copy-paste",
     "pdf-editor-history-preview",
+    "pdf-editor-font-export",
     "pdf-editor-ad-rendering",
   ]);
-  assert.equal(PDF_EDITOR_FLOW_DEFINITIONS.length, 8);
+  assert.equal(PDF_EDITOR_FLOW_DEFINITIONS.length, 9);
   assert.ok(PDF_EDITOR_FLOW_DEFINITIONS.every((flow) => flow.journey === "smoke" || flow.steps.length > 0));
   assert.ok(PAGE_FLOW_CATALOG.filter((page) => page.path !== "/pdf-editor").every((page) => {
     if (AD_FLOW_PAGE_PATHS.has(page.path)) return page.flows.length === 2 && page.flows[0].id.endsWith("-smoke") && page.flows[1].journey === "ad-rendering";
@@ -180,6 +182,13 @@ test("PDF editor journeys expose ordered steps and deterministic in-memory fixtu
   assert.equal(byId["pdf-editor-history-preview"].modes.join(","), "local-connected");
   assert.deepEqual(byId["pdf-editor-history-preview"].steps.map((step) => step.id), ["open-editor", "start-blank-page", "save-history", "open-history", "view-history-preview", "verify-history-preview", "check-history-actions"]);
   assert.equal(byId["pdf-editor-copy-paste"].steps.at(-1).id, "verify-export");
+  const fontExport = byId["pdf-editor-font-export"];
+  assert.equal(fontExport.modes.join(","), "local-connected");
+  assert.equal(fontExport.steps.length, 18);
+  assert.deepEqual(fontExport.steps.slice(2, 14).map((step) => step.fontFamily), PDF_EDITOR_AUTOMATION_FONTS.map((font) => font.value));
+  assert.equal(fontExport.steps.at(-1).id, "verify-font-preview");
+  assert.ok(fontExport.steps.every((step) => step.localOnly));
+  assert.equal(new Set(PDF_EDITOR_AUTOMATION_FONTS.map((font) => font.value)).size, PDF_EDITOR_AUTOMATION_FONTS.length);
   assert.equal(Buffer.from(AUTOMATION_PDF_FIXTURE_BASE64, "base64").subarray(0, 5).toString(), "%PDF-");
   assert.equal(Buffer.from(AUTOMATION_PNG_FIXTURE_BASE64, "base64").subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
 });
@@ -627,17 +636,33 @@ test("page automation HTML includes accessible graphical buckets and no credenti
 test("page health summarizes desktop and mobile web vitals separately", () => {
   const webVitals = {
     pages: [
-      { targetId: "production", path: "/", desktop: { lcpMs: 1200, cls: 0.04, pltMs: 1400 }, mobile: { lcpMs: 2600, cls: 0.12, pltMs: 3100 } },
-      { targetId: "production", path: "/pdf-editor", desktop: { lcpMs: 1800, cls: 0.06, pltMs: 2000 }, mobile: { lcpMs: 3000, cls: 0.18, pltMs: 3600 } },
+      { targetId: "production", path: "/", desktop: { fcpMs: 900, lcpMs: 1200, tbtMs: 80, cls: 0.04, speedIndexMs: 2100, pltMs: 1400 }, mobile: { fcpMs: 300, lcpMs: 2600, tbtMs: 220, cls: 0.12, speedIndexMs: 3100, pltMs: 3100 } },
+      { targetId: "production", path: "/pdf-editor", desktop: { fcpMs: 1100, lcpMs: 1800, tbtMs: 120, cls: 0.06, speedIndexMs: 2600, pltMs: 2000 }, mobile: { fcpMs: 500, lcpMs: 3000, tbtMs: 280, cls: 0.18, speedIndexMs: 3600, pltMs: 3600 } },
     ],
   };
   const summary = summarizeWebVitals(webVitals);
   assert.equal(summary.pages.length, 2);
   assert.equal(summary.averages.desktop.lcpMs, 1500);
   assert.equal(summary.averages.mobile.cls, 0.15);
+  assert.equal(summary.averages.desktop.fcpMs, 1000);
+  assert.equal(summary.averages.desktop.tbtMs, 100);
+  assert.equal(summary.averages.mobile.speedIndexMs, 3350);
   assert.equal(summary.targetAverages[0].targetId, "production");
   assert.equal(summary.averages.desktop.lcpMsRating, "good");
   assert.equal(summary.averages.mobile.lcpMsRating, "needs-improvement");
+});
+
+test("missing web vitals remain unavailable instead of becoming zero", () => {
+  const summary = summarizeWebVitals({
+    pages: [{ targetId: "production", path: "/pdf-editor", desktop: { fcpMs: null, lcpMs: null, tbtMs: null, cls: null, speedIndexMs: null, pltMs: 535 }, mobile: { fcpMs: null, lcpMs: null, tbtMs: null, cls: null, speedIndexMs: null, pltMs: 371 } }],
+  });
+  assert.equal(summary.averages.desktop.lcpMs, null);
+  assert.equal(summary.averages.desktop.cls, null);
+  assert.equal(summary.averages.desktop.pltMs, 535);
+  assert.equal(summary.averages.desktop.lcpMsRating, "unavailable");
+  assert.equal(summary.averages.desktop.clsRating, "unavailable");
+  assert.equal(summary.averages.desktop.fcpMsRating, "unavailable");
+  assert.equal(summary.averages.desktop.speedIndexMsRating, "unavailable");
 });
 
 test("page health collects desktop and mobile measurements per page and publishes both", async () => {
@@ -650,8 +675,8 @@ test("page health collects desktop and mobile measurements per page and publishe
   runner.clearPerformanceViewport = async () => {};
   runner.navigate = async () => ({ inspection: { finalUrl: "https://native-media-agent.vercel.app/pdf-editor" }, httpStatus: 200 });
   runner.measureWebVitals = async (profile) => profile === "desktop"
-    ? { lcpMs: 1200, cls: 0.04, pltMs: 1400, status: "passed", errors: [], warnings: [] }
-    : { lcpMs: 2800, cls: 0.13, pltMs: 3200, status: "passed", errors: [], warnings: [] };
+    ? { fcpMs: 900, lcpMs: 1200, tbtMs: 80, cls: 0.04, speedIndexMs: 2100, pltMs: 1400, status: "passed", errors: [], warnings: [] }
+    : { fcpMs: 500, lcpMs: 2800, tbtMs: 240, cls: 0.13, speedIndexMs: 3200, pltMs: 3200, status: "passed", errors: [], warnings: [] };
   const report = { targets: [], webVitals: { profiles: ["desktop", "mobile"], pages: [], averages: {}, targetAverages: [] } };
   const progress = [];
   await runner.collectWebVitalsForPage(
@@ -668,6 +693,7 @@ test("page health collects desktop and mobile measurements per page and publishe
   assert.deepEqual(configuredProfiles, ["mobile"]);
   assert.equal(report.webVitals.pages.length, 1);
   assert.equal(report.webVitals.pages[0].desktop.lcpMs, 1200);
+  assert.equal(report.webVitals.pages[0].desktop.fcpMs, 900);
   assert.equal(report.webVitals.pages[0].mobile.cls, 0.13);
   assert.equal(report.webVitals.averages.desktop.pltMs, 1400);
   assert.equal(report.webVitals.averages.mobile.pltMs, 3200);
@@ -678,14 +704,17 @@ test("page health collects desktop and mobile measurements per page and publishe
 test("page automation HTML includes independent web vitals graphs", () => {
   const report = failedReport("vitals");
   report.webVitals = {
-    pages: [{ targetId: "production", path: "/pdf-editor", desktop: { lcpMs: 1200, cls: 0.04, pltMs: 1400 }, mobile: { lcpMs: 2800, cls: 0.13, pltMs: 3200 } }],
+    pages: [{ targetId: "production", path: "/pdf-editor", desktop: { fcpMs: 900, lcpMs: 1200, tbtMs: 80, cls: 0.04, speedIndexMs: 2100, pltMs: 1400 }, mobile: { fcpMs: 500, lcpMs: 2800, tbtMs: 240, cls: 0.13, speedIndexMs: 3200, pltMs: 3200 } }],
   };
   const html = reportHtml({ ...report, summary: summarize(report) }, [], 0);
   assert.match(html, /Web Vitals and performance/);
   assert.match(html, /Desktop/);
   assert.match(html, /Mobile/);
   assert.match(html, /LCP/);
+  assert.match(html, /FCP/);
+  assert.match(html, /TBT/);
   assert.match(html, /CLS/);
+  assert.match(html, /Speed Index/);
   assert.match(html, /PLT/);
   assert.match(html, /vitals-track/);
 });

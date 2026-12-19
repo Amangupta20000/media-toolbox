@@ -266,6 +266,103 @@ button:not(:disabled) { cursor: pointer; }
 .automation-web-vitals-table-wrap caption { padding: 0 0 10px; color: #aaa59b; text-align: left; }
 @media (max-width: 760px) { .automation-web-vitals-profiles { grid-template-columns: 1fr; } }
 
+.automation-web-vitals-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.automation-web-vitals-heading > div:first-child { min-width: 0; }
+.automation-web-vitals-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.automation-web-vitals-toggle-group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #6e6045;
+  border-radius: 10px;
+  background: #101513;
+}
+.automation-web-vitals-toggle {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #bbb8ad;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .08s ease;
+}
+.automation-web-vitals-toggle:hover,
+.automation-web-vitals-toggle:focus-visible {
+  border-color: #9ed6bd;
+  color: #f4efe4;
+  outline: none;
+}
+.automation-web-vitals-toggle:active { transform: translateY(1px); }
+.automation-web-vitals-toggle.active,
+.automation-web-vitals-toggle[aria-pressed="true"] { background: #f1ff45; color: #25291f; }
+.automation-web-vitals-toggle.active:hover,
+.automation-web-vitals-toggle[aria-pressed="true"]:hover {
+  background: #f8ff83;
+  border-color: #f8ff83;
+  color: #25291f;
+}
+.automation-web-vitals-average {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid #6e6045;
+  border-radius: 11px;
+  background: #1d211e;
+}
+.automation-web-vitals-average-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.automation-web-vitals-average-heading strong { display: block; color: #f4efe4; }
+.automation-web-vitals-average-heading span { display: block; margin-top: 4px; color: #bbb8ad; font-size: 12px; }
+.automation-web-vitals-average .automation-web-vital { margin-top: 14px; }
+.automation-vitals-graph {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid #6e6045;
+  border-radius: 11px;
+  background: #171c19;
+}
+.automation-web-vitals-chart-shell { min-width: 0; overflow-x: auto; }
+.automation-web-vitals-chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 0 2px 12px; color: #bbb8ad; font-size: 12px; }
+.automation-web-vitals-chart-legend > span:not(.automation-web-vitals-chart-scale) { display: inline-flex; align-items: center; gap: 6px; color: #f4efe4; font-weight: 750; }
+.automation-web-vitals-chart-scale { margin-left: auto; color: #aaa59b; }
+.automation-web-vitals-legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.automation-web-vitals-legend-swatch.mint { background: #9ed6bd; }
+.automation-web-vitals-legend-swatch.amber { background: #d8b46f; }
+.automation-web-vitals-legend-swatch.coral { background: #ff9f94; }
+.automation-web-vitals-chart { display: block; min-width: 760px; width: max(100%, 760px); height: auto; }
+.automation-web-vitals-grid-line { stroke: #403d34; stroke-width: 1; stroke-dasharray: 3 5; }
+.automation-web-vitals-axis-line { stroke: #6e6045; stroke-width: 1.2; }
+.automation-web-vitals-axis-label { fill: #aaa59b; font: 500 11px "DM Mono", monospace; }
+.automation-web-vitals-page-axis { fill: #f4efe4; font: 700 11px "DM Sans", sans-serif; }
+.automation-web-vitals-target-axis { fill: #aaa59b; font: 500 10px "DM Mono", monospace; }
+.automation-web-vitals-bar { transition: opacity .18s ease, filter .18s ease; }
+.automation-web-vitals-bar.mint { fill: #9ed6bd; }
+.automation-web-vitals-bar.amber { fill: #d8b46f; }
+.automation-web-vitals-bar.coral { fill: #ff9f94; }
+.automation-web-vitals-bar.unavailable { fill: none; stroke: #aaa59b; stroke-width: 3; stroke-dasharray: 2 3; }
+.automation-web-vitals-bar-group:hover .automation-web-vitals-bar,
+.automation-web-vitals-bar-group:focus-within .automation-web-vitals-bar { filter: brightness(1.18); opacity: .9; }
+.automation-web-vitals-empty { fill: #aaa59b; font: 500 14px "DM Sans", sans-serif; }
+
+@media (max-width: 760px) {
+  .automation-web-vitals-heading { display: grid; }
+  .automation-web-vitals-controls { justify-content: flex-start; }
+  .automation-web-vitals-chart-scale { flex-basis: 100%; margin-left: 0; }
+}
+
 /* Use one intentional Design 2 checkbox everywhere in the dashboard. The
    native macOS/Electron checkbox varies by platform and reads like an old
    browser control beside the warm automation widgets. */
