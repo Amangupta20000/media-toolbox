@@ -43,7 +43,7 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(history, /const isPdfResult = tool === "pdf-editor"/);
   assert.match(history, /function pdfIframeUrl\(source\)/);
   assert.match(history, /function pdfViewerUrl\(source\)/);
-  assert.match(history, /fetch\(pdfIframeUrl\(previewUrl\), \{ cache: "no-store", credentials: "include", signal: controller\.signal \}\)/);
+  assert.match(history, /fetch\(pdfIframeUrl\(previewUrl\), \{ cache: "no-store", credentials: "omit", signal: controller\.signal \}\)/);
   assert.match(history, /URL\.createObjectURL\(pdfBlob\)/);
   assert.match(history, /<iframe className="history-preview-pdf" src=\{pdfIframeSrc\}/);
   assert.match(history, /historyDate\(item\.createdAt \|\| item\.updatedAt\)/);

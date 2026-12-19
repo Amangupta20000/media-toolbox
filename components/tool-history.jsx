@@ -356,7 +356,10 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
     let objectUrl = "";
     setPdfIframeSrc("");
     setPdfPreviewError("");
-    fetch(pdfIframeUrl(previewUrl), { cache: "no-store", credentials: "include", signal: controller.signal })
+    // The Local Agent authenticates this history URL with its access_token
+    // query parameter. Do not send browser credentials cross-origin: the
+    // agent deliberately does not opt into credentialed CORS responses.
+    fetch(pdfIframeUrl(previewUrl), { cache: "no-store", credentials: "omit", signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`The saved PDF preview could not be loaded (HTTP ${response.status}).`);
         return response.blob();
