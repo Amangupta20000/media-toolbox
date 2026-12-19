@@ -56,6 +56,8 @@ const workspaceToolGroups = [
   },
 ];
 
+const workspaceToolOptions = workspaceToolGroups.flatMap((group) => group.items);
+
 const workspaceResourceLinks = resourceNavigation.filter((item) => [
   "/guides",
   "/browser-vs-local-agent",
@@ -114,7 +116,8 @@ function AgentSetupPrompt() {
 }
 
 export function AppShell({ children }) {
-  const { pathname, asPath } = useRouter();
+  const router = useRouter();
+  const { pathname, asPath } = router;
   const currentPath = normalizeSitePath(asPath || pathname);
   const homePage = currentPath === "/";
   const adminPage = currentPath === "/admin" || currentPath === "/license-admin";
@@ -179,7 +182,12 @@ export function AppShell({ children }) {
   const agentSetupAttention = Boolean(localAgentStatus && !localAgentStatus.connected);
   // The Local agent page already has its full setup card. Avoid stacking the
   // same call-to-action there and on the setup guide destination itself.
-  const showAgentSetupPrompt = Boolean(localAgentStatus && !localAgentStatus.available && !homePage && currentPath !== "/local-agent" && currentPath !== "/how-to-setup-agent");
+  const showAgentSetupPrompt = Boolean(localAgentStatus && !localAgentStatus.available && !mobileViewport && !homePage && currentPath !== "/local-agent" && currentPath !== "/how-to-setup-agent");
+
+  const selectTool = (nextPath) => {
+    if (!nextPath || nextPath === currentPath) return;
+    router.push(nextPath);
+  };
 
   useEffect(() => {
     if (!authorization?.expiresAt) return undefined;
@@ -339,6 +347,9 @@ export function AppShell({ children }) {
       closeHeaderMenu={closeHomeHeaderMenu}
       closeHeaderMenuOnBlur={closeHomeHeaderMenuOnBlur}
       toolGroups={workspaceToolGroups}
+      toolOptions={workspaceToolOptions}
+      currentPath={currentPath}
+      onToolChange={selectTool}
       resourceLinks={workspaceResourceLinks}
       localAgentStatus={localAgentStatus}
       agentSetupAttention={agentSetupAttention}

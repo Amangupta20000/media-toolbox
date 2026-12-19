@@ -19,6 +19,9 @@ export function WorkspaceTopbar({
   closeHeaderMenu,
   closeHeaderMenuOnBlur,
   toolGroups,
+  toolOptions = [],
+  currentPath,
+  onToolChange,
   resourceLinks,
   localAgentStatus,
   agentSetupAttention,
@@ -54,6 +57,14 @@ export function WorkspaceTopbar({
           <div className="brand-copy"><span>NativeMedia</span><strong>Agent</strong></div>
         </div>
       </Link>
+    </div>
+    <div className="mobile-tool-picker">
+      <label className="sr-only" htmlFor="mobile-tool-select">Select a tool</label>
+      <select id="mobile-tool-select" value={toolOptions.some((item) => item.href === currentPath) ? currentPath : ""} onChange={(event) => onToolChange?.(event.target.value)} aria-label="Select a tool">
+        <option value="">Select a tool</option>
+        {toolOptions.map((item) => <option key={item.href} value={item.href}>{item.label}</option>)}
+      </select>
+      <ChevronDown size={14} aria-hidden="true" />
     </div>
     {showWorkspaceNavigation && <nav className="home-topbar-nav" aria-label="Workspace navigation">
       {renderMenu("tools", "Tools", toolGroups.map((group) => <div className="home-topbar-dropdown-group" key={group.label}>

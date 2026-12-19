@@ -1572,6 +1572,10 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 .warning-list > div { font-size: 12px; }
 
 .topbar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; position: relative; z-index: 1; }
+.mobile-tool-picker { display: none; position: relative; align-items: center; min-width: 0; }
+.mobile-tool-picker select { width: 142px; min-height: 36px; padding: 0 28px 0 10px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; font: 700 11px/1 var(--font-sans, ui-sans-serif, system-ui, sans-serif); appearance: none; cursor: pointer; }
+.mobile-tool-picker select:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.mobile-tool-picker > svg { position: absolute; right: 9px; pointer-events: none; color: var(--teal); }
 .theme-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 11px; color: #9ed6bd; background: #fff; border: 1px solid var(--line); border-radius: 9px; font-size: 12px; font-weight: 700; transition: all .16s ease; }
 .theme-toggle:hover { color: var(--navy); background: #d0cbbf; border-color: #d0cbbf; }
 .theme-toggle svg { color: var(--teal); }
@@ -2187,6 +2191,12 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   background: #edf6b2 !important;
   border-color: #ccd96b !important;
 }
+.revamped-shell .mobile-tool-picker select {
+  color: #252b27 !important;
+  background: #eeece5 !important;
+  border-color: rgba(25, 30, 29, .15) !important;
+}
+.revamped-shell .mobile-tool-picker > svg { color: #6e6045 !important; }
 .revamped-shell .theme-toggle { display: none !important; }
 
 .revamped-shell .sidebar {
@@ -2475,9 +2485,13 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   .topbar-brand-subtitle { grid-column: 2; grid-row: 2; width: 100%; max-width: 100%; text-align: left; font-size: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .topbar-status { margin-left: auto; font-size: 12px; }
   .topbar-actions { flex: 0 0 auto; gap: 6px; }
-  .theme-toggle, .topbar-status, .agent-access-timer { width: 35px; min-height: 35px; justify-content: center; padding-inline: 0; }
-  .theme-toggle > span, .topbar-status > span:not(.status-pulse), .agent-access-timer .timer-label, .agent-access-timer strong { display: none; }
+  .topbar-status { display: none !important; }
+  .mobile-tool-picker { display: flex; flex: 0 0 auto; }
+  .mobile-tool-picker select { width: min(35vw, 142px); min-height: 35px; }
+  .theme-toggle, .agent-access-timer { width: 35px; min-height: 35px; justify-content: center; padding-inline: 0; }
+  .theme-toggle > span, .agent-access-timer .timer-label, .agent-access-timer strong { display: none; }
   .agent-access-timer { gap: 0; }
+  .agent-setup-banner { display: none !important; }
   /* Use one mobile gutter at the shell level. Nested content sections must
      fill that inner width instead of subtracting the gutter a second time. */
   .main-area, .content-wrap, .breadcrumb-wrap, .app-footer { width: 100%; max-width: 100%; min-width: 0; }

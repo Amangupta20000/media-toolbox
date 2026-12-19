@@ -70,6 +70,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(shell, /href="\/how-to-setup-agent"[^>]*>Open setup guide/);
   assert.match(shell, /showAgentSetupPrompt/);
   assert.match(shell, /localAgentStatus && !localAgentStatus\.available/);
+  assert.match(shell, /!mobileViewport/);
   assert.match(styles, /\.agent-setup-banner \{/);
   assert.match(shell, /<Link href="\/" title="Home">Home<\/Link>/);
   assert.match(topbar, /<Link href="\/" className="topbar-brand" aria-label="NativeMedia Agent home"[^>]*>/);
@@ -80,6 +81,13 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(topbar, /<Link href="\/local-agent" className=\{`topbar-status/);
   assert.match(shell, /agentSetupAttention/);
   assert.match(styles, /\.topbar-status\.agent-setup-cta/);
+  assert.match(topbar, /className="mobile-tool-picker"/);
+  assert.match(topbar, /id="mobile-tool-select"/);
+  assert.match(topbar, /onToolChange/);
+  assert.match(shell, /toolOptions=\{workspaceToolOptions\}/);
+  assert.match(styles, /\.mobile-tool-picker \{ display: none/);
+  assert.match(styles, /\.topbar-status \{ display: none !important; \}/);
+  assert.match(styles, /\.agent-setup-banner \{ display: none !important; \}/);
   assert.match(styles, /@keyframes topbar-setup-pulse/);
   assert.match(topbar, /<img className="brand-logo" src="\/media-toolbox-logo-64\.png" srcSet="\/media-toolbox-logo-64\.png 64w, \/media-toolbox-logo-128\.png 128w" sizes="\(max-width: 680px\) 34px, 58px" width="58" height="58" decoding="async" alt="NativeMedia Agent logo" title="NativeMedia Agent" \/>/);
   assert.match(home, /className="home-category-card"/);
