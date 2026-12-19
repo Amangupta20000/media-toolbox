@@ -11,7 +11,6 @@ async function read(relativePath) {
 
 test("History supports selecting and deleting multiple visible results", async () => {
   const history = await read("components/tool-history.jsx");
-  const preview = await read("components/pdf-result-preview.jsx");
   const styles = await read("styles/globals.css");
   assert.match(history, /import \{ AdsterraResponsiveBanner \} from "\.\/adsterra-responsive-banner\.jsx"/);
   assert.match(history, /import \{[^}]*Star[^}]*\} from "lucide-react"/);
@@ -41,11 +40,9 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(history, /title=\{isPinned \? "Remove pin" : "Pin to top"\}/);
   assert.match(history, /className=\{`history-item\$\{isPinned \? " is-pinned" : ""\}`\}/);
   assert.match(history, /className="history-pin-badge">Pinned/);
-  assert.match(history, /import \{ PdfResultPreview \} from "\.\/pdf-result-preview\.jsx"/);
   assert.match(history, /const isPdfResult = tool === "pdf-editor"/);
-  assert.match(history, /<PdfResultPreview result=\{\{ \.\.\.result, previewUrl \}\}/);
-  assert.doesNotMatch(history, /<iframe className="history-preview-pdf"/);
-  assert.match(preview, /fetch\(sourceUrl, \{ cache: "no-store", signal: controller\.signal \}\)/);
+  assert.match(history, /function pdfIframeUrl\(source\)/);
+  assert.match(history, /<iframe className="history-preview-pdf" src=\{`\$\{pdfIframeUrl\(previewUrl\)\}#toolbar=1&navpanes=0&view=FitH`\}/);
   assert.match(history, /historyDate\(item\.createdAt \|\| item\.updatedAt\)/);
   assert.doesNotMatch(history, /durationFilter/);
   assert.doesNotMatch(history, /Any duration/);
@@ -60,6 +57,5 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(styles, /\.history-pin-button:hover, \.history-pin-button\.is-pinned/);
   assert.match(styles, /\.history-item\.is-pinned \{/);
   assert.match(styles, /\.history-pin-badge \{/);
-  assert.match(styles, /\.history-preview-body > \.pdf-result-preview \{ width: min\(100%, 820px\)/);
-  assert.match(styles, /\.history-preview-body > \.pdf-result-preview \.pdf-result-preview-scroll \{ max-height: min\(64vh, 620px\)/);
+  assert.match(styles, /\.history-preview-pdf \{ width: 100%; height: min\(68vh, 680px\)/);
 });

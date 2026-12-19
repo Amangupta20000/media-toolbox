@@ -2721,8 +2721,6 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 .history-preview-video { display: block; width: min(100%, 760px); max-height: min(64vh, 620px); background: #101513; border-radius: 8px; }
 .history-preview-audio { width: min(100%, 760px); }
 .history-preview-pdf { width: 100%; height: min(68vh, 680px); background: white; border: 1px solid #d0cbbf; border-radius: 7px; }
-.history-preview-body > .pdf-result-preview { width: min(100%, 820px); min-width: 0; margin: 0; }
-.history-preview-body > .pdf-result-preview .pdf-result-preview-scroll { max-height: min(64vh, 620px); }
 .history-preview-actions { display: flex; justify-content: flex-end; gap: 9px; padding: 14px 19px; border-top: 1px solid var(--line); }
 .history-preview-actions .primary-button, .history-preview-actions .secondary-button { min-height: 36px; font-size: 10px; text-decoration: none; }
 .history-modal-delete { color: #a33f49; background: #fff4f4; border-color: #f0d8d8; }
