@@ -20,6 +20,7 @@ const {
   compareReports,
   flowIssueFingerprint,
   filterNonBlockingResourceWarnings,
+  issueRecords,
   issueBucket,
   issueFingerprint,
   reportHtml,
@@ -213,9 +214,14 @@ test("page flows publish each completed smoke step and produce a separate flow r
   assert.equal(result.report.pageHealth[0].routes[0].path, "/pdf-editor");
   assert.equal(result.report.flowSummary.total, 1);
   assert.equal(result.report.flowSummary.passed, 1);
+  assert.equal(result.report.flowSummary.skipped, 0);
+  assert.equal(result.report.flowSummary.running, 0);
   assert.deepEqual(result.report.flows[0].flows[0].steps.map((step) => step.stepId), ["open-page", "usable-ui", "page-apis"]);
   assert.deepEqual(progress.filter((value) => value.phase === "flow-step").map((value) => value.stepId), ["open-page", "usable-ui", "page-apis"]);
   assert.ok(progress.some((value) => value.phase === "flow-step" && value.report.flows[0].flows[0].steps.length === 2));
+  const live = progress.find((value) => value.phase === "flow-step" && value.report.flows[0].flows[0].steps.length === 1);
+  assert.equal(live.report.flowSummary.skipped, 0);
+  assert.equal(live.report.flowSummary.running, 1);
   assert.ok(progress.some((value) => value.phase === "flow-complete" && value.report.flows[0].flows[0].status === "passed"));
   assert.ok(progress.filter((value) => value.phase === "flow-step").every((value) => value.flowComplete === false));
   assert.ok(progress.filter((value) => value.phase === "flow-complete").every((value) => value.flowComplete === true));
@@ -385,6 +391,36 @@ test("automation control lookup includes accessible names for icon-only controls
   assert.match(script, /getAttribute\("title"\)/);
 });
 
+test("PDF object automation uses the rendered copy and paste menu controls", async () => {
+  const calls = [];
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-object-clipboard", dialog: {} });
+  runner.selectPdfEditorObject = async (type) => { calls.push(["select", type]); return { ok: true, type }; };
+  runner.clickAutomationControl = async ({ text }) => { calls.push(["click", text]); return { ok: true }; };
+
+  await runner.copyPdfEditorObject("image");
+  await runner.pastePdfEditorObject("text");
+
+  assert.deepEqual(calls, [
+    ["select", "image"],
+    ["click", "Open other PDF tools"],
+    ["click", "Copy selected image"],
+    ["click", "Open other PDF tools"],
+    ["click", "Paste text box"],
+  ]);
+  const source = await fs.readFile(new URL("../agent/page-automation.cjs", import.meta.url), "utf8");
+  assert.match(source, /objectsByPage\|\|\[\]\)\.find\(\(page\)=>page\.pageIndex===2\)/);
+});
+
+test("font automation focuses the new text box before waiting for its font selector", async () => {
+  const source = await fs.readFile(new URL("../agent/page-automation.cjs", import.meta.url), "utf8");
+  const activation = source.indexOf("The new text box editor was not found.");
+  const selector = source.indexOf("select[aria-label^=\"Font for text\"]");
+  assert.ok(activation >= 0);
+  assert.ok(source.indexOf("box.dispatchEvent(new PointerEvent(\"pointerdown\"", activation) > activation);
+  assert.ok(selector > activation);
+  assert.match(source, /could not be focused for editing/);
+});
+
 test("PDF export verification reads the result summary page count", async () => {
   let script = "";
   const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-pdf-count", dialog: {} });
@@ -527,6 +563,28 @@ test("page automation keeps the browser hidden and cancels downloads", async () 
   assert.equal(options.focusable, true);
 });
 
+test("cancelling an active run aborts it and closes the automation surface immediately", () => {
+  let destroyed = false;
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-cancel", dialog: {} });
+  const controller = new AbortController();
+  runner.active = { runId: "cancel-test", controller };
+  runner.abortController = controller;
+  runner.window = {
+    isDestroyed: () => destroyed,
+    destroy() { destroyed = true; },
+  };
+
+  assert.deepEqual(runner.cancel(), { ok: true, active: true, requested: true });
+  assert.equal(controller.signal.aborted, true);
+  assert.equal(destroyed, true);
+  assert.equal(runner.window, null);
+});
+
+test("cancelling without an active run is a no-op", () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-cancel-idle", dialog: {} });
+  assert.deepEqual(runner.cancel(), { ok: false, active: false, requested: false });
+});
+
 test("local-connected flows establish the agent session inside the automation browser", async () => {
   const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-local-connect", dialog: {} });
   let navigatedTo = "";
@@ -603,6 +661,37 @@ test("page automation atomically saves reports and removes resolved issues", asy
   await fs.rm(userDataPath, { recursive: true, force: true });
 });
 
+test("cancelled automation does not create active shutdown issues or resolve existing issues", async () => {
+  const userDataPath = await fs.mkdtemp(path.join(os.tmpdir(), "page-automation-cancelled-save-"));
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath, dialog: {} });
+  const existing = await runner.saveReport(failedReport("existing"));
+  const cancelled = failedReport("cancelled");
+  cancelled.cancelled = true;
+  cancelled.targets[0].routes[0].errors = [
+    { category: "navigation", message: "Automation cancelled." },
+    { category: "renderer-crash", message: "Object has been destroyed" },
+  ];
+  const saved = await runner.saveReport(cancelled);
+  assert.equal(saved.activeIssues.length, existing.activeIssues.length);
+  assert.equal(saved.resolvedCount, 0);
+  assert.deepEqual(issueRecords(cancelled), []);
+  assert.equal((await runner.getStoredState()).activeIssues.length, 1);
+  await fs.rm(userDataPath, { recursive: true, force: true });
+});
+
+test("stored cancellation artifacts are removed from the active issue index", async () => {
+  const userDataPath = await fs.mkdtemp(path.join(os.tmpdir(), "page-automation-cancelled-cleanup-"));
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath, dialog: {} });
+  const folder = runner.defaultFolder();
+  const issue = { id: "cancelled-artifact", bucket: "critical", message: "Object has been destroyed" };
+  await runner.atomicWrite(path.join(folder, "active-issues.json"), JSON.stringify({ issues: [issue] }));
+  await runner.atomicWrite(path.join(folder, "issues", "critical", `${issue.id}.json`), JSON.stringify(issue));
+  const state = await runner.getStoredState();
+  assert.deepEqual(state.activeIssues, []);
+  await assert.rejects(fs.access(path.join(folder, "issues", "critical", `${issue.id}.json`)));
+  await fs.rm(userDataPath, { recursive: true, force: true });
+});
+
 test("page automation loads a comparison from the two newest saved runs", async () => {
   const userDataPath = await fs.mkdtemp(path.join(os.tmpdir(), "page-automation-comparison-"));
   const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath, dialog: {} });
@@ -665,6 +754,12 @@ test("missing web vitals remain unavailable instead of becoming zero", () => {
   assert.equal(summary.averages.desktop.speedIndexMsRating, "unavailable");
 });
 
+test("TBT reports zero when long-task measurement is supported without blocking tasks", async () => {
+  const source = await fs.readFile(new URL("../agent/page-automation.cjs", import.meta.url), "utf8");
+  assert.match(source, /const longTaskSupported = snapshot\.supported\?\.longtask === true \|\| supportedTypes\.has\("longtask"\)/);
+  assert.match(source, /longTaskSupported \? 0 : null/);
+});
+
 test("page health collects desktop and mobile measurements per page and publishes both", async () => {
   const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-health-vitals", dialog: {} });
   const configuredProfiles = [];
@@ -717,4 +812,13 @@ test("page automation HTML includes independent web vitals graphs", () => {
   assert.match(html, /Speed Index/);
   assert.match(html, /PLT/);
   assert.match(html, /vitals-track/);
+  assert.doesNotMatch(html, /automation-web-vitals-target-axis/);
+});
+
+test("Web Vitals graph axes use metric units instead of percentages", async () => {
+  const source = await fs.readFile(new URL("../agent/dashboard-renderer.js", import.meta.url), "utf8");
+  assert.match(source, /function formatAutomationVitalAxis\(value, key\)/);
+  assert.match(source, /formatAutomationVitalAxis\(value, metric\.key\)/);
+  assert.match(source, /Y-axis: 0–\$\{formatAutomationVitalAxis\(metric\.max, metric\.key\)\}/);
+  assert.doesNotMatch(source, /\$\{tick\}%/);
 });

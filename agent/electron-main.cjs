@@ -358,7 +358,10 @@ if (!app.requestSingleInstanceLock()) {
       });
     });
     ipcMain.handle("agent:cancel-page-automation", async () => {
-      await requireAdminAutomation();
+      // Cancellation is cleanup for an already-authorized run. Allow it to
+      // finish even if Admin authorization disappeared while the run was in
+      // progress, while still protecting idle cancellation requests.
+      if (!pageAutomationRunner.active) await requireAdminAutomation();
       return pageAutomationRunner.cancel();
     });
     ipcMain.handle("agent:get-page-flow-catalog", async () => {

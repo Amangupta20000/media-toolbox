@@ -248,25 +248,28 @@
     return `${Math.round(value)} ms`;
   }
 
+  function formatAutomationVitalAxis(value, key) {
+    if (key === "cls") return Number(value).toFixed(2);
+    return `${Math.round(Number(value))} ms`;
+  }
+
   function renderAutomationVitalMetric(metric = {}, key) {
     const definitions = {
-      fcpMs: { label: "FCP", thresholds: [1800, 3000] },
-      lcpMs: { label: "LCP", thresholds: [2500, 4000] },
-      tbtMs: { label: "TBT", thresholds: [200, 600] },
-      cls: { label: "CLS", thresholds: [0.1, 0.25] },
+      fcpMs: { label: "First Contentful Paint", thresholds: [1800, 3000] },
+      lcpMs: { label: "Largest Contentful Paint", thresholds: [2500, 4000] },
+      tbtMs: { label: "Total Blocking Time", thresholds: [200, 600] },
+      cls: { label: "Cumulative Layout Shift", thresholds: [0.1, 0.25] },
       speedIndexMs: { label: "Speed Index", thresholds: [3400, 5800] },
-      pltMs: { label: "PLT", thresholds: [2500, 4000] },
+      pltMs: { label: "Page Load Time", thresholds: [2500, 4000] },
     };
     const definition = definitions[key] || definitions.pltMs;
     const thresholds = definition.thresholds;
     const raw = metric?.[key];
     const value = raw === null || raw === undefined || raw === "" ? null : Number(raw);
-    const max = thresholds[1] * 1.5;
-    const marker = Number.isFinite(value) ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
     const label = definition.label;
     const rating = metric?.[`${key}Rating`] || (Number.isFinite(value) ? value <= thresholds[0] ? "good" : value <= thresholds[1] ? "needs-improvement" : "poor" : "unavailable");
     const thresholdValue = (threshold) => key === "cls" ? threshold.toFixed(2) : `${threshold} ms`;
-    return `<div class="automation-web-vital"><div class="automation-web-vital-heading"><strong>${label}</strong><span class="${rating}">${escapeHtml(formatAutomationVital(metric, key))}</span></div><div class="automation-web-vital-track" role="img" aria-label="${label} ${escapeHtml(formatAutomationVital(metric, key))}"><i class="good"></i><i class="needs"></i><i class="poor"></i><b style="left:${marker}%"></b></div><small>Good ≤ ${thresholdValue(thresholds[0])} · Needs improvement ≤ ${thresholdValue(thresholds[1])}</small></div>`;
+    return `<div class="automation-web-vital automation-web-vital-metric"><div class="automation-web-vital-heading"><span class="automation-web-vital-name"><i class="automation-web-vital-status-dot ${rating}" aria-hidden="true"></i><strong>${label}</strong></span><span class="${rating}">${escapeHtml(formatAutomationVital(metric, key))}</span></div><small>Good ≤ ${thresholdValue(thresholds[0])} · Needs improvement ≤ ${thresholdValue(thresholds[1])}</small></div>`;
   }
 
   function renderAutomationVitalsChart(pages, profile, metricKey) {
@@ -288,10 +291,11 @@
     const barGap = 4;
     const plotBottom = plotTop + plotHeight;
     const chartId = `automation-vitals-${profile}`;
-    const ticks = [0, 25, 50, 75, 100];
-    const grid = ticks.map((tick) => {
-      const y = plotBottom - ((tick / 100) * plotHeight);
-      return `<line class="automation-web-vitals-grid-line" x1="${plotLeft}" y1="${y}" x2="${chartWidth - 18}" y2="${y}"></line><text class="automation-web-vitals-axis-label" x="${plotLeft - 10}" y="${y + 4}" text-anchor="end">${tick}%</text>`;
+    const ticks = [0, 0.25, 0.5, 0.75, 1];
+    const grid = ticks.map((fraction) => {
+      const y = plotBottom - (fraction * plotHeight);
+      const value = metric.max * fraction;
+      return `<line class="automation-web-vitals-grid-line" x1="${plotLeft}" y1="${y}" x2="${chartWidth - 18}" y2="${y}"></line><text class="automation-web-vitals-axis-label" x="${plotLeft - 10}" y="${y + 4}" text-anchor="end">${formatAutomationVitalAxis(value, metric.key)}</text>`;
     }).join("");
     const groups = pages.map((page, pageIndex) => {
       const metric = page?.[profile] || {};
@@ -308,10 +312,10 @@
         const title = `${pageLabel} · ${profileLabel} · ${item.label}: ${formatted}`;
         return `<g class="automation-web-vitals-bar-group"><title>${escapeHtml(title)}</title>${Number.isFinite(value) ? `<rect class="automation-web-vitals-bar ${item.color}" x="${x}" y="${y}" width="${barWidth}" height="${height}" rx="5"></rect>` : `<path class="automation-web-vitals-bar unavailable" d="M ${x} ${plotBottom - 1} h ${barWidth}"></path>`}</g>`;
       }).join("");
-      return `<g class="automation-web-vitals-page-group">${bars}<text class="automation-web-vitals-page-axis" x="${center}" y="${plotBottom + 24}" text-anchor="end" transform="rotate(-38 ${center} ${plotBottom + 24})">${escapeHtml(page.path || "/")}</text><text class="automation-web-vitals-target-axis" x="${center}" y="${plotBottom + 57}" text-anchor="middle">${escapeHtml(page.targetId || "target")}</text></g>`;
+      return `<g class="automation-web-vitals-page-group">${bars}<text class="automation-web-vitals-page-axis" x="${center}" y="${plotBottom + 24}" text-anchor="end" transform="rotate(-38 ${center} ${plotBottom + 24})">${escapeHtml(page.path || "/")}</text></g>`;
     }).join("");
     const legend = `<span><i class="automation-web-vitals-legend-swatch ${metric.color}"></i>${metric.label}</span>`;
-    return `<div class="automation-web-vitals-chart-shell"><div class="automation-web-vitals-chart-legend" aria-hidden="true">${legend}<span class="automation-web-vitals-chart-scale">100% = 1.5× ${metric.label} needs-improvement threshold</span></div><svg class="automation-web-vitals-chart" viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-labelledby="${chartId}-title ${chartId}-description"><title id="${chartId}-title">${profileLabel} ${metric.label} by page</title><desc id="${chartId}-description">${metric.label} is shown as one bar per page. Hover a bar for the exact measurement.</desc>${grid}<line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}"></line><line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotBottom}" x2="${chartWidth - 18}" y2="${plotBottom}"></line>${groups || `<text class="automation-web-vitals-empty" x="${chartWidth / 2}" y="${plotTop + (plotHeight / 2)}" text-anchor="middle">Performance measurements will appear as page checks finish.</text>`}</svg></div>`;
+    return `<div class="automation-web-vitals-chart-shell"><div class="automation-web-vitals-chart-legend" aria-hidden="true">${legend}<span class="automation-web-vitals-chart-scale">Y-axis: 0–${formatAutomationVitalAxis(metric.max, metric.key)}</span></div><svg class="automation-web-vitals-chart" viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-labelledby="${chartId}-title ${chartId}-description"><title id="${chartId}-title">${profileLabel} ${metric.label} by page</title><desc id="${chartId}-description">${metric.label} is shown as one bar per page using ${metric.key === "cls" ? "unitless CLS values" : "milliseconds"} on the vertical axis. Hover a bar for the exact measurement.</desc>${grid}<line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}"></line><line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotBottom}" x2="${chartWidth - 18}" y2="${plotBottom}"></line>${groups || `<text class="automation-web-vitals-empty" x="${chartWidth / 2}" y="${plotTop + (plotHeight / 2)}" text-anchor="middle">Performance measurements will appear as page checks finish.</text>`}</svg></div>`;
   }
 
   function renderAutomationWebVitals(webVitals = {}) {
@@ -326,7 +330,7 @@
     const profileButton = (value, label) => `<button type="button" class="automation-web-vitals-toggle${profile === value ? " active" : ""}" data-web-vitals-profile="${value}" aria-pressed="${profile === value}">${label}</button>`;
     const metricButton = (value, label) => `<button type="button" class="automation-web-vitals-toggle${metric === value ? " active" : ""}" data-web-vitals-metric="${value}" aria-pressed="${metric === value}">${label}</button>`;
     const metricButtons = automationWebVitalsSeries.map((item) => metricButton(item.key, item.label)).join("");
-    return `<section class="automation-chart automation-web-vitals"><div class="automation-web-vitals-heading"><div><h3>Web Vitals and performance</h3><p class="panel-description">${selectedMetric.label} per-page ${profileLabel.toLowerCase()} measurements. Toggle one metric at a time to compare pages clearly.</p></div><div class="automation-web-vitals-controls"><div class="automation-web-vitals-toggle-group" role="group" aria-label="Web Vitals device profile">${profileButton("desktop", "Desktop")}${profileButton("mobile", "Mobile")}</div><div class="automation-web-vitals-toggle-group" role="group" aria-label="Web Vitals metric">${metricButtons}</div></div></div><div class="automation-web-vitals-average"><div class="automation-web-vitals-average-heading"><div><strong>${profileLabel} site average</strong><span>${pages.length} page${pages.length === 1 ? "" : "s"} · ${targetCount} target${targetCount === 1 ? "" : "s"}</span></div></div>${["fcpMs", "lcpMs", "tbtMs", "cls", "speedIndexMs", "pltMs"].map((key) => renderAutomationVitalMetric(average, key)).join("")}</div><div class="automation-vitals-graph" role="group" aria-label="${profileLabel} ${selectedMetric.label} per-page Web Vitals graph">${renderAutomationVitalsChart(pages, profile, metric)}</div></section>`;
+    return `<section class="automation-chart automation-web-vitals"><div class="automation-web-vitals-heading"><div><h3>Web Vitals and performance</h3><p class="panel-description">${selectedMetric.label} per-page ${profileLabel.toLowerCase()} measurements. Toggle one metric at a time to compare pages clearly.</p></div></div><div class="automation-web-vitals-average"><div class="automation-web-vitals-average-heading"><div><strong>METRICS</strong><span>${profileLabel} site average · ${pages.length} page${pages.length === 1 ? "" : "s"} · ${targetCount} target${targetCount === 1 ? "" : "s"}</span></div></div><div class="automation-web-vitals-metric-grid">${["fcpMs", "lcpMs", "tbtMs", "cls", "speedIndexMs", "pltMs"].map((key) => renderAutomationVitalMetric(average, key)).join("")}</div></div><div class="automation-vitals-graph" role="group" aria-label="${profileLabel} ${selectedMetric.label} per-page Web Vitals graph"><div class="automation-web-vitals-graph-controls"><div class="automation-web-vitals-controls"><div class="automation-web-vitals-toggle-group" role="group" aria-label="Web Vitals device profile">${profileButton("desktop", "Desktop")}${profileButton("mobile", "Mobile")}</div><div class="automation-web-vitals-toggle-group" role="group" aria-label="Web Vitals metric">${metricButtons}</div></div></div>${renderAutomationVitalsChart(pages, profile, metric)}</div></section>`;
   }
 
   function bindAutomationWebVitals(container) {
@@ -487,7 +491,7 @@
 
   function renderAutomationFlowReport(report, target) {
     const summary = report.flowSummary || {};
-    const cards = [["Flows checked", summary.total], ["Passed", summary.passed], ["Failed", summary.failed], ["Warnings", summary.warnings], ["Skipped", summary.skipped], ["Cleanup failures", summary.cleanupFailures]];
+    const cards = [["Flows checked", summary.total], ["Passed", summary.passed], ["Failed", summary.failed], ["Warnings", summary.warnings], ["Skipped", summary.skipped], ["Running", summary.running ?? 0], ["Cleanup failures", summary.cleanupFailures]];
     const healthTargets = report.pageHealth || report.targets || [];
     const healthRoutes = healthTargets.flatMap((item) => (item.routes || []).map((route) => ({ item, route })));
     const healthSummary = healthRoutes.reduce((result, { route }) => {
@@ -1658,13 +1662,23 @@
       automationRunning = false;
       button.disabled = false;
       cancel.disabled = true;
+      cancel.textContent = "Cancel run";
       if (automationReport) renderAutomationReport(automationReport);
       renderAutomationProgress(null);
       refreshAutomationState();
     }
   });
   el("cancel-page-automation")?.addEventListener("click", async () => {
-    try { await api.cancelPageAutomation?.(); showNotice("Automation cancellation requested."); } catch (error) { showNotice(error.message || "The automation could not be cancelled."); }
+    if (!automationRunning) return;
+    const button = el("cancel-page-automation");
+    button.disabled = true;
+    button.textContent = "Cancelling…";
+    showNotice("Cancelling automation…");
+    try { await api.cancelPageAutomation?.(); } catch (error) {
+      button.disabled = false;
+      button.textContent = "Cancel run";
+      showNotice(error.message || "The automation could not be cancelled.");
+    }
   });
   el("start-page-flow-automation")?.addEventListener("click", async () => {
     if (currentState?.authorization?.mode !== "admin" || typeof api.startPageAutomation !== "function") return;
@@ -1721,13 +1735,23 @@
       automationRunning = false;
       button.disabled = false;
       cancel.disabled = true;
+      cancel.textContent = "Cancel run";
       renderPageFlowProgress(null);
       if (automationReport) renderAutomationReport(automationReport);
       refreshAutomationState();
     }
   });
   el("cancel-page-flow-automation")?.addEventListener("click", async () => {
-    try { await api.cancelPageAutomation?.(); showNotice("Page flow cancellation requested."); } catch (error) { showNotice(error.message || "The page flows could not be cancelled."); }
+    if (!automationRunning) return;
+    const button = el("cancel-page-flow-automation");
+    button.disabled = true;
+    button.textContent = "Cancelling…";
+    showNotice("Cancelling page flows…");
+    try { await api.cancelPageAutomation?.(); } catch (error) {
+      button.disabled = false;
+      button.textContent = "Cancel run";
+      showNotice(error.message || "The page flows could not be cancelled.");
+    }
   });
   const saveCurrentAutomationReport = async (button) => {
     if (!automationReport || typeof api.savePageAutomationReport !== "function") return;

@@ -136,7 +136,8 @@ class AndroidCdpClient {
     return result.result?.value;
   }
 
-  async navigate(url) {
+  async navigate(url, signal) {
+    if (signal?.aborted) throw new Error("Automation cancelled.");
     await this.send("Page.enable");
     await this.send("Runtime.enable");
     await this.send("Network.enable");
@@ -144,11 +145,13 @@ class AndroidCdpClient {
     const deadline = Date.now() + 30000;
     let state = null;
     while (Date.now() < deadline) {
+      if (signal?.aborted) throw new Error("Automation cancelled.");
       try {
         state = await this.evaluate(`return {readyState:document.readyState,url:location.href,title:document.title,bodyText:(document.body?.innerText||"").slice(0,1200),rootPresent:Boolean(document.querySelector("#__next,#root"))};`);
         if (state?.readyState === "complete" && state?.url === url) break;
         if (state?.readyState === "complete" && state?.url) break;
       } catch { /* the document may be between navigations */ }
+      if (signal?.aborted) throw new Error("Automation cancelled.");
       await sleep(150);
     }
     if (!state?.url) throw new Error(`Android Chrome did not finish loading ${url}.`);

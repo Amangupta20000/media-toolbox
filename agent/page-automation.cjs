@@ -386,10 +386,15 @@ function awaitableInspectScript() {
     const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
     const pages=[...document.querySelectorAll(".pdf-page-thumbnail")].filter(visible);
     const previews=[...document.querySelectorAll(".pdf-preview-page")].filter(visible);
-    const images=[...document.querySelectorAll(".pdf-image-overlay")].filter(visible);
-    const texts=[...document.querySelectorAll(".pdf-text-box-overlay")].filter(visible);
-    const textboxes=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')].filter(visible);
-    return {pageCount:pages.length||previews.length,imageCount:images.length,textCount:Math.max(texts.length,textboxes.length),pageLabels:pages.map((node)=>node.getAttribute("aria-label")||"")};
+    const images=[...document.querySelectorAll(".pdf-image-visual-layer > .pdf-image-overlay")].filter(visible);
+    const texts=[...document.querySelectorAll(".pdf-text-box-visual-layer > .pdf-text-box-overlay")].filter(visible);
+    const objectsByPage=previews.map((page,index)=>({
+      pageIndex:index+1,
+      pageLabel:page.getAttribute("aria-label")||("Final page "+(index+1)),
+      imageCount:[...page.querySelectorAll(".pdf-image-visual-layer > .pdf-image-overlay")].filter(visible).length,
+      textCount:[...page.querySelectorAll(".pdf-text-box-visual-layer > .pdf-text-box-overlay")].filter(visible).length,
+    }));
+    return {pageCount:pages.length||previews.length,imageCount:images.length,textCount:texts.length,pageLabels:pages.map((node)=>node.getAttribute("aria-label")||""),objectsByPage};
   })()`;
 }
 
@@ -632,6 +637,12 @@ function issueFilePaths(issuesDir, issueId) {
   ];
 }
 
+function isCancellationArtifact(issue) {
+  const message = String(issue?.message || "").trim();
+  return /^Automation cancelled\.?$/i.test(message)
+    || /^Object has been destroyed$/i.test(message);
+}
+
 function htmlEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
 }
@@ -654,12 +665,13 @@ function summarize(report) {
 
 function summarizeFlows(report) {
   const results = (report?.flows || []).flatMap((target) => target.flows || []);
-  const summary = { total: results.length, passed: 0, failed: 0, warnings: 0, skipped: 0, cleanupFailures: 0, steps: 0 };
+  const summary = { total: results.length, passed: 0, failed: 0, warnings: 0, skipped: 0, running: 0, cleanupFailures: 0, steps: 0 };
   for (const flow of results) {
     if (flow.status === "passed") summary.passed += 1;
     else if (flow.status === "failed") summary.failed += 1;
     else if (flow.status === "warning") summary.warnings += 1;
-    else summary.skipped += 1;
+    else if (flow.status === "skipped") summary.skipped += 1;
+    else summary.running += 1;
     if (flow.cleanup === "failed") summary.cleanupFailures += 1;
     summary.steps += (flow.steps || []).length;
   }
@@ -667,6 +679,12 @@ function summarizeFlows(report) {
 }
 
 function issueRecords(report, now = new Date().toISOString()) {
+  // A cancelled run can tear down the hidden BrowserWindow while a navigation
+  // is still unwinding. Electron then reports shutdown messages such as
+  // "Automation cancelled." or "Object has been destroyed". They describe
+  // the cancellation, not a production issue, so they must never become
+  // active findings or comparison results.
+  if (report?.cancelled === true) return [];
   const issues = [];
   const healthTargets = Array.isArray(report?.pageHealth) ? report.pageHealth : (report?.targets || []);
   for (const target of healthTargets) {
@@ -887,6 +905,15 @@ class PageAutomationRunner {
     const activePath = path.join(folder, ACTIVE_ISSUES_FILE);
     let activeIssues = [];
     try { activeIssues = JSON.parse(await fsp.readFile(activePath, "utf8"))?.issues || []; } catch { /* first run */ }
+    const staleCancellationIssues = activeIssues.filter(isCancellationArtifact);
+    if (staleCancellationIssues.length) {
+      activeIssues = activeIssues.filter((issue) => !isCancellationArtifact(issue));
+      await fsp.mkdir(folder, { recursive: true });
+      await this.atomicWrite(activePath, JSON.stringify({ updatedAt: new Date().toISOString(), issues: activeIssues }, null, 2));
+      for (const issue of staleCancellationIssues) {
+        for (const filename of issueFilePaths(path.join(folder, "issues"), issue.id)) await fsp.rm(filename, { force: true });
+      }
+    }
     if (activeIssues.length) await this.organizeActiveIssues(folder, activeIssues);
     const reports = (await this.readReports(folder)).map((report) => report.file);
     return { folder, activeIssues, reports };
@@ -963,14 +990,15 @@ class PageAutomationRunner {
     try { previousIssues = JSON.parse(await fsp.readFile(previousPath, "utf8"))?.issues || []; } catch { /* first report */ }
     const now = new Date().toISOString();
     const safeReport = redactReportValue(report);
-    const currentIssues = issueRecords(safeReport, now);
+    const cancelled = safeReport.cancelled === true;
+    const currentIssues = cancelled ? previousIssues : issueRecords(safeReport, now);
     const previousById = new Map(previousIssues.map((issue) => [issue.id, issue]));
-    const activeIssues = currentIssues.map((issue) => {
+    const activeIssues = cancelled ? previousIssues : currentIssues.map((issue) => {
       const previous = previousById.get(issue.id);
       return { ...issue, firstSeen: previous?.firstSeen || issue.firstSeen, occurrences: Number(previous?.occurrences || 0) + 1 };
     });
     const currentIds = new Set(activeIssues.map((issue) => issue.id));
-    const resolvedCount = previousIssues.filter((issue) => !currentIds.has(issue.id)).length;
+    const resolvedCount = cancelled ? 0 : previousIssues.filter((issue) => !currentIds.has(issue.id)).length;
     await this.organizeActiveIssues(folder, activeIssues);
     for (const issue of previousIssues.filter((issue) => !currentIds.has(issue.id))) {
       for (const filename of issueFilePaths(issuesDir, issue.id)) await fsp.rm(filename, { force: true });
@@ -1161,6 +1189,65 @@ class PageAutomationRunner {
     return result;
   }
 
+  async selectPdfEditorPage(index) {
+    const requestedIndex = Number(index);
+    const clicked = await this.executeAutomationBrowserScript(`
+      const pages=[...document.querySelectorAll(".pdf-page-thumbnail")];
+      const page=pages[${Number.isInteger(requestedIndex) ? requestedIndex : 0}];
+      if(!page)return {ok:false,message:${JSON.stringify(`PDF editor page ${requestedIndex + 1} was not found.`)}};
+      page.click();
+      return {ok:true};
+    `);
+    if (!clicked?.ok) throw new Error(clicked?.message || "The PDF editor page could not be selected.");
+    const selected = await this.waitForAutomationCondition(`async()=>{
+      const pages=[...document.querySelectorAll(".pdf-page-thumbnail")];
+      const page=pages[${Number.isInteger(requestedIndex) ? requestedIndex : 0}];
+      return {ok:Boolean(page?.classList.contains("selected")),pageIndex:${Number.isInteger(requestedIndex) ? requestedIndex + 1 : 1}};
+    }`, {}, 5000);
+    if (!selected.ok) throw new Error(`PDF editor page ${requestedIndex + 1} could not be selected.`);
+    return selected;
+  }
+
+  async selectPdfEditorObject(type) {
+    const isText = type === "text";
+    const visualSelector = isText
+      ? ".pdf-text-box-visual-layer > .pdf-text-box-overlay"
+      : ".pdf-image-visual-layer > .pdf-image-overlay";
+    const selectedSelector = isText
+      ? ".pdf-text-box-controls-layer > .pdf-text-box-overlay.selected"
+      : ".pdf-image-controls-layer > .pdf-image-overlay.selected";
+    const result = await this.executeAutomationBrowserScript(`
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const node=[...document.querySelectorAll(${JSON.stringify(visualSelector)})].filter(visible).at(0);
+      if(!node)return {ok:false,message:${JSON.stringify(`The ${isText ? "text" : "image"} object was not found.`)}};
+      const target=${isText ? "node.querySelector('[role=\"textbox\"]')||node" : "node"};
+      const bounds=target.getBoundingClientRect();
+      target.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,button:0,pointerId:1,pointerType:"mouse",clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
+      if(${isText ? "true" : "false"}) target.focus?.();
+      return {ok:true};
+    `);
+    if (!result?.ok) throw new Error(result?.message || "The PDF editor object could not be selected.");
+    const selected = await this.waitForAutomationCondition(`async()=>{
+      const node=document.querySelector(${JSON.stringify(selectedSelector)});
+      return {ok:Boolean(node),type:${JSON.stringify(type)}};
+    }`, {}, 5000);
+    if (!selected.ok) throw new Error(`The ${isText ? "text" : "image"} object could not be selected.`);
+    return selected;
+  }
+
+  async copyPdfEditorObject(type) {
+    const label = type === "text" ? "text box" : "image";
+    await this.selectPdfEditorObject(type);
+    await this.clickAutomationControl({ text: "Open other PDF tools", selector: 'button[aria-label="Open other PDF tools"]' });
+    return this.clickAutomationControl({ text: `Copy selected ${label}`, selector: '[role="menuitem"]' });
+  }
+
+  async pastePdfEditorObject(type) {
+    const label = type === "text" ? "text box" : "image";
+    await this.clickAutomationControl({ text: "Open other PDF tools", selector: 'button[aria-label="Open other PDF tools"]' });
+    return this.clickAutomationControl({ text: `Paste ${label}`, selector: '[role="menuitem"]' });
+  }
+
   async injectAutomationFile(kind) {
     const fixture = kind === "pdf" ? AUTOMATION_PDF_FIXTURE_BASE64 : AUTOMATION_PNG_FIXTURE_BASE64;
     const filename = kind === "pdf" ? "automation-pdf-fixture.pdf" : "automation-image-fixture.png";
@@ -1229,11 +1316,12 @@ class PageAutomationRunner {
       const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
       const pages=[...document.querySelectorAll(".pdf-page-thumbnail")].filter(visible);
       const previews=[...document.querySelectorAll(".pdf-preview-page")].filter(visible);
-      const images=[...document.querySelectorAll(".pdf-image-overlay")].filter(visible);
-      const texts=[...document.querySelectorAll(".pdf-text-box-overlay")].filter(visible);
+      const images=[...document.querySelectorAll(".pdf-image-visual-layer > .pdf-image-overlay")].filter(visible);
+      const texts=[...document.querySelectorAll(".pdf-text-box-visual-layer > .pdf-text-box-overlay")].filter(visible);
       const textboxes=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')].filter(visible);
       const textObjects=textboxes.map((node)=>{const sample=node.querySelector("span")||node;return {text:String(node.innerText||"").trim(),fontFamily:String(getComputedStyle(sample).fontFamily||"").toLocaleLowerCase()};});
-      return {ok:true,pageCount:pages.length||previews.length,imageCount:images.length,textCount:Math.max(texts.length,textboxes.length),pageLabels:pages.map((node)=>node.getAttribute("aria-label")||""),textObjects};
+      const objectsByPage=previews.map((page,index)=>({pageIndex:index+1,pageLabel:page.getAttribute("aria-label")||("Final page "+(index+1)),imageCount:[...page.querySelectorAll(".pdf-image-visual-layer > .pdf-image-overlay")].filter(visible).length,textCount:[...page.querySelectorAll(".pdf-text-box-visual-layer > .pdf-text-box-overlay")].filter(visible).length}));
+      return {ok:true,pageCount:pages.length||previews.length,imageCount:images.length,textCount:texts.length,pageLabels:pages.map((node)=>node.getAttribute("aria-label")||""),textObjects,objectsByPage};
     `);
   }
 
@@ -1245,12 +1333,21 @@ class PageAutomationRunner {
     const added = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.textCount>${beforeTextCount},...state};}`, {}, 10000);
     if (!added.ok) throw new Error(`The ${fontLabel} text box could not be added.`);
     const sampleText = "NativeMedia font sample";
+    const activated = await this.executeAutomationBrowserScript(`
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const box=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')].filter(visible).at(-1);
+      if(!box)return {ok:false,message:"The new text box editor was not found."};
+      const bounds=box.getBoundingClientRect();
+      box.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,button:0,pointerId:1,pointerType:"mouse",clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
+      box.focus();
+      return {ok:true};
+    `);
+    if (!activated?.ok) throw new Error(activated?.message || `The ${fontLabel} text box could not be focused for editing.`);
+    await sleep(150);
     const edited = await this.executeAutomationBrowserScript(`
       const boxes=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')];
       const box=boxes.at(-1);
       if(!box)return {ok:false,message:"The new text box editor was not found."};
-      box.focus();
-      box.dispatchEvent(new FocusEvent("focus",{bubbles:true}));
       box.textContent=args.sampleText;
       box.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:args.sampleText}));
       return {ok:true,text:box.innerText||""};
@@ -1652,45 +1749,32 @@ class PageAutomationRunner {
         case "copy-image":
         case "copy-text":
           ok = await runStep(definitionStep, async () => {
-            const selector = definitionStep.id === "copy-image" ? ".pdf-image-overlay" : ".pdf-text-box-overlay";
-            const result = await this.executeAutomationBrowserScript(`
-              const node=document.querySelector(${JSON.stringify(selector)});
-              if(!node)return {ok:false,message:${JSON.stringify(`The ${definitionStep.id === "copy-image" ? "image" : "text"} object was not found.`)}};
-              const bounds=node.getBoundingClientRect();
-              node.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0,pointerId:1,clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
-              window.dispatchEvent(new KeyboardEvent("keydown",{key:"c",code:"KeyC",metaKey:true,ctrlKey:true,bubbles:true}));
-              return {ok:true};
-            `);
-            if (!result?.ok) throw new Error(result?.message || "The object could not be copied.");
-            return result;
+            return this.copyPdfEditorObject(definitionStep.id === "copy-image" ? "image" : "text");
           });
           break;
         case "paste-objects":
           ok = await runStep(definitionStep, async () => {
-            const result = await this.executeAutomationBrowserScript(`
-              const wait=(duration)=>new Promise((resolve)=>setTimeout(resolve,duration));
-              const pages=()=>[...document.querySelectorAll(".pdf-page-thumbnail")];
-              const selectPage=async(index)=>{const page=pages()[index];if(!page)return false;page.dispatchEvent(new MouseEvent("click",{bubbles:true}));await wait(140);return true;};
-              const copyAndPaste=async(selector)=>{
-                const node=document.querySelector(selector);if(!node)return false;
-                const bounds=node.getBoundingClientRect();
-                node.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0,pointerId:1,clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
-                window.dispatchEvent(new KeyboardEvent("keydown",{key:"c",code:"KeyC",metaKey:true,ctrlKey:true,bubbles:true}));
-                await wait(100);
-                if(!await selectPage(1))return false;
-                window.dispatchEvent(new KeyboardEvent("keydown",{key:"v",code:"KeyV",metaKey:true,ctrlKey:true,bubbles:true}));
-                await wait(180);
-                return true;
-              };
-              if(pages().length<2)return {ok:false,message:"The second page could not be selected."};
-              if(!await selectPage(0))return {ok:false,message:"The source page could not be selected."};
-              if(!await copyAndPaste(".pdf-image-overlay"))return {ok:false,message:"The image object could not be copied and pasted."};
-              if(!await selectPage(0))return {ok:false,message:"The source page could not be selected again."};
-              if(!await copyAndPaste(".pdf-text-box-overlay"))return {ok:false,message:"The text object could not be copied and pasted."};
-              return {ok:true};
-            `);
-            if (!result?.ok) throw new Error(result?.message || "The objects could not be pasted.");
-            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.imageCount>=2&&state.textCount>=2,...state};}`, {}, 10000);
+            const before = await this.inspectPdfEditorObjects();
+            if (before.pageCount < 2) throw new Error("The second page could not be selected.");
+
+            // The editor owns a structured object clipboard. Use the same
+            // rendered menu actions as a user so object metadata and page
+            // ownership are preserved; synthetic key events do not trigger
+            // the editor's paste handler.
+            await this.selectPdfEditorPage(0);
+            await this.copyPdfEditorObject("image");
+            await this.selectPdfEditorPage(1);
+            await this.pastePdfEditorObject("image");
+            await this.selectPdfEditorPage(0);
+            await this.copyPdfEditorObject("text");
+            await this.selectPdfEditorPage(1);
+            await this.pastePdfEditorObject("text");
+
+            const state = await this.waitForAutomationCondition(`async()=>{
+              const state=${awaitableInspectScript()};
+              const destination=(state.objectsByPage||[]).find((page)=>page.pageIndex===2);
+              return {ok:Boolean(destination&&destination.imageCount>=1&&destination.textCount>=1),...state};
+            }`, {}, 10000);
             if (!state.ok) throw new Error("The copied objects were not duplicated on the second page.");
             return state;
           });
@@ -2087,7 +2171,29 @@ class PageAutomationRunner {
     return { report, saved, storageError };
   }
 
-  cancel() { if (this.abortController) this.abortController.abort(); return { ok: true }; }
+  cancel() {
+    const active = this.active;
+    const controller = active?.controller || this.abortController;
+    if (!controller) return { ok: false, active: false, requested: false };
+
+    if (active) active.cancelRequested = true;
+    controller.abort();
+
+    // Aborting the signal alone does not interrupt Electron's pending
+    // loadURL/executeJavaScript promise. Tear down the isolated automation
+    // surface immediately so the active run can unwind instead of appearing
+    // stuck in the dashboard.
+    const window = this.window;
+    if (window && !window.isDestroyed()) {
+      try { window.destroy(); } catch { /* ignore shutdown races */ }
+    }
+    this.window = null;
+    if (this.mobileClient) {
+      try { this.mobileClient.close?.(); } catch { /* ignore shutdown races */ }
+      this.mobileClient = null;
+    }
+    return { ok: true, active: true, requested: true };
+  }
 
   async closeWindow() {
     if (this.window && !this.window.isDestroyed()) this.window.destroy();
@@ -2136,7 +2242,7 @@ class PageAutomationRunner {
       if (event.method === "Inspector.targetCrashed") rendererErrors.push({ category: "renderer-crash", message: "The Android Chrome page renderer crashed." });
     });
     try {
-      const navigation = await client.navigate(url);
+      const navigation = await client.navigate(url, signal);
       const inspection = await client.evaluate(`
         const fontChecks = [
           ["DM Sans", "400"], ["DM Sans", "500"], ["DM Sans", "700"], ["DM Mono", "500"], ["Instrument Serif", "400"],
@@ -2205,13 +2311,21 @@ class PageAutomationRunner {
       await new Promise((resolve, reject) => {
         let settled = false;
         const timeout = setTimeout(() => finish(new Error("The page did not finish loading within 30 seconds.")), 30000);
-        const cleanup = () => { clearTimeout(timeout); webContents.removeListener("did-finish-load", onFinish); webContents.removeListener("did-fail-load", onFail); };
+        const cleanup = () => {
+          clearTimeout(timeout);
+          webContents.removeListener("did-finish-load", onFinish);
+          webContents.removeListener("did-fail-load", onFail);
+          signal.removeEventListener("abort", onAbort);
+        };
         const finish = (error) => { if (settled) return; settled = true; cleanup(); error ? reject(error) : resolve(); };
         finishNavigation = finish;
         const onFinish = () => finish();
         const onFail = (_event, errorCode, errorDescription, validatedURL, isMainFrame) => { if (isMainFrame && errorCode !== -3) finish(new Error(`${errorDescription || "Navigation failed"} (${errorCode}) at ${validatedURL || url}`)); };
+        const onAbort = () => finish(new Error("Automation cancelled."));
         webContents.once("did-finish-load", onFinish);
         webContents.on("did-fail-load", onFail);
+        signal.addEventListener("abort", onAbort, { once: true });
+        if (signal.aborted) return onAbort();
         window.loadURL(url, { extraHeaders: "Cache-Control: no-cache\r\n" }).catch(finish);
       });
     } catch (error) { loadError = error instanceof Error ? error.message : String(error); }
@@ -2413,6 +2527,7 @@ class PageAutomationRunner {
         const lcpEntries = [...(snapshot.lcp || []), ...performance.getEntriesByType("largest-contentful-paint")];
         const layoutShifts = snapshot.layoutShifts?.length ? snapshot.layoutShifts : performance.getEntriesByType("layout-shift");
         const longTasks = snapshot.longTasks?.length ? snapshot.longTasks : performance.getEntriesByType("longtask");
+        const longTaskSupported = snapshot.supported?.longtask === true || supportedTypes.has("longtask");
         const fcpEntry = paintEntries.filter((entry) => entry.name === "first-contentful-paint").reduce((latest, entry) => Math.max(latest, Number(entry.startTime) || 0), 0);
         const lcpCandidate = lcpEntries.reduce((latest, entry) => Math.max(latest, Number(entry.renderTime) || Number(entry.loadTime) || Number(entry.startTime) || 0), 0);
         const fcpMs = fcpEntry > 0 ? fcpEntry : null;
@@ -2424,14 +2539,14 @@ class PageAutomationRunner {
         const pltMs = Number.isFinite(Number(pltCandidate)) && Number(pltCandidate) > 0 ? Number(pltCandidate) : null;
         const tbtStart = fcpMs ?? 0;
         const tbtEnd = Math.max(Number(pltMs) || 0, performance.now());
-        const tbtMs = longTasks.length && tbtEnd > tbtStart
+        const tbtMs = longTaskSupported && tbtEnd > tbtStart
           ? longTasks.reduce((total, entry) => {
               const start = Number(entry.startTime) || 0;
               const duration = Number(entry.duration) || 0;
               if (start < tbtStart || start > tbtEnd) return total;
               return total + Math.max(0, duration - 50);
             }, 0)
-          : (longTasks.length ? 0 : null);
+          : (longTaskSupported ? 0 : null);
         // A browser-native visual-completion estimate is available even when
         // Chromium does not expose the Lighthouse trace filmstrip. It uses the
         // final page-load timing, never invents a value before LCP, and is

@@ -7,6 +7,7 @@ const webVitalEntries = {
   layoutShifts: [],
   longTasks: [],
 };
+const webVitalSupport = {};
 
 function rememberEntry(collection, entry, fields) {
   if (!entry || collection.length >= 500) return;
@@ -15,13 +16,16 @@ function rememberEntry(collection, entry, fields) {
 
 function observe(type, collection, fields) {
   try {
-    if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes(type)) return;
+    const supported = globalThis.PerformanceObserver?.supportedEntryTypes?.includes(type) === true;
+    webVitalSupport[type] = supported;
+    if (!supported) return;
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) rememberEntry(collection, entry, fields);
     });
     observer.observe({ type, buffered: true });
   } catch {
     // Some Chromium versions expose the entry type but reject buffered observers.
+    webVitalSupport[type] = false;
   }
 }
 
@@ -48,5 +52,6 @@ contextBridge.exposeInMainWorld("__pageAutomation", {
     lcp: webVitalEntries.lcp.slice(),
     layoutShifts: webVitalEntries.layoutShifts.slice(),
     longTasks: webVitalEntries.longTasks.slice(),
+    supported: { ...webVitalSupport },
   }),
 });

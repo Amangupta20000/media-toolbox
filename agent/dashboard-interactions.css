@@ -267,12 +267,14 @@ button:not(:disabled) { cursor: pointer; }
 @media (max-width: 760px) { .automation-web-vitals-profiles { grid-template-columns: 1fr; } }
 
 .automation-web-vitals-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
+  display: block;
 }
 .automation-web-vitals-heading > div:first-child { min-width: 0; }
+.automation-web-vitals-graph-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
 .automation-web-vitals-controls {
   display: flex;
   flex-wrap: wrap;
@@ -326,7 +328,31 @@ button:not(:disabled) { cursor: pointer; }
 .automation-web-vitals-average-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .automation-web-vitals-average-heading strong { display: block; color: #f4efe4; }
 .automation-web-vitals-average-heading span { display: block; margin-top: 4px; color: #bbb8ad; font-size: 12px; }
-.automation-web-vitals-average .automation-web-vital { margin-top: 14px; }
+.automation-web-vitals-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 36px;
+  margin-top: 12px;
+}
+.automation-web-vitals-metric-grid .automation-web-vital {
+  min-width: 0;
+  padding: 16px 0 14px;
+  border-top: 1px solid #403d34;
+}
+.automation-web-vitals-metric-grid .automation-web-vital:nth-last-child(-n + 2) { border-bottom: 1px solid #403d34; }
+.automation-web-vitals-metric-grid .automation-web-vital-heading { min-height: 30px; }
+.automation-web-vital-name { display: inline-flex; align-items: center; min-width: 0; gap: 10px; }
+.automation-web-vital-name strong { color: #f4efe4; letter-spacing: 0; font-size: 18px; }
+.automation-web-vital-status-dot { display: inline-block; width: 14px; height: 14px; flex: 0 0 14px; border-radius: 50%; background: #aaa59b; }
+.automation-web-vital-status-dot.good { background: #00c875; }
+.automation-web-vital-status-dot.needs-improvement { background: #d8b46f; }
+.automation-web-vital-status-dot.poor { background: #ff746f; }
+.automation-web-vital-heading > span:not(.automation-web-vital-name) { font-size: 24px; font-weight: 700; }
+.automation-web-vital small { display: block; margin: 7px 0 0 24px; font-size: 13px; }
+.automation-web-vital-metric .good { color: #00a51a; }
+.automation-web-vital-metric .needs-improvement { color: #d8b46f; }
+.automation-web-vital-metric .poor { color: #ff746f; }
+.automation-web-vital-metric .unavailable { color: #aaa59b; }
 .automation-vitals-graph {
   margin-top: 14px;
   padding: 14px 16px;
@@ -358,9 +384,13 @@ button:not(:disabled) { cursor: pointer; }
 .automation-web-vitals-empty { fill: #aaa59b; font: 500 14px "DM Sans", sans-serif; }
 
 @media (max-width: 760px) {
-  .automation-web-vitals-heading { display: grid; }
+  .automation-web-vitals-heading { display: block; }
+  .automation-web-vitals-graph-controls { justify-content: flex-start; }
   .automation-web-vitals-controls { justify-content: flex-start; }
   .automation-web-vitals-chart-scale { flex-basis: 100%; margin-left: 0; }
+  .automation-web-vitals-metric-grid { grid-template-columns: 1fr; }
+  .automation-web-vitals-metric-grid .automation-web-vital:nth-last-child(-n + 2) { border-bottom: 0; }
+  .automation-web-vitals-metric-grid .automation-web-vital:last-child { border-bottom: 1px solid #403d34; }
 }
 
 /* Use one intentional Design 2 checkbox everywhere in the dashboard. The
