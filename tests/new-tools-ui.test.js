@@ -29,6 +29,15 @@ test("non-PDF media tools opt into the scoped Design 2 surface", async () => {
   assert.ok(toolPage.includes("@media (max-width: 780px)"));
 });
 
+test("mobile batch results keep Download as a download action", async () => {
+  const toolPage = await read("components/tool-page.jsx");
+  assert.doesNotMatch(toolPage, /navigator\.share/);
+  assert.doesNotMatch(toolPage, /navigator\.canShare/);
+  assert.doesNotMatch(toolPage, /downloadBrowserResult/);
+  assert.match(toolPage, /<BatchDownloadAction result=\{entry\.result\} tool=\{tool\} \/>/);
+  assert.match(toolPage, /<a className="secondary-button" href=\{downloadUrlWithFilename\(result\.downloadUrl, filename\)\} download=\{filename\}/);
+});
+
 test("local tools keep their processing behavior while the approval surface is focused", async () => {
   const page = await read("components/local-processing-tool-page.jsx");
   const svgPage = await read("components/svg-to-png-tool.jsx");

@@ -1259,7 +1259,7 @@ export function ToolPage({ tool }) {
     <ProcessingMode value={processingMode} onChange={selectProcessingMode} onChangeView={() => setActiveView("processing")} locations={locations} tool={tool} />
     {isVideo && <section className="tool-quick-start video-quick-start" aria-labelledby="video-quick-start-title"><div className="tool-quick-start-heading"><span className="section-kicker"><span className="kicker-line" /> Before you start</span><strong id="video-quick-start-title">Video repair runs on the Local agent</strong></div><p className="tool-quick-start-intro">Browser mode is not available for this tool because recovery uses native desktop tools and may need more storage than a browser can safely provide.</p><ol className="tool-quick-start-steps"><li><b>1</b><span><strong>Start the agent</strong><small>Install, open, and authorize it on this computer.</small></span></li><li><b>2</b><span><strong>Add the damaged video</strong><small>Keep the original file until the result is checked.</small></span></li><li><b>3</b><span><strong>Add a reference if needed</strong><small>Use a healthy recording with matching settings.</small></span></li><li><b>4</b><span><strong>Preview the result</strong><small>Check video, audio, duration, and warnings.</small></span></li></ol><div className="tool-quick-start-note"><Info size={16} /><span><strong>Local-agent limit:</strong> videos up to 2 GB. <Link href="/how-to-setup-agent">View the setup guide</Link> before starting if the agent is not connected.</span></div></section>}
     <div className="capability-strip"><div className="capability-main"><span className={`capability-dot ${capabilities?.status === "ready" ? "ready" : ""}`} /><span>{processingMode === "browser" ? isPdfCompressor ? "Browser compression ready" : "Browser conversion ready" : capabilities?.status === "ready" ? "Local agent worker online" : "Connecting to Local agent"}</span></div>{processingMode === "browser" ? <span>No upload · browser memory only</span> : isImage ? <span>{heicReady ? (capabilities?.image?.heic ? "HEIC enabled" : "HEIC enabled via local fallback") : capabilities?.status === "ready" ? "HEIC unavailable" : "HEIC capability checking"}</span> : isPdfCompressor ? <span>{capabilities?.status !== "ready" ? "PDF compression capability checking" : pdfCompressorReady ? "PDF compression ready" : "PDF structural optimization fallback"}</span> : <span>{capabilities?.video?.untrunc ? (matchingReferenceReady ? "Reference recovery + fallback" : "Reference recovery · upload a reference") : capabilities?.status === "ready" ? "FFmpeg recovery enabled · reference recovery unavailable" : "Video capabilities checking"}</span>}</div>
-    {job ? <JobStatusCard job={job} tool={tool} isImage={isImage} isPdfCompressor={isPdfCompressor} pdfTargetUnit={customTargetUnit} mode={jobMode} keepResult={jobMode === "local"} onReset={reset} /> : batchJobs ? <BatchJobStatusCard jobs={batchJobs} tool={tool} mode={jobMode} onReset={reset} /> : <div className="workspace-grid">
+    {job ? <JobStatusCard job={job} tool={tool} isImage={isImage} isPdfCompressor={isPdfCompressor} pdfTargetUnit={customTargetUnit} mode={jobMode} keepResult={jobMode === "local"} onReset={reset} /> : batchJobs ? <BatchJobStatusCard jobs={batchJobs} tool={tool} onReset={reset} /> : <div className="workspace-grid">
       <section className="tool-card primary-card"><div className="card-heading"><div><span className="card-index">01</span><h2>{isImage ? "Add up to 5 images" : isPdfCompressor ? "Add a PDF" : "Add a damaged video"}</h2></div><span className="required-label">Required</span></div><FileDropzone files={isImage ? imageFiles : undefined} file={isImage ? undefined : source} onFiles={isImage ? handleImageFiles : undefined} onFile={isImage ? undefined : handleSourceFile} onRemoveFile={isImage ? removeImageFile : undefined} onClear={() => { setSource(null); setImageFiles([]); setImageSettings([]); setActiveImageIndex(0); setSameConversion(false); setSameSize(false); setPreviewUrl(""); setPreviewError(false); }} multiple={isImage} variant={isImage ? "image" : isPdfCompressor ? "pdf" : "video"} accept={isImage ? imageAccept : isPdfCompressor ? ".pdf,application/pdf" : "video/*,.mkv,.webm,.avi,.3gp"} label={isImage ? "Drop up to 5 images here" : isPdfCompressor ? "Drop a PDF here" : "Drop a video here"} hint={isImage ? "or click to browse · paste an image directly" : "or click to browse from your device"} required disabled={Boolean(uploadProgress)} />{isImage && imageFiles[0] && previewUrl && <div className="image-preview-card"><div className="preview-heading"><span>First image preview</span><small>Local only · not uploaded</small></div><div className="image-preview-frame">{previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${imageFiles[0].name}-preview`}><AlertTriangle size={18} /><span>This browser cannot preview this image format, but the file can still be processed.</span></DismissibleMessage> : <img src={previewUrl} alt={`Preview of ${imageFiles[0].name}`} onError={() => setPreviewError(true)} />}</div></div>}<div className="limit-row"><span>Maximum file size</span><strong>{isImage ? processingMode === "browser" ? "5 MB each · 5 per request" : "25 MB each · 5 per request" : isPdfCompressor ? processingMode === "browser" ? "10 MB · browser limit" : "200 MB" : "2 GB"}</strong></div></section>
     {isImage ? <ImageSettingsCard files={imageFiles} settings={imageSettings} activeIndex={activeImageIndex} sameConversion={sameConversion} onChange={updateImageSetting} onActiveIndexChange={setActiveImageIndex} sameSize={sameSize} method={method} capabilities={capabilities} processingMode={processingMode} imageMagickReady={imageMagickReady} sipsReady={sipsReady} onSameConversionChange={toggleSameConversion} onSameSizeChange={toggleSameSize} onMethodChange={setMethod} /> : isPdfCompressor ? <PdfCompressionSettingsCard source={source} profile={compressionProfile} customQuality={customQuality} removeColor={removeColor} customTargetMb={customTargetMb} customTargetUnit={customTargetUnit} estimate={compressionEstimate} onChange={setCompressionProfile} onCustomQualityChange={setCustomQuality} onRemoveColorChange={setRemoveColor} onCustomTargetChange={setCustomTargetMb} onCustomTargetUnitChange={setCustomTargetUnit} capabilities={capabilities} processingMode={processingMode} /> : <section className="tool-card settings-card"><div className="card-heading"><div><span className="card-index">02</span><h2>Reference video</h2></div><span className={matchingReferenceReady ? "optional-label" : "required-label"}>{matchingReferenceReady ? "Optional matching reference" : "Upload for missing metadata"}</span></div><p className="card-description">A healthy recording from the same device or app can rebuild missing MP4 metadata. For the best match, use the same resolution, frame rate, codec, and recording settings.</p><FileDropzone file={reference} onFile={setReference} onClear={() => setReference(null)} variant="video" accept="video/*,.mkv,.webm,.avi,.3gp" label="Drop a healthy reference video" hint={matchingReferenceReady ? "or continue without one" : "needed only when MP4 metadata is missing"} disabled={Boolean(uploadProgress)} /><div className="info-note"><Info size={16} /><span>{capabilities?.video?.untrunc ? (matchingReferenceReady ? "A configured matching reference will be tried when needed. You can upload your own healthy recording when you have one." : "Readable containers can often be repaired without a reference. Add a healthy recording from the same device or app when MP4 metadata is missing.") : "FFmpeg can repair readable containers. Missing MP4 metadata requires Untrunc and a matching healthy reference."}</span></div></section>}
       <section className="tool-card action-card"><div className="action-copy"><div className="action-icon"><Zap size={19} /></div><div><h2>Ready when you are</h2><p>{isImage ? "Your output will be created as a new file." : isPdfCompressor ? "The original PDF stays untouched; a smaller copy is created." : "The Local agent will try the safest recovery method first."}</p></div></div><button className="primary-button" onClick={submit} disabled={!canSubmit} data-analytics-cta={isImage ? "convert_image" : isPdfCompressor ? "compress_pdf" : "repair_video"} data-analytics-surface={tool}>{uploadProgress ? <><LoaderCircle className="spin" size={18} /> Uploading {uploadProgress}%</> : <><Sparkles size={18} /> {isImage ? "Convert image" : isPdfCompressor ? "Compress PDF" : "Repair video"}</>}</button></section>
@@ -1362,7 +1362,7 @@ function ImageSettingsCard({ files, settings, activeIndex, sameConversion, sameS
   </section>;
 }
 
-function BatchJobStatusCard({ jobs, tool, mode, onReset }) {
+function BatchJobStatusCard({ jobs, tool, onReset }) {
   const completed = jobs.filter((entry) => entry.status === "completed").length;
   const failed = jobs.filter((entry) => entry.status === "failed").length;
   const finished = completed + failed === jobs.length;
@@ -1378,7 +1378,7 @@ function BatchJobStatusCard({ jobs, tool, mode, onReset }) {
       return <article className={`batch-job-row ${done ? "complete" : itemFailed ? "failed" : ""}`} key={entry.id}>
         <div className="batch-job-row-status">{done ? <CheckCircle2 size={17} /> : itemFailed ? <AlertTriangle size={17} /> : <LoaderCircle className="spin" size={17} />}<span>{index + 1}</span></div>
         <div className="batch-job-row-copy"><strong title={entry.result?.filename || entry.message}>{entry.result?.filename || `Image ${index + 1}`}</strong><span>{done ? `${formatBytes(entry.result.bytes)} · ready` : itemFailed ? entry.error || "Conversion failed." : `${entry.stage || "Queued"} · ${progress}%`}</span></div>
-        {done && <BatchDownloadAction result={entry.result} tool={tool} mode={mode} />}
+        {done && <BatchDownloadAction result={entry.result} tool={tool} />}
       </article>;
     })}</div>
     <div className="job-actions"><button className="secondary-button" onClick={onReset}><RotateCcw size={17} /> {finished ? "Convert more images" : "Cancel batch"}</button></div>
@@ -1386,48 +1386,10 @@ function BatchJobStatusCard({ jobs, tool, mode, onReset }) {
   </section>;
 }
 
-async function downloadBrowserResult(url, filename) {
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) throw new Error("The converted image could not be downloaded.");
-  const blob = await response.blob();
-  const isMobile = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (isMobile && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
-    const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
-    if (navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: filename });
-      return;
-    }
-  }
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = objectUrl;
-  link.download = filename;
-  link.rel = "noopener";
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-}
-
-function BatchDownloadAction({ result, tool, mode }) {
+function BatchDownloadAction({ result, tool }) {
   const [filenameStemValue, setFilenameStemValue] = useState(() => filenameStem(result?.filename));
-  const [downloading, setDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState("");
   const filename = downloadFilename(filenameStemValue, result?.filename);
-  const download = async () => {
-    setDownloadError("");
-    setDownloading(true);
-    try {
-      await downloadBrowserResult(result.downloadUrl, filename);
-      pushAnalyticsEvent("result_downloaded", { tool, result_type: "image" });
-    } catch (error) {
-      if (error?.name !== "AbortError") setDownloadError(error?.message || "Download failed. Try again or use Share/Save from the browser.");
-    } finally {
-      setDownloading(false);
-    }
-  };
-  return <div className="batch-download-action"><ResultFilenameField originalFilename={result.filename} value={filenameStemValue} onChange={setFilenameStemValue} />{mode === "browser" ? <><button className="secondary-button" type="button" onClick={download} disabled={downloading}><Download size={16} /> {downloading ? "Preparing…" : "Download"}</button>{downloadError && <small className="batch-download-error" role="alert">{downloadError}</small>}</> : <a className="secondary-button" href={downloadUrlWithFilename(result.downloadUrl, filename)} download={filename} onClick={() => pushAnalyticsEvent("result_downloaded", { tool, result_type: "image" })}><Download size={16} /> Download</a>}</div>;
+  return <div className="batch-download-action"><ResultFilenameField originalFilename={result.filename} value={filenameStemValue} onChange={setFilenameStemValue} /><a className="secondary-button" href={downloadUrlWithFilename(result.downloadUrl, filename)} download={filename} onClick={() => pushAnalyticsEvent("result_downloaded", { tool, result_type: "image" })}><Download size={16} /> Download</a></div>;
 }
 
 function VideoRecoverySummary({ hasMatchingReference, hasUntrunc }) {
