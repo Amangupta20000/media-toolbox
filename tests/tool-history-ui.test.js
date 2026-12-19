@@ -42,7 +42,10 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(history, /className="history-pin-badge">Pinned/);
   assert.match(history, /const isPdfResult = tool === "pdf-editor"/);
   assert.match(history, /function pdfIframeUrl\(source\)/);
-  assert.match(history, /<iframe className="history-preview-pdf" src=\{`\$\{pdfIframeUrl\(previewUrl\)\}#toolbar=1&navpanes=0&view=FitH`\}/);
+  assert.match(history, /function pdfViewerUrl\(source\)/);
+  assert.match(history, /fetch\(pdfIframeUrl\(previewUrl\), \{ cache: "no-store", credentials: "include", signal: controller\.signal \}\)/);
+  assert.match(history, /URL\.createObjectURL\(pdfBlob\)/);
+  assert.match(history, /<iframe className="history-preview-pdf" src=\{pdfIframeSrc\}/);
   assert.match(history, /historyDate\(item\.createdAt \|\| item\.updatedAt\)/);
   assert.doesNotMatch(history, /durationFilter/);
   assert.doesNotMatch(history, /Any duration/);
@@ -58,4 +61,5 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(styles, /\.history-item\.is-pinned \{/);
   assert.match(styles, /\.history-pin-badge \{/);
   assert.match(styles, /\.history-preview-pdf \{ width: 100%; height: min\(68vh, 680px\)/);
+  assert.match(styles, /\.history-preview-body \.preview-loading \{ margin: 0; padding: 28px/);
 });

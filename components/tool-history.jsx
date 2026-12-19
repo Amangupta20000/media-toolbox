@@ -318,16 +318,65 @@ function pdfIframeUrl(source) {
   return `${base}${base.includes("?") ? "&" : "?"}preview=1${hash}`;
 }
 
+function pdfViewerUrl(source) {
+  const normalized = pdfIframeUrl(source);
+  if (!normalized) return "";
+  const separator = normalized.includes("#") ? "&" : "#";
+  return `${normalized}${separator}toolbar=1&navpanes=0&view=FitH`;
+}
+
 function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
   const result = item.result || {};
   const previewUrl = previewUrlFor(result);
   const [previewError, setPreviewError] = useState(false);
+  const [pdfIframeSrc, setPdfIframeSrc] = useState("");
+  const [pdfPreviewError, setPdfPreviewError] = useState("");
   const [portalRoot, setPortalRoot] = useState(null);
   const tool = item.tool;
   const isPdfResult = tool === "pdf-editor"
     || tool === "pdf-text-editor"
     || tool === "pdf-compressor"
     || (tool === "sign-images-pdfs" && /\.pdf$/i.test(result.filename || ""));
+
+  useEffect(() => {
+    if (!isPdfResult || !previewUrl) {
+      setPdfIframeSrc("");
+      setPdfPreviewError("");
+      return undefined;
+    }
+
+    const directUrl = pdfViewerUrl(previewUrl);
+    if (/^(blob:|data:)/i.test(previewUrl)) {
+      setPdfIframeSrc(directUrl);
+      setPdfPreviewError("");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    let objectUrl = "";
+    setPdfIframeSrc("");
+    setPdfPreviewError("");
+    fetch(pdfIframeUrl(previewUrl), { cache: "no-store", credentials: "include", signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`The saved PDF preview could not be loaded (HTTP ${response.status}).`);
+        return response.blob();
+      })
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
+        objectUrl = URL.createObjectURL(pdfBlob);
+        setPdfIframeSrc(pdfViewerUrl(objectUrl));
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setPdfPreviewError(error instanceof Error ? error.message : "The saved PDF preview could not be rendered.");
+      });
+
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [isPdfResult, previewUrl]);
 
   useEffect(() => {
     // Mount the preview outside the page shell so the sticky navigation cannot
@@ -362,7 +411,7 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
         {previewUrl && (tool === "video-repair" || tool === "video-compressor") && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-video-preview`}><AlertTriangle size={18} /><span>This video cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <video className="history-preview-video" controls autoPlay={false} preload="metadata" playsInline onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved video"}`}><source src={previewUrl} /></video>)}
         {previewUrl && tool === "audio-extractor" && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-audio-preview`}><AlertTriangle size={18} /><span>This audio cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <audio className="history-preview-audio" controls preload="metadata" onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved audio"}`}><source src={previewUrl} /></audio>)}
         {tool === "pdf-to-images" && <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-archive-preview`}><FileImage size={18} /><span>This result is a ZIP archive containing {result.pageCount || "the"} numbered page images. Download it to view the images.</span></DismissibleMessage>}
-        {previewUrl && isPdfResult && <iframe className="history-preview-pdf" src={`${pdfIframeUrl(previewUrl)}#toolbar=1&navpanes=0&view=FitH`} title={`Preview of ${result.filename || "saved PDF"}`} loading="eager" referrerPolicy="no-referrer" />}
+        {previewUrl && isPdfResult && (pdfPreviewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-pdf-preview`}><AlertTriangle size={18} /><span>{pdfPreviewError} Download the PDF to view it.</span></DismissibleMessage> : pdfIframeSrc ? <iframe className="history-preview-pdf" src={pdfIframeSrc} title={`Preview of ${result.filename || "saved PDF"}`} loading="eager" referrerPolicy="no-referrer" /> : <p className="preview-loading">Loading PDF preview…</p>)}
       </div>
       <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
       </div>

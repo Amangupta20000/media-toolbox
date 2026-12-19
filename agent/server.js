@@ -647,11 +647,11 @@ function resultPathFor(job) {
   return recoveredPath;
 }
 
-function streamResult(request, response, job, preview = false, onComplete = null, requestedFilename = "") {
+function streamResult(request, response, job, preview = false, onComplete = null, requestedFilename = "", corsOrigin = originFor(request)) {
   const result = rawResult(job);
   const resultPath = resultPathFor(job);
   if (!result || !resultPath || !fs.existsSync(resultPath)) {
-    json(response, 410, { error: "Result has expired" }, request, originFor(request));
+    json(response, 410, { error: "Result has expired" }, request, corsOrigin);
     return;
   }
   const fileSize = fs.statSync(resultPath).size;
@@ -681,9 +681,8 @@ function streamResult(request, response, job, preview = false, onComplete = null
     response.setHeader("Content-Range", `bytes ${start}-${end}/${fileSize}`);
   }
   const type = contentType(result.filename || resultPath);
-  const origin = originFor(request);
-  if (origin) {
-    response.setHeader("Access-Control-Allow-Origin", origin);
+  if (corsOrigin) {
+    response.setHeader("Access-Control-Allow-Origin", corsOrigin);
     response.setHeader("Vary", "Origin");
   }
   response.setHeader("Content-Type", type);
@@ -1112,11 +1111,11 @@ async function handle(request, response) {
       return streamResult(request, response, job, url.searchParams.get("preview") === "1", () => {
         const options = JSON.parse(job.options_json || "{}");
         if (options.retention !== "keep" && url.searchParams.get("preview") !== "1") cleanupJob(id).catch(() => undefined);
-      }, url.searchParams.get("filename") || "");
+      }, url.searchParams.get("filename") || "", origin);
     }
     if (action === "preview" && request.method === "GET") {
       if (path.extname(rawResult(job)?.filename || "").toLowerCase() === ".pdf") return renderPdfPage(request, response, job, Number(url.searchParams.get("page") || 1));
-      return streamResult(request, response, job, true);
+      return streamResult(request, response, job, true, null, "", origin);
     }
     if (!action && request.method === "DELETE") {
       await cleanupJob(id);
