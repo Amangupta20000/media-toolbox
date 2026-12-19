@@ -64,8 +64,10 @@
 .automation-flow-step-detail{min-width:0;color:#bbb8ad;line-height:1.45}.automation-flow-step-detail-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}.automation-flow-step-detail.expanded .automation-flow-step-detail-text{display:block;-webkit-line-clamp:unset}.automation-flow-detail-toggle{display:inline-block;margin-top:5px;padding:0;border:0;background:transparent;color:#d8b46f;font:inherit;font-size:11px;font-weight:750;cursor:pointer}.automation-flow-detail-toggle:hover,.automation-flow-detail-toggle:focus-visible{color:#f4efe4;text-decoration:underline;text-underline-offset:3px;outline:none}
 .automation-controls{grid-template-columns:repeat(5,minmax(0,1fr))}
 .automation-flow-controls{grid-template-columns:repeat(4,minmax(0,1fr))}
+.automation-android-device{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding:14px 16px;border:1px solid #6e6045;border-radius:11px;background:#171c19}.automation-android-device.hidden{display:none}.automation-android-device>div{display:grid;gap:4px;min-width:0}.automation-android-device strong{color:#f4efe4}.automation-android-device small{color:#bbb8ad;overflow-wrap:anywhere}.automation-android-device .button{flex:0 0 auto}
 .automation-visibility-toggle{justify-content:center}
 .automation-visibility-toggle>span:last-child{display:flex;align-items:center;gap:8px;color:#bbb8ad;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
 .automation-visibility-toggle input{width:auto;accent-color:#f1ff45}
 @media(max-width:820px){.automation-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.automation-flow-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.automation-flow-controls{grid-template-columns:1fr}}
+@media(max-width:680px){.automation-android-device{align-items:stretch;flex-direction:column}.automation-android-device .button{width:100%}}

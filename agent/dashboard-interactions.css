@@ -207,3 +207,136 @@ button:not(:disabled) { cursor: pointer; }
   border-color: #9ed6bd;
   color: #f4efe4;
 }
+
+/* Independent Google-style performance view for Page health. */
+.automation-web-vitals { min-width: 0; }
+.automation-web-vitals-profiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.automation-web-vital-profile {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #6e6045;
+  border-radius: 12px;
+  background: #1d211e;
+}
+.automation-web-vital-profile-heading,
+.automation-web-vital-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.automation-web-vital-profile-heading h4 { margin: 0; color: #f4efe4; font-size: 1.15rem; }
+.automation-web-vital-profile-heading span,
+.automation-web-vital small { color: #aaa59b; }
+.automation-web-vital { margin-top: 16px; }
+.automation-web-vital-heading strong { color: #d8b46f; letter-spacing: .08em; }
+.automation-web-vital-heading > span { font-weight: 700; }
+.automation-web-vital-heading .good { color: #9ed6bd; }
+.automation-web-vital-heading .needs-improvement { color: #d8b46f; }
+.automation-web-vital-heading .poor { color: #ff9f94; }
+.automation-web-vital-heading .unavailable { color: #aaa59b; }
+.automation-web-vital-track {
+  position: relative;
+  display: flex;
+  height: 10px;
+  margin: 8px 0 5px;
+  overflow: visible;
+  border-radius: 999px;
+  background: #28302b;
+}
+.automation-web-vital-track i { display: block; height: 100%; }
+.automation-web-vital-track .good { width: 50%; border-radius: 999px 0 0 999px; background: #9ed6bd; }
+.automation-web-vital-track .needs { width: 30%; background: #d8b46f; }
+.automation-web-vital-track .poor { width: 20%; border-radius: 0 999px 999px 0; background: #ff9f94; }
+.automation-web-vital-track b {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 18px;
+  border-radius: 2px;
+  background: #f4efe4;
+  box-shadow: 0 0 0 2px #101513;
+}
+.automation-web-vitals-table-wrap { min-width: 0; margin-top: 18px; overflow-x: auto; }
+.automation-web-vitals-table-wrap caption { padding: 0 0 10px; color: #aaa59b; text-align: left; }
+@media (max-width: 760px) { .automation-web-vitals-profiles { grid-template-columns: 1fr; } }
+
+/* Use one intentional Design 2 checkbox everywhere in the dashboard. The
+   native macOS/Electron checkbox varies by platform and reads like an old
+   browser control beside the warm automation widgets. */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  place-content: center;
+  border: 1.5px solid #6e6045;
+  border-radius: 6px;
+  background: #101513;
+  color: #25291f;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .08s ease;
+}
+
+input[type="checkbox"]::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) scale(0);
+  transition: transform .12s ease;
+}
+
+input[type="checkbox"]:checked {
+  border-color: #f1ff45;
+  background: #f1ff45;
+}
+
+input[type="checkbox"]:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+
+input[type="checkbox"]:hover {
+  border-color: #9ed6bd;
+  background: #25291f;
+}
+
+input[type="checkbox"]:checked:hover {
+  border-color: #f8ff83;
+  background: #f8ff83;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid #9ed6bd;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #9ed6bd22;
+}
+
+input[type="checkbox"]:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+input[type="checkbox"]:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.automation-flow-option input[type="checkbox"],
+.automation-issue input[type="checkbox"] {
+  margin-top: 1px;
+}
+
+.automation-visibility-toggle input[type="checkbox"],
+.automation-save-toggle input[type="checkbox"] {
+  flex-basis: 22px;
+  width: 22px;
+}

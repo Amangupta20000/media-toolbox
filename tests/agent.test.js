@@ -339,6 +339,7 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardRenderer, /sharedControls = document\.querySelector\("\.automation-controls"\)/);
   assert.match(dashboardRenderer, /sharedControls\?\.classList\.toggle\("hidden", showingFlows\)/);
   assert.match(dashboardRenderer, /flow-step/);
+  assert.match(dashboardRenderer, /value\.phase === "flow-complete"\) automationReport = value\.report/);
   assert.match(dashboardRenderer, /automation-flow-status-tabs/);
   assert.match(dashboardRenderer, /automation-flow-target-tabs/);
   assert.match(dashboardRenderer, /data-flow-target/);
@@ -346,8 +347,8 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardRenderer, /automation-copy-flow/);
   assert.match(dashboardRenderer, /automation-copy-flows/);
   assert.match(dashboardRenderer, /Copy visible JSON/);
-assert.match(dashboardRenderer, /automationFlowStatus === "all" \? flow :/);
-assert.match(dashboardRenderer, /filter\(\(step\) => step\.status === automationFlowStatus\)/);
+assert.match(dashboardRenderer, /if \(automationFlowStatus === "all"\) return flow;/);
+assert.match(dashboardRenderer, /step\.status === "warning" \|\| \(step\.warnings \|\| \[\]\)\.length > 0/);
   assert.match(dashboardRenderer, /Page health preflight/);
   assert.match(dashboardPreload, /getPageFlowCatalog/);
   assert.match(electronMain, /agent:get-page-flow-catalog/);
@@ -2040,6 +2041,23 @@ test("agent saves a custom PDF-editor name in Results history", async () => {
   const recoveredDownload = await fetch(recovered.result.downloadUrl, { headers: { Origin: "http://localhost:3000" } });
   assert.equal(recoveredDownload.status, 200);
   assert.equal((await recoveredDownload.arrayBuffer()).byteLength > 0, true);
+  const pdfViewerOrigin = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai";
+  const previewPreflight = await fetch(recovered.result.previewUrl, {
+    method: "OPTIONS",
+    headers: {
+      Origin: pdfViewerOrigin,
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "range",
+    },
+  });
+  assert.equal(previewPreflight.status, 204);
+  assert.equal(previewPreflight.headers.get("access-control-allow-origin"), pdfViewerOrigin);
+  const pdfPreview = await fetch(recovered.result.previewUrl, { headers: { Origin: pdfViewerOrigin } });
+  assert.equal(pdfPreview.status, 200);
+  assert.equal(pdfPreview.headers.get("content-type"), "application/pdf");
+  assert.match(pdfPreview.headers.get("content-disposition") || "", /^inline;/);
+  assert.equal(pdfPreview.headers.get("access-control-allow-origin"), pdfViewerOrigin);
+  assert.equal((await pdfPreview.arrayBuffer()).byteLength > 0, true);
 
   const deleted = await fetch(url(`/v1/history/${createdJob.jobId}`), { method: "DELETE", headers: { Authorization: `Bearer ${sessionToken}`, Origin: "http://localhost:3000" } });
   assert.equal(deleted.status, 200);

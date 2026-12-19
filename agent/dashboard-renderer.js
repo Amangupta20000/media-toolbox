@@ -29,6 +29,7 @@
   let pageFlowPath = "";
   let pageFlowTarget = "production";
   let pageFlowMode = "browser";
+  let androidDeviceState = { connected: false, platform: "android", message: "No Android Studio device connected." };
   let selectedPageFlowIds = new Set();
   let automationFlowStatus = "all";
   let automationFlowTarget = "";
@@ -162,6 +163,24 @@
     panel.querySelector("i").style.width = `${total ? Math.min(100, Math.round((current / total) * 100)) : 0}%`;
   }
 
+  function renderAndroidDeviceState(state = {}) {
+    const nextState = state || { connected: false, platform: "android" };
+    androidDeviceState = nextState;
+    const panel = el("automation-android-device");
+    const status = el("android-device-status");
+    const details = el("android-device-details");
+    const button = el("connect-android-device");
+    if (!panel || !status || !details || !button) return;
+    const mobile = pageFlowMode === "mobile-browser";
+    panel.classList.toggle("hidden", !mobile);
+    status.textContent = nextState.connected ? "Android device connected" : "Android device not connected";
+    details.textContent = nextState.connected
+      ? `${nextState.model || "Android emulator"}${nextState.serial ? ` · ${nextState.serial}` : ""}. Mobile browser flows will run on this device.`
+      : (nextState.message || "Connect the first available Android Studio emulator before running mobile flows.");
+    button.disabled = Boolean(nextState.connecting) || Boolean(nextState.connected);
+    button.textContent = nextState.connected ? "Device connected" : nextState.connecting ? "Connecting…" : "Connect Android device";
+  }
+
   function renderAutomationAccess(state = {}) {
     const isAdmin = state.authorization?.mode === "admin";
     const tabs = el("dashboard-tabs");
@@ -169,6 +188,7 @@
     tabs.classList.toggle("hidden", !isAdmin);
     if (!isAdmin) setAutomationTab(false);
     else setAutomationTab(automationTabActive);
+    if (isAdmin) refreshAndroidDeviceState();
     if (!isAdmin && automationRunning) {
       automationRunning = false;
       api.cancelPageAutomation?.().catch(() => {});
@@ -181,7 +201,10 @@
     if (value?.report?.runKind === "flows" || String(value?.phase || "").startsWith("flow") || value?.phase === "mode-warning") {
       renderPageFlowProgress(value);
       if (value?.report) {
-        automationReport = value.report;
+        // A flow-step event is a live snapshot, not the authoritative result.
+        // Keep rendering it so completed steps remain visible, but only promote
+        // the report after the runner emits the matching flow-complete event.
+        if (value.phase === "flow-complete") automationReport = value.report;
         renderAutomationReport(value.report);
       }
       return;
@@ -204,6 +227,30 @@
     const entries = Object.entries(values || {});
     const max = Math.max(1, ...entries.map(([, count]) => Number(count) || 0));
     return entries.map(([label, count]) => `<div class="automation-bar-row"><span>${escapeHtml(label)}</span><div class="automation-bar ${type === "category" ? "warning" : label === "4xx" || label === "5xx" ? "failed" : ""}"><i style="width:${Math.round(((Number(count) || 0) / max) * 100)}%"></i></div><strong>${Number(count) || 0}</strong></div>`).join("");
+  }
+
+  function formatAutomationVital(metric, key) {
+    const value = Number(metric?.[key]);
+    if (!Number.isFinite(value)) return "—";
+    return key === "cls" ? value.toFixed(3) : `${Math.round(value)} ms`;
+  }
+
+  function renderAutomationVitalMetric(metric = {}, key) {
+    const thresholds = { lcpMs: [2500, 4000], cls: [0.1, 0.25], pltMs: [2500, 4000] }[key];
+    const value = Number(metric?.[key]);
+    const max = thresholds[1] * 1.5;
+    const marker = Number.isFinite(value) ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+    const label = key === "lcpMs" ? "LCP" : key === "pltMs" ? "PLT" : "CLS";
+    const rating = metric?.[`${key}Rating`] || (Number.isFinite(value) ? value <= thresholds[0] ? "good" : value <= thresholds[1] ? "needs-improvement" : "poor" : "unavailable");
+    return `<div class="automation-web-vital"><div class="automation-web-vital-heading"><strong>${label}</strong><span class="${rating}">${escapeHtml(formatAutomationVital(metric, key))}</span></div><div class="automation-web-vital-track" role="img" aria-label="${label} ${escapeHtml(formatAutomationVital(metric, key))}"><i class="good"></i><i class="needs"></i><i class="poor"></i><b style="left:${marker}%"></b></div><small>Good ≤ ${key === "cls" ? thresholds[0].toFixed(2) : `${thresholds[0]} ms`} · Needs improvement ≤ ${key === "cls" ? thresholds[1].toFixed(2) : `${thresholds[1]} ms`}</small></div>`;
+  }
+
+  function renderAutomationWebVitals(webVitals = {}) {
+    const pages = Array.isArray(webVitals.pages) ? webVitals.pages : [];
+    const averages = webVitals.averages || {};
+    const profileCard = (profile) => `<article class="automation-web-vital-profile"><div class="automation-web-vital-profile-heading"><h4>${profile[0].toUpperCase() + profile.slice(1)}</h4><span>Site average</span></div>${["lcpMs", "cls", "pltMs"].map((key) => renderAutomationVitalMetric(averages[profile] || {}, key)).join("")}</article>`;
+    const pageRows = pages.map((page) => `<tr><td>${escapeHtml(page.targetId || "target")}</td><td>${escapeHtml(page.path || "")}</td><td>${escapeHtml(formatAutomationVital(page.desktop, "lcpMs"))} · ${escapeHtml(formatAutomationVital(page.desktop, "cls"))} · ${escapeHtml(formatAutomationVital(page.desktop, "pltMs"))}</td><td>${escapeHtml(formatAutomationVital(page.mobile, "lcpMs"))} · ${escapeHtml(formatAutomationVital(page.mobile, "cls"))} · ${escapeHtml(formatAutomationVital(page.mobile, "pltMs"))}</td></tr>`).join("");
+    return `<section class="automation-chart automation-web-vitals"><div class="automation-route-details-heading"><div><h3>Web Vitals and performance</h3><p class="panel-description">Independent desktop and mobile measurements using Google-style good, needs-improvement, and poor thresholds.</p></div></div><div class="automation-web-vitals-profiles">${profileCard("desktop")}${profileCard("mobile")}</div><div class="automation-web-vitals-table-wrap"><table class="automation-route-table"><caption>Per-page measurements · LCP / CLS / PLT</caption><thead><tr><th>Target</th><th>Page</th><th>Desktop</th><th>Mobile</th></tr></thead><tbody>${pageRows || '<tr><td colspan="4" class="automation-route-empty">Performance measurements will appear as page checks finish.</td></tr>'}</tbody></table></div></section>`;
   }
 
   function getAutomationRouteEntries(report) {
@@ -376,17 +423,29 @@
     });
     const visibleFlowEntries = automationFlowStatus === "all" ? targetFlowEntries : targetFlowEntries.filter(({ flow }) => flow.status === automationFlowStatus);
     const flowPayloads = [];
-    const flowForActiveStatus = (flow) => automationFlowStatus === "all" ? flow : {
-      ...flow,
-      steps: (flow.steps || []).filter((step) => step.status === automationFlowStatus),
-      errors: automationFlowStatus === "failed" ? [...(flow.errors || [])] : [],
-      warnings: automationFlowStatus === "warning" ? [...(flow.warnings || [])] : [],
+    const flowForActiveStatus = (flow) => {
+      if (automationFlowStatus === "all") return flow;
+      const matchesStatus = (step) => automationFlowStatus === "warning"
+        ? step.status !== "skipped" && (step.status === "warning" || (step.warnings || []).length > 0)
+        : automationFlowStatus === "failed"
+          ? step.status === "failed" || (step.errors || []).length > 0
+          : step.status === automationFlowStatus;
+      const steps = (flow.steps || []).filter(matchesStatus).map((step) => ({
+        ...step,
+        status: automationFlowStatus === "warning" && step.status !== "failed" && step.status !== "skipped" ? "warning" : step.status,
+      }));
+      return {
+        ...flow,
+        steps,
+        errors: automationFlowStatus === "failed" ? [...(flow.errors || [])] : [],
+        warnings: automationFlowStatus === "warning" ? [...(flow.warnings || [])] : [],
+      };
     };
     const targetFlows = visibleFlowEntries.map(({ item, flow }) => {
         const displayFlow = flowForActiveStatus(flow);
         const flowIndex = flowPayloads.push({ target: { id: item.id || null, baseUrl: item.baseUrl || null }, flow: displayFlow }) - 1;
         const flowStepDetails = (step) => {
-          const details = [...(step.errors || []), ...(step.warnings || [])].map((issue) => issue.message).join(" · ") || "No issues";
+          const details = [...(step.errors || []), ...(step.warnings || [])].map((issue) => issue.message).join(" · ") || step.skipReason || "No issues";
           const collapsible = details.length > 120 || details.split(/\r?\n/).length > 2;
           return `<div class="automation-flow-step-detail${collapsible ? " is-collapsed" : ""}"><span class="automation-flow-step-detail-text">${escapeHtml(details)}</span>${collapsible ? '<button class="automation-flow-detail-toggle" type="button" aria-expanded="false">Read more</button>' : ""}</div>`;
         };
@@ -454,7 +513,7 @@
       });
       return `<tr><td>${escapeHtml(item.id || item.baseUrl || "target")}</td><td>${targetSummary.total}</td><td>${targetSummary.passed}</td><td>${targetSummary.failed}</td><td>${targetSummary.warnings}</td><td>${targetSummary.cleanupFailures}</td></tr>`;
     }).join("");
-    target.innerHTML = `<div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-chart-grid"><section class="automation-chart"><h3>HTTP status buckets</h3>${renderAutomationBars(summary.statusBuckets, "status") || "<p class=\"empty\">No HTTP responses recorded.</p>"}</section><section class="automation-chart"><h3>Runtime and issue categories</h3>${renderAutomationBars(summary.categories, "category") || "<p class=\"empty\">No runtime issues recorded.</p>"}</section></div><section class="automation-chart"><h3>Production versus local</h3><div class="automation-table-wrap"><table class="automation-route-table automation-summary-table"><thead><tr><th>Target</th><th>Total</th><th>Passed</th><th>Failed</th><th>Warnings</th><th>Cleanup failures</th></tr></thead><tbody>${targetRows || '<tr><td colspan="6">No target results.</td></tr>'}</tbody></table></div></section><section class="automation-chart automation-route-details-panel"><div class="automation-route-details-heading"><h3>Route details${automationRunning ? " · live results" : ""}</h3><button id="automation-route-details-toggle" class="automation-route-details-toggle" type="button" aria-controls="automation-route-details" aria-expanded="${automationRouteDetailsExpanded}"><span data-route-details-toggle-label>${automationRouteDetailsExpanded ? "Hide details" : "Show details"}</span><span data-route-details-toggle-icon aria-hidden="true">${automationRouteDetailsExpanded ? "⌃" : "⌄"}</span></button></div><div id="automation-route-details"></div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as checks finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}${report.resolvedIssueCount ? ` · ${report.resolvedIssueCount} issue(s) resolved automatically` : ""}</p>`;
+    target.innerHTML = `<div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-chart-grid"><section class="automation-chart"><h3>HTTP status buckets</h3>${renderAutomationBars(summary.statusBuckets, "status") || "<p class=\"empty\">No HTTP responses recorded.</p>"}</section><section class="automation-chart"><h3>Runtime and issue categories</h3>${renderAutomationBars(summary.categories, "category") || "<p class=\"empty\">No runtime issues recorded.</p>"}</section></div><section class="automation-chart"><h3>Production versus local</h3><div class="automation-table-wrap"><table class="automation-route-table automation-summary-table"><thead><tr><th>Target</th><th>Total</th><th>Passed</th><th>Failed</th><th>Warnings</th><th>Cleanup failures</th></tr></thead><tbody>${targetRows || '<tr><td colspan="6">No target results.</td></tr>'}</tbody></table></div></section>${renderAutomationWebVitals(report.webVitals)}<section class="automation-chart automation-route-details-panel"><div class="automation-route-details-heading"><h3>Route details${automationRunning ? " · live results" : ""}</h3><button id="automation-route-details-toggle" class="automation-route-details-toggle" type="button" aria-controls="automation-route-details" aria-expanded="${automationRouteDetailsExpanded}"><span data-route-details-toggle-label>${automationRouteDetailsExpanded ? "Hide details" : "Show details"}</span><span data-route-details-toggle-icon aria-hidden="true">${automationRouteDetailsExpanded ? "⌃" : "⌄"}</span></button></div><div id="automation-route-details"></div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as checks finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}${report.resolvedIssueCount ? ` · ${report.resolvedIssueCount} issue(s) resolved automatically` : ""}</p>`;
     bindAutomationRouteDetailsToggle(report);
   }
 
@@ -572,6 +631,11 @@
     } catch (error) {
       if (currentState?.authorization?.mode === "admin") showNotice(error.message || "The saved automation state could not be loaded.");
     }
+  }
+
+  async function refreshAndroidDeviceState() {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.getAndroidDeviceState !== "function") return;
+    try { renderAndroidDeviceState(await api.getAndroidDeviceState()); } catch (error) { renderAndroidDeviceState({ connected: false, platform: "android", message: error.message || "Android device state is unavailable." }); }
   }
 
   brand?.addEventListener("click", (event) => {
@@ -1419,6 +1483,21 @@
   el("page-flow-mode")?.addEventListener("change", (event) => {
     pageFlowMode = event.currentTarget.value;
     renderPageFlowList();
+    renderAndroidDeviceState(androidDeviceState);
+  });
+  el("connect-android-device")?.addEventListener("click", async () => {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.connectAndroidDevice !== "function") return;
+    const button = el("connect-android-device");
+    button.disabled = true;
+    renderAndroidDeviceState({ ...androidDeviceState, connecting: true, message: "Opening Android Studio and finding the first available device…" });
+    try {
+      const state = await api.connectAndroidDevice();
+      renderAndroidDeviceState(state);
+      showNotice(`Connected to ${state.model || state.serial || "the Android device"}.`);
+    } catch (error) {
+      renderAndroidDeviceState({ connected: false, platform: "android", message: error.message || "The Android device could not be connected." });
+      showNotice(error.message || "The Android device could not be connected.");
+    }
   });
   el("select-all-page-flows")?.addEventListener("click", () => {
     const page = selectedPageFlowPage();
@@ -1504,6 +1583,10 @@
     const page = selectedPageFlowPage();
     const flowIds = [...selectedPageFlowIds];
     if (!page || !flowIds.length) { showNotice("Choose at least one page flow."); return; }
+    if (pageFlowMode === "mobile-browser" && !androidDeviceState.connected) {
+      showNotice("Connect an Android Studio device before running mobile flows.");
+      return;
+    }
     const button = el("start-page-flow-automation");
     const cancel = el("cancel-page-flow-automation");
     automationRunning = true;
@@ -1523,6 +1606,7 @@
         pagePath: page.path,
         flowIds,
         processingMode: pageFlowMode,
+        androidDeviceSerial: androidDeviceState.serial || "",
         targetMode: pageFlowTarget,
         localUrl: el("automation-local-url").value,
         username: el("automation-username").value,
@@ -1717,6 +1801,7 @@
   refresh();
   if (api.onUpdateState) api.onUpdateState(renderUpdate);
   if (api.onPageAutomationProgress) api.onPageAutomationProgress(renderAutomationProgress);
+  refreshAndroidDeviceState();
   refreshUpdateState();
   setInterval(async () => { if (currentState?.authorization?.mode !== "admin") await refresh(); }, 1000);
   setInterval(refreshLicenseServer, 5000);

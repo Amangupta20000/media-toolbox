@@ -73,7 +73,7 @@ const API_CHECKS = [
   { path: "/api/license/v1/health", method: "GET", expected: [200, 502, 503, 504], unavailableWarning: true },
 ];
 
-const PAGE_FLOW_MODES = Object.freeze(["browser", "local-connected", "local-disconnected"]);
+const PAGE_FLOW_MODES = Object.freeze(["browser", "mobile-browser", "local-connected", "local-disconnected"]);
 const PAGE_FLOW_PAGES = Object.freeze([
   { path: "/pdf-editor", label: "PDF editor", expectedText: ["Start a PDF project", "Processing location"] },
   { path: "/pdf-text-editor", label: "PDF text editor", expectedText: ["PDF text editor", "Processing location"] },
@@ -88,14 +88,177 @@ const PAGE_FLOW_PAGES = Object.freeze([
   { path: "/mock-api", label: "Mock API", expectedText: ["Mock API"] },
 ]);
 
-const PAGE_FLOW_CATALOG = Object.freeze(PAGE_FLOW_PAGES.map((page) => ({
-  ...page,
-  flows: [{
+const PDF_EDITOR_FLOW_DEFINITIONS = Object.freeze([
+  {
+    id: "pdf-editor-smoke",
+    label: "PDF editor smoke check",
+    description: "Open the page, verify the application is usable, and check its visible mode state.",
+    journey: "smoke",
+    modes: PAGE_FLOW_MODES,
+  },
+  {
+    id: "pdf-editor-blank-page-export",
+    label: "Blank page export",
+    description: "Create a blank page and export a valid PDF.",
+    journey: "blank-page-export",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-editor", name: "Open PDF editor" },
+      { id: "start-blank-page", name: "Start with a blank page", browser: true },
+      { id: "verify-one-page", name: "Verify one page exists", browser: true },
+      { id: "export-pdf", name: "Export the PDF", browser: true },
+      { id: "verify-export", name: "Verify the generated PDF", browser: true },
+    ],
+  },
+  {
+    id: "pdf-editor-upload-export",
+    label: "Upload PDF and export",
+    description: "Upload a deterministic PDF fixture through the real file input and export it.",
+    journey: "upload-export",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-editor", name: "Open PDF editor" },
+      { id: "upload-pdf", name: "Upload the PDF fixture", browser: true },
+      { id: "verify-imported-pages", name: "Verify imported pages", browser: true },
+      { id: "export-pdf", name: "Export the PDF", browser: true },
+      { id: "verify-export", name: "Verify the generated PDF", browser: true },
+    ],
+  },
+  {
+    id: "pdf-editor-page-operations",
+    label: "Page operations",
+    description: "Add, reorder, rotate, remove, and export PDF pages.",
+    journey: "page-operations",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-editor", name: "Open PDF editor" },
+      { id: "upload-pdf", name: "Upload the PDF fixture", browser: true },
+      { id: "add-page", name: "Add a blank page", browser: true },
+      { id: "reorder-pages", name: "Reorder pages", browser: true },
+      { id: "rotate-page", name: "Rotate a page", browser: true },
+      { id: "remove-page", name: "Remove a page", browser: true },
+      { id: "verify-page-operations", name: "Verify final page order and count", browser: true },
+      { id: "export-pdf", name: "Export the result", browser: true },
+      { id: "verify-export", name: "Verify the generated PDF", browser: true },
+    ],
+  },
+  {
+    id: "pdf-editor-image-text-export",
+    label: "Image and text editing",
+    description: "Place an image and editable text on a page, then export the result.",
+    journey: "image-text-export",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-editor", name: "Open PDF editor" },
+      { id: "start-blank-page", name: "Start with a blank page", browser: true },
+      { id: "add-image", name: "Add the PNG fixture", browser: true },
+      { id: "add-text", name: "Add a text box", localOnly: true },
+      { id: "verify-objects", name: "Verify image and text objects", browser: true },
+      { id: "export-pdf", name: "Export the result", browser: true },
+      { id: "verify-export", name: "Verify the generated PDF", browser: true },
+    ],
+  },
+  {
+    id: "pdf-editor-save-reopen",
+    label: "Save and reopen",
+    description: "Save an edited PDF to Local agent history and reopen its editable objects.",
+    journey: "save-reopen",
+    modes: ["local-connected"],
+    steps: [
+      { id: "open-editor", name: "Open PDF editor", localOnly: true },
+      { id: "start-blank-page", name: "Start with a blank page", localOnly: true },
+      { id: "add-image", name: "Add the PNG fixture", localOnly: true },
+      { id: "add-text", name: "Add a text box", localOnly: true },
+      { id: "save-history", name: "Save to Local agent history", localOnly: true },
+      { id: "reopen-history", name: "Reopen the saved result", localOnly: true },
+      { id: "verify-editable-objects", name: "Verify objects remain editable", localOnly: true },
+    ],
+  },
+  {
+    id: "pdf-editor-copy-paste",
+    label: "Copy and paste objects",
+    description: "Copy image and text objects to another page and verify the duplicated objects.",
+    journey: "copy-paste",
+    modes: ["local-connected"],
+    steps: [
+      { id: "open-editor", name: "Open PDF editor", localOnly: true },
+      { id: "start-blank-page", name: "Start with a blank page", localOnly: true },
+      { id: "add-page", name: "Add a second page", localOnly: true },
+      { id: "add-image", name: "Add the PNG fixture", localOnly: true },
+      { id: "add-text", name: "Add a text box", localOnly: true },
+      { id: "copy-image", name: "Copy the image object", localOnly: true },
+      { id: "copy-text", name: "Copy the text object", localOnly: true },
+      { id: "paste-objects", name: "Paste objects on the other page", localOnly: true },
+      { id: "verify-objects", name: "Verify duplicated objects and ownership", localOnly: true },
+      { id: "export-pdf", name: "Export the result", localOnly: true },
+      { id: "verify-export", name: "Verify the generated PDF", localOnly: true },
+    ],
+  },
+  {
+    id: "pdf-editor-history-preview",
+    label: "History preview and actions",
+    description: "Save a temporary PDF, inspect its History preview, and verify the available history actions.",
+    journey: "history-preview",
+    modes: ["local-connected"],
+    steps: [
+      { id: "open-editor", name: "Open PDF editor", localOnly: true },
+      { id: "start-blank-page", name: "Start with a blank page", localOnly: true },
+      { id: "save-history", name: "Save to Local agent history", localOnly: true },
+      { id: "open-history", name: "Open History", localOnly: true },
+      { id: "view-history-preview", name: "View the saved PDF preview", localOnly: true },
+      { id: "verify-history-preview", name: "Verify the PDF preview", localOnly: true },
+      { id: "check-history-actions", name: "Check History actions", localOnly: true },
+    ],
+  },
+]);
+
+// These are the pages that render an advertisement slot in their normal
+// initial state. Keep this list explicit so pages without an ad placement
+// (for example the signature tool) do not report a false ad-rendering failure.
+const AD_FLOW_PAGE_PATHS = new Set([
+  "/pdf-editor",
+  "/pdf-text-editor",
+  "/pdf-compressor",
+  "/pdf-to-images",
+  "/image-converter",
+  "/svg-to-png",
+  "/video-repair",
+  "/video-compressor",
+  "/audio-extractor",
+  "/mock-api",
+]);
+
+function adRenderingFlowDefinition(page) {
+  return {
+    id: `${page.path.slice(1).replace(/[^a-z0-9]+/gi, "-")}-ad-rendering`,
+    label: "Advertisement rendering",
+    description: "Verify the ad provider receives a document and renders a creative in the page ad slots.",
+    journey: "ad-rendering",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-page", name: "Open page" },
+      { id: "load-ad-slots", name: "Load advertisement slots", browser: true },
+      { id: "verify-ad-documents", name: "Verify ad documents and creatives", browser: true },
+    ],
+  };
+}
+
+function smokeFlowDefinition(page) {
+  return {
     id: `${page.path.slice(1).replace(/[^a-z0-9]+/gi, "-")}-smoke`,
     label: `${page.label} smoke check`,
     description: "Open the page, verify the application is usable, and check its visible mode state.",
+    journey: "smoke",
     modes: PAGE_FLOW_MODES,
-  }],
+  };
+}
+
+const PAGE_FLOW_CATALOG = Object.freeze(PAGE_FLOW_PAGES.map((page) => ({
+  ...page,
+  flows: [
+    ...(page.path === "/pdf-editor" ? PDF_EDITOR_FLOW_DEFINITIONS : [smokeFlowDefinition(page)]),
+    ...(AD_FLOW_PAGE_PATHS.has(page.path) ? [adRenderingFlowDefinition(page)] : []),
+  ],
 })));
 
 const PAGE_FLOW_API_CHECKS = Object.freeze({
@@ -109,6 +272,104 @@ const PAGE_FLOW_API_CHECKS = Object.freeze({
 
 function pageFlowCatalogEntry(pagePath) {
   return PAGE_FLOW_CATALOG.find((page) => page.path === String(pagePath || "")) || null;
+}
+
+function sameOriginResource(resourceUrl, pageUrl) {
+  try {
+    return new URL(resourceUrl).origin === new URL(pageUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
+function filterNonBlockingResourceWarnings(resourceErrors, { pageIsUsable = false, pageUrl = "", fontsReady = false, pdfWorkerReady = false } = {}) {
+  return (resourceErrors || []).filter((warning) => {
+    const message = warning?.message || "";
+    const resourceUrl = warning?.url || "";
+    const fontCacheMiss = fontsReady
+      && /ERR_CACHE_MISS/i.test(message)
+      && /\.ttf(?:[?#]|$)/i.test(resourceUrl || message);
+    const abortedSameOriginAppCss = pageIsUsable
+      && warning?.category === "resource"
+      && /ERR_ABORTED/i.test(message)
+      && /(?:^|\/)app\.css(?:[?#]|$)/i.test(resourceUrl)
+      && sameOriginResource(resourceUrl, pageUrl);
+    // Ad and analytics requests are intentionally cancellable. Their aborted
+    // requests must not make an otherwise usable page flow warning-only.
+    const abortedExternalResource = pageIsUsable
+      && warning?.category === "resource"
+      && /ERR_ABORTED/i.test(message)
+      && resourceUrl
+      && !sameOriginResource(resourceUrl, pageUrl);
+    const verifiedPdfWorkerFailure = pdfWorkerReady
+      && pageIsUsable
+      && warning?.category === "resource"
+      && /ERR_(?:FAILED|ABORTED)/i.test(message)
+      && sameOriginResource(resourceUrl, pageUrl)
+      && (() => {
+        try { return new URL(resourceUrl).pathname === "/api/pdf/worker"; } catch { return false; }
+      })();
+    return !fontCacheMiss && !abortedSameOriginAppCss && !abortedExternalResource && !verifiedPdfWorkerFailure;
+  }).map(({ category, url: resourceUrl, message }) => ({ category, url: resourceUrl, message }));
+}
+
+function buildAutomationPdfFixture() {
+  const contentStream = (text) => {
+    const body = `BT /F1 24 Tf 72 700 Td (${text}) Tj ET\n`;
+    return `<< /Length ${Buffer.byteLength(body, "binary")} >>\nstream\n${body}endstream`;
+  };
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    contentStream("Automation fixture"),
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
+    contentStream("Second fixture page"),
+  ];
+  let output = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(Buffer.byteLength(output, "binary"));
+    output += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(output, "binary");
+  output += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let index = 1; index <= objects.length; index += 1) output += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
+  output += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return Buffer.from(output, "binary").toString("base64");
+}
+
+const AUTOMATION_PDF_FIXTURE_BASE64 = buildAutomationPdfFixture();
+const AUTOMATION_PNG_FIXTURE_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+function awaitableInspectScript() {
+  return `(()=>{
+    const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+    const pages=[...document.querySelectorAll(".pdf-page-thumbnail")].filter(visible);
+    const previews=[...document.querySelectorAll(".pdf-preview-page")].filter(visible);
+    const images=[...document.querySelectorAll(".pdf-image-overlay")].filter(visible);
+    const texts=[...document.querySelectorAll(".pdf-text-box-overlay")].filter(visible);
+    const textboxes=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')].filter(visible);
+    return {pageCount:pages.length||previews.length,imageCount:images.length,textCount:Math.max(texts.length,textboxes.length),pageLabels:pages.map((node)=>node.getAttribute("aria-label")||"")};
+  })()`;
+}
+
+function adSlotInspectionScript() {
+  return `(()=>{
+    const slots=[...document.querySelectorAll('aside[aria-label="Advertisement"][data-ad-type]')];
+    const visible=(node)=>{if(!node)return false;const view=node.ownerDocument?.defaultView||window;const style=view.getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+    const inspect=(slot)=>{
+      const frame=slot.querySelector("iframe.adsterra-native-ad-frame, iframe.adsterra-standard-ad-frame");
+      let frameDocument=null;
+      try{frameDocument=frame?.contentDocument||null;}catch{frameDocument=null;}
+      const body=frameDocument?.body||null;
+      const providerNodes=body?[...body.querySelectorAll("iframe,img,object,embed,a[href],canvas,svg,video")].filter(visible):[];
+      const text=String(body?.innerText||"").trim();
+      return {type:slot.getAttribute("data-ad-type")||"unknown",state:slot.getAttribute("data-ad-state")||"unknown",visible:visible(slot),hasFrame:Boolean(frame),hasDocument:Boolean(frameDocument?.body),providerDocumentReceived:Boolean(body&&(text.length>3||providerNodes.length>0)),providerNodeCount:providerNodes.length,textLength:text.length};
+    };
+    return {ok:true,slots:slots.map(inspect),slotCount:slots.length};
+  })()`;
 }
 
 function flowIssueFingerprint(issue) {
@@ -185,6 +446,85 @@ function statusGroup(status) {
 
 function installerDownloadForRoute(route) {
   return INSTALLER_DOWNLOAD_ROUTES[String(route || "")] || null;
+}
+
+const WEB_VITAL_PROFILES = Object.freeze(["desktop", "mobile"]);
+const WEB_VITAL_THRESHOLDS = Object.freeze({
+  lcpMs: Object.freeze({ good: 2500, needsImprovement: 4000 }),
+  cls: Object.freeze({ good: 0.1, needsImprovement: 0.25 }),
+  pltMs: Object.freeze({ good: 2500, needsImprovement: 4000 }),
+});
+
+function isWebVitalsPageRoute(route) {
+  const value = String(route || "");
+  return !installerDownloadForRoute(value) && !/^\/(?:sitemap\.xml|robots\.txt)$/.test(value);
+}
+
+function createWebVitalsReport() {
+  return { profiles: [...WEB_VITAL_PROFILES], pages: [], averages: {}, targetAverages: [] };
+}
+
+function webVitalRating(metric, value) {
+  if (!Number.isFinite(Number(value))) return "unavailable";
+  const threshold = WEB_VITAL_THRESHOLDS[metric];
+  if (!threshold) return "unavailable";
+  if (Number(value) <= threshold.good) return "good";
+  if (Number(value) <= threshold.needsImprovement) return "needs-improvement";
+  return "poor";
+}
+
+function averageMetric(metrics, key) {
+  const values = metrics.map((metric) => Number(metric?.[key])).filter(Number.isFinite);
+  return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
+}
+
+function formatWebVitalMetrics(metrics = {}) {
+  const result = {
+    lcpMs: Number.isFinite(Number(metrics.lcpMs)) ? Number(metrics.lcpMs) : null,
+    cls: Number.isFinite(Number(metrics.cls)) ? Number(metrics.cls) : null,
+    pltMs: Number.isFinite(Number(metrics.pltMs)) ? Number(metrics.pltMs) : null,
+    status: metrics.status || "measured",
+    durationMs: Number(metrics.durationMs) || 0,
+    errors: Array.isArray(metrics.errors) ? metrics.errors : [],
+    warnings: Array.isArray(metrics.warnings) ? metrics.warnings : [],
+  };
+  for (const key of ["lcpMs", "cls", "pltMs"]) result[`${key}Rating`] = webVitalRating(key, result[key]);
+  return result;
+}
+
+function summarizeWebVitals(webVitals = {}) {
+  const pages = Array.isArray(webVitals.pages) ? webVitals.pages : [];
+  const profiles = [...WEB_VITAL_PROFILES];
+  const averages = {};
+  for (const profile of profiles) {
+    const metrics = pages.map((page) => page?.[profile]).filter(Boolean);
+    averages[profile] = formatWebVitalMetrics({
+      lcpMs: averageMetric(metrics, "lcpMs"),
+      cls: averageMetric(metrics, "cls"),
+      pltMs: averageMetric(metrics, "pltMs"),
+      status: metrics.some((metric) => metric.status === "failed")
+        ? "failed"
+        : metrics.some((metric) => metric.status === "warning") ? "warning" : "measured",
+    });
+  }
+  const targetIds = [...new Set(pages.map((page) => page.targetId).filter(Boolean))];
+  const targetAverages = targetIds.map((targetId) => {
+    const targetPages = pages.filter((page) => page.targetId === targetId);
+    const value = { targetId };
+    for (const profile of profiles) {
+      const metrics = targetPages.map((page) => page?.[profile]).filter(Boolean);
+      value[profile] = formatWebVitalMetrics({
+        lcpMs: averageMetric(metrics, "lcpMs"),
+        cls: averageMetric(metrics, "cls"),
+        pltMs: averageMetric(metrics, "pltMs"),
+        status: metrics.some((metric) => metric.status === "failed")
+          ? "failed"
+          : metrics.some((metric) => metric.status === "warning") ? "warning" : "measured",
+      });
+    }
+    return value;
+  });
+  return { profiles, pages, averages, targetAverages };
 }
 
 function safeDownloadUrl(value) {
@@ -374,6 +714,29 @@ function compareReports(current, previous) {
   };
 }
 
+function webVitalValue(metric, key) {
+  const value = Number(metric?.[key]);
+  if (!Number.isFinite(value)) return "—";
+  return key === "cls" ? value.toFixed(3) : `${Math.round(value)} ms`;
+}
+
+function webVitalGraphHtml(metric, key) {
+  const threshold = WEB_VITAL_THRESHOLDS[key];
+  const value = Number(metric?.[key]);
+  const max = threshold ? threshold.needsImprovement * 1.5 : 1;
+  const marker = Number.isFinite(value) ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+  const rating = metric?.[`${key}Rating`] || webVitalRating(key, value);
+  return `<div class="vitals-metric"><div><strong>${htmlEscape(key === "lcpMs" ? "LCP" : key === "pltMs" ? "PLT" : "CLS")}</strong><span class="${htmlEscape(rating)}">${htmlEscape(webVitalValue(metric, key))}</span></div><div class="vitals-track" role="img" aria-label="${htmlEscape(key)} ${htmlEscape(webVitalValue(metric, key))}"><i class="good"></i><i class="needs"></i><i class="poor"></i><b style="left:${marker}%"></b></div><small>Good ≤ ${htmlEscape(key === "cls" ? threshold.good.toFixed(2) : `${threshold.good} ms`)} · Needs improvement ≤ ${htmlEscape(key === "cls" ? threshold.needsImprovement.toFixed(2) : `${threshold.needsImprovement} ms`)}</small></div>`;
+}
+
+function webVitalsHtml(webVitals = {}) {
+  const normalized = summarizeWebVitals(webVitals);
+  if (!normalized.pages.length && !normalized.averages.desktop && !normalized.averages.mobile) return "";
+  const profileCard = (profile) => `<article class="vitals-profile"><h3>${htmlEscape(profile[0].toUpperCase() + profile.slice(1))}</h3>${["lcpMs", "cls", "pltMs"].map((key) => webVitalGraphHtml(normalized.averages[profile] || {}, key)).join("")}</article>`;
+  const pageRows = normalized.pages.map((page) => `<tr><td>${htmlEscape(page.targetId || "target")}</td><td>${htmlEscape(page.path || "")}</td><td>${htmlEscape(webVitalValue(page.desktop, "lcpMs"))} · ${htmlEscape(webVitalValue(page.desktop, "cls"))} · ${htmlEscape(webVitalValue(page.desktop, "pltMs"))}</td><td>${htmlEscape(webVitalValue(page.mobile, "lcpMs"))} · ${htmlEscape(webVitalValue(page.mobile, "cls"))} · ${htmlEscape(webVitalValue(page.mobile, "pltMs"))}</td></tr>`).join("");
+  return `<section class="chart web-vitals"><h2>Web Vitals and performance</h2><p>Google-style thresholds are shown independently for desktop and mobile. Per-page values and site averages are measured separately.</p><div class="vitals-profiles">${profileCard("desktop")}${profileCard("mobile")}</div><h3>Per-page measurements</h3><table><thead><tr><th>Target</th><th>Page</th><th>Desktop · LCP / CLS / PLT</th><th>Mobile · LCP / CLS / PLT</th></tr></thead><tbody>${pageRows || "<tr><td colspan=\"4\">No page measurements yet.</td></tr>"}</tbody></table></section>`;
+}
+
 function reportHtml(report, activeIssues = [], resolvedCount = 0) {
   const summary = report.summary || summarize(report);
   const flowSummary = report.flowSummary || summarizeFlows(report);
@@ -389,11 +752,11 @@ function reportHtml(report, activeIssues = [], resolvedCount = 0) {
   const flowRows = (report.flows || []).flatMap((target) => (target.flows || []).map((flow) => `<tr><td>${htmlEscape(target.id || target.baseUrl)}</td><td>${htmlEscape(flow.pagePath || report.pagePath || "")}</td><td>${htmlEscape(flow.mode || report.processingMode || "")}</td><td class="${htmlEscape(flow.status)}">${htmlEscape(flow.status)}</td><td>${htmlEscape((flow.steps || []).map((step) => `${step.stepId}: ${step.status}`).join(" · ") || "—")}</td></tr>`)).join("");
   const issueRows = activeIssues.map((issue) => `<li><strong>${htmlEscape(issue.bucket || issue.severity)}</strong> ${htmlEscape(issue.target)} ${htmlEscape(issue.method)} ${htmlEscape(issue.path)} — ${htmlEscape(issue.message)}</li>`).join("") || "<li>No active issues.</li>";
   const flowSection = report.flows?.length ? `<section class="chart"><h2>Page flows</h2><p>Total flows: ${flowSummary.total} · Passed: ${flowSummary.passed} · Failed: ${flowSummary.failed} · Warnings: ${flowSummary.warnings}</p><table><thead><tr><th>Target</th><th>Page</th><th>Mode</th><th>Status</th><th>Steps</th></tr></thead><tbody>${flowRows || "<tr><td colspan=\"5\">No flow results.</td></tr>"}</tbody></table></section>` : "";
-  return `<!doctype html><html><head><meta charset="utf-8"><title>NativeMedia Agent automation report</title><style>body{font:15px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;margin:32px;color:#d9d4c8;background:#101513}h1,h2{color:#f4efe4}main{max-width:1200px;margin:auto}.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.card{padding:14px;border:1px solid #6e6045;border-radius:10px;background:#1d211e}.card strong{display:block;font-size:24px}.chart{padding:18px;border:1px solid #6e6045;border-radius:12px;background:#1d211e;margin-top:18px}.bar-row{display:grid;grid-template-columns:180px 1fr 50px;align-items:center;gap:10px;margin:10px 0}.bar{height:12px;border-radius:20px;background:#101513;overflow:hidden}.bar i{display:block;height:100%;border-radius:inherit;background:#9ed6bd}.bar.warning i{background:#d8b46f}table{border-collapse:collapse;width:100%;margin-top:18px}td,th{border-bottom:1px solid #6e6045;padding:9px;text-align:left;vertical-align:top}.failed{color:#ff9f94}.warning{color:#ffe39b}.passed{color:#9ed6bd}li{margin:8px 0}</style></head><body><main><h1>${report.runKind === "flows" ? "Page flow automation report" : "Page health automation report"}</h1><p>Started ${htmlEscape(report.startedAt)} · Finished ${htmlEscape(report.finishedAt || "in progress")} · Resolved automatically: ${resolvedCount}</p><div class="cards"><div class="card"><small>Total</small><strong>${summary.total}</strong></div><div class="card"><small>Passed</small><strong>${summary.passed}</strong></div><div class="card"><small>Failed</small><strong>${summary.failed}</strong></div><div class="card"><small>Warnings</small><strong>${summary.warnings}</strong></div><div class="card"><small>Skipped</small><strong>${summary.skipped}</strong></div><div class="card"><small>Cleanup failures</small><strong>${summary.cleanupFailures}</strong></div></div><section class="chart"><h2>HTTP status groups</h2>${statusRows || "<p>No HTTP responses recorded.</p>"}<h2>Runtime and issue categories</h2>${categoryRows || "<p>No runtime issues recorded.</p>"}</section><section class="chart"><h2>Production versus local</h2><table><thead><tr><th>Target</th><th>Total</th><th>Passed</th><th>Failed</th><th>Warnings</th><th>Cleanup failures</th></tr></thead><tbody>${targetRows || "<tr><td colspan=\"6\">No target results.</td></tr>"}</tbody></table></section>${flowSection}<section class="chart"><h2>Active issues</h2><ul>${issueRows}</ul></section><section class="chart"><h2>Route details</h2><table><thead><tr><th>Target</th><th>Method</th><th>Path</th><th>Status</th><th>HTTP</th><th>Details</th></tr></thead><tbody>${routeRows}</tbody></table></section></main></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>NativeMedia Agent automation report</title><style>body{font:15px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;margin:32px;color:#d9d4c8;background:#101513}h1,h2{color:#f4efe4}main{max-width:1200px;margin:auto}.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.card{padding:14px;border:1px solid #6e6045;border-radius:10px;background:#1d211e}.card strong{display:block;font-size:24px}.chart{padding:18px;border:1px solid #6e6045;border-radius:12px;background:#1d211e;margin-top:18px}.bar-row{display:grid;grid-template-columns:180px 1fr 50px;align-items:center;gap:10px;margin:10px 0}.bar{height:12px;border-radius:20px;background:#101513;overflow:hidden}.bar i{display:block;height:100%;border-radius:inherit;background:#9ed6bd}.bar.warning i{background:#d8b46f}.vitals-profiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.vitals-profile{padding:14px;border:1px solid #6e6045;border-radius:10px}.vitals-profile h3{margin:0 0 10px}.vitals-metric{margin:12px 0}.vitals-metric>div:first-child{display:flex;justify-content:space-between}.vitals-metric span{font-weight:700}.vitals-metric span.good{color:#9ed6bd}.vitals-metric span.needs-improvement{color:#d8b46f}.vitals-metric span.poor{color:#ff9f94}.vitals-track{position:relative;display:flex;height:10px;margin:8px 0 4px;border-radius:10px;overflow:visible;background:#28302b}.vitals-track i{height:100%}.vitals-track .good{width:50%;background:#9ed6bd}.vitals-track .needs{width:30%;background:#d8b46f}.vitals-track .poor{width:20%;background:#ff9f94}.vitals-track b{position:absolute;top:-4px;width:2px;height:18px;background:#f4efe4}.vitals-metric small{color:#aaa59b}table{border-collapse:collapse;width:100%;margin-top:18px}td,th{border-bottom:1px solid #6e6045;padding:9px;text-align:left;vertical-align:top}.failed{color:#ff9f94}.warning{color:#ffe39b}.passed{color:#9ed6bd}li{margin:8px 0}@media(max-width:760px){.cards,.vitals-profiles{grid-template-columns:1fr 1fr}table{font-size:13px;display:block;overflow:auto}}</style></head><body><main><h1>${report.runKind === "flows" ? "Page flow automation report" : "Page health automation report"}</h1><p>Started ${htmlEscape(report.startedAt)} · Finished ${htmlEscape(report.finishedAt || "in progress")} · Resolved automatically: ${resolvedCount}</p><div class="cards"><div class="card"><small>Total</small><strong>${summary.total}</strong></div><div class="card"><small>Passed</small><strong>${summary.passed}</strong></div><div class="card"><small>Failed</small><strong>${summary.failed}</strong></div><div class="card"><small>Warnings</small><strong>${summary.warnings}</strong></div><div class="card"><small>Skipped</small><strong>${summary.skipped}</strong></div><div class="card"><small>Cleanup failures</small><strong>${summary.cleanupFailures}</strong></div></div><section class="chart"><h2>HTTP status groups</h2>${statusRows || "<p>No HTTP responses recorded.</p>"}<h2>Runtime and issue categories</h2>${categoryRows || "<p>No runtime issues recorded.</p>"}</section><section class="chart"><h2>Production versus local</h2><table><thead><tr><th>Target</th><th>Total</th><th>Passed</th><th>Failed</th><th>Warnings</th><th>Cleanup failures</th></tr></thead><tbody>${targetRows || "<tr><td colspan=\"6\">No target results.</td></tr>"}</tbody></table></section>${webVitalsHtml(report.webVitals)}${flowSection}<section class="chart"><h2>Active issues</h2><ul>${issueRows}</ul></section><section class="chart"><h2>Route details</h2><table><thead><tr><th>Target</th><th>Method</th><th>Path</th><th>Status</th><th>HTTP</th><th>Details</th></tr></thead><tbody>${routeRows}</tbody></table></section></main></body></html>`;
 }
 
 class PageAutomationRunner {
-  constructor({ BrowserWindow, preloadPath, userDataPath, dialog, getAgentState, stopAgent, startAgent }) {
+  constructor({ BrowserWindow, preloadPath, userDataPath, dialog, getAgentState, stopAgent, startAgent, androidDeviceManager }) {
     this.BrowserWindow = BrowserWindow;
     this.preloadPath = preloadPath;
     this.userDataPath = userDataPath;
@@ -404,6 +767,9 @@ class PageAutomationRunner {
     this.getAgentState = getAgentState;
     this.stopAgent = stopAgent;
     this.startAgent = startAgent;
+    this.androidDeviceManager = androidDeviceManager || null;
+    this.mobileClient = null;
+    this.performanceDebuggerAttached = false;
   }
 
   defaultFolder() { return path.join(this.userDataPath, "data", "Results", "Automation"); }
@@ -548,6 +914,20 @@ class PageAutomationRunner {
 
   getPageFlowCatalog() { return PAGE_FLOW_CATALOG; }
 
+  async connectAndroidDevice() {
+    if (!this.androidDeviceManager) throw new Error("Android device automation is not available in this agent build.");
+    return this.androidDeviceManager.connect();
+  }
+
+  getAndroidDeviceState() {
+    return this.androidDeviceManager?.getState?.() || { connected: false, platform: "android", message: "Android device automation is not available in this agent build." };
+  }
+
+  async disconnectAndroidDevice() {
+    this.mobileClient = null;
+    return this.androidDeviceManager?.disconnect?.() || this.getAndroidDeviceState();
+  }
+
   emit(progress, value) { try { progress?.(value); } catch { /* renderer may have closed */ } }
 
   async run(config = {}, progress) {
@@ -564,7 +944,7 @@ class PageAutomationRunner {
     this.abortController = controller;
     this.active = { runId, controller };
     const pageHealth = [];
-    const report = { runId, startedAt, finishedAt: null, cancelled: false, targets: pageHealth, pageHealth, summary: null };
+    const report = { runId, startedAt, finishedAt: null, cancelled: false, targets: pageHealth, pageHealth, webVitals: createWebVitalsReport(), summary: null };
     let runError = null;
     try {
       for (const target of targets) {
@@ -600,6 +980,20 @@ class PageAutomationRunner {
   }
 
   async inspectPageFlow(page, mode) {
+    if (mode === "mobile-browser" && this.mobileClient) {
+      const payload = JSON.stringify({ expectedText: page.expectedText || [], mode });
+      return this.mobileClient.evaluate(`
+        const {expectedText, mode} = ${payload};
+        const bodyText = document.body?.innerText || "";
+        const lower = bodyText.toLocaleLowerCase();
+        const visible = (node) => { if (!node) return false; const style = getComputedStyle(node); const rect = node.getBoundingClientRect(); return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0; };
+        const controls = [...document.querySelectorAll("button, input, select, textarea, a")].filter(visible).length;
+        const hasModeText = /browser mode|local agent|processing location|local processing|agent connected|agent unavailable|not available|checking/i.test(lower);
+        const expected = expectedText.filter((value) => lower.includes(String(value).toLocaleLowerCase()));
+        const fallbackVisible = /browser mode|agent unavailable|not available|browser processing|checking browser support|processing location/i.test(lower);
+        return { rootPresent: Boolean(document.querySelector("#__next, #root")), bodyText: bodyText.slice(0, 1200), controls, expectedCount: expected.length, expectedTotal: expectedText.length, hasModeText, fallbackVisible, mode };
+      `);
+    }
     if (!this.window || this.window.isDestroyed()) throw new Error("The automation browser is unavailable.");
     const payload = JSON.stringify({ expectedText: page.expectedText || [], mode });
     return this.window.webContents.executeJavaScript(`(() => {
@@ -625,24 +1019,675 @@ class PageAutomationRunner {
     return results;
   }
 
-  async selectProcessingMode(mode) {
+  async selectProcessingMode(mode, { waitForAvailability = true } = {}) {
+    if (mode === "mobile-browser") return { selected: true, available: true, ready: true, mobile: true };
     if (!this.window || this.window.isDestroyed()) return { selected: false, available: false };
     const requested = mode === "browser" ? "browser" : "local";
-    const payload = JSON.stringify({ requested });
     const result = await this.window.webContents.executeJavaScript(`(() => {
-      const {requested} = ${payload};
-      const matches = [...document.querySelectorAll('button[aria-pressed]')].filter((button) => {
+      const {requested, waitForAvailability} = ${JSON.stringify({ requested, waitForAvailability })};
+      const findButton = () => [...document.querySelectorAll('button[aria-pressed]')].find((button) => {
         const text = (button.textContent || '').toLocaleLowerCase();
         return requested === 'browser' ? text.includes('browser mode') : text.includes('local agent');
       });
-      const button = matches.find((candidate) => !candidate.disabled) || matches[0];
-      if (!button) return {selected: false, available: false};
-      const selected = button.getAttribute('aria-pressed') === 'true';
-      if (!selected && !button.disabled) button.click();
-      return {selected: true, available: !button.disabled};
+      const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
+      return (async () => {
+        const deadline = Date.now() + (waitForAvailability ? 15000 : 0);
+        let button = findButton();
+        while ((!button || button.disabled) && Date.now() < deadline) {
+          await wait(100);
+          button = findButton();
+        }
+        if (!button) return {selected: false, available: false, ready: false};
+        const selected = button.getAttribute('aria-pressed') === 'true';
+        if (!selected && !button.disabled) button.click();
+        return {selected: true, available: !button.disabled, ready: !button.disabled};
+      })();
     })()`, true);
     await sleep(40);
     return result || { selected: false, available: false };
+  }
+
+  async executeAutomationBrowserScript(script, args = {}) {
+    if (this.mobileClient) return this.mobileClient.evaluate(script, args);
+    if (!this.window || this.window.isDestroyed()) throw new Error("The automation browser is unavailable.");
+    const payload = JSON.stringify(args);
+    return this.window.webContents.executeJavaScript(`(async()=>{const args=${payload};${script}})()`, true);
+  }
+
+  async waitForAutomationCondition(script, args = {}, timeout = 15000) {
+    const started = Date.now();
+    const result = await this.executeAutomationBrowserScript(`
+      const deadline=Date.now()+${Math.max(0, Number(timeout) || 0)};
+      const wait=(duration)=>new Promise((resolve)=>setTimeout(resolve,duration));
+      let last=null;
+      while(Date.now()<=deadline){
+        last=await (${script})(args);
+        if(last?.ok) return last;
+        await wait(100);
+      }
+      return {ok:false,timeout:true,last};
+    `, args);
+    return { ...(result || { ok: false }), durationMs: Date.now() - started };
+  }
+
+  async clickAutomationControl({ text = "", selector = "", exact = false } = {}) {
+    const result = await this.executeAutomationBrowserScript(`
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const needle=${JSON.stringify(String(text || "").toLocaleLowerCase())};
+      const nodes=[...document.querySelectorAll(${JSON.stringify(selector || "button, [role=menuitem], a")})].filter(visible);
+      const node=nodes.find((candidate)=>{const labels=[candidate.textContent||"",candidate.getAttribute("aria-label")||"",candidate.getAttribute("title")||""] .map((value)=>value.replace(/\\s+/g," ").trim().toLocaleLowerCase()).filter(Boolean);return needle ? labels.some((value)=>(${exact ? "value===needle" : "value.includes(needle)"})) : true;});
+      if(!node)return {ok:false,message:${JSON.stringify(text ? `Visible control “${text}” was not found.` : "Visible control was not found.")}};
+      if(node.disabled||node.getAttribute("aria-disabled")==="true")return {ok:false,message:"The requested control is disabled."};
+      node.click();
+      return {ok:true, text:(node.textContent||"").trim(), label:node.getAttribute("aria-label")||node.getAttribute("title")||""};
+    `);
+    if (!result?.ok) throw new Error(result?.message || "The requested control could not be clicked.");
+    await sleep(120);
+    return result;
+  }
+
+  async injectAutomationFile(kind) {
+    const fixture = kind === "pdf" ? AUTOMATION_PDF_FIXTURE_BASE64 : AUTOMATION_PNG_FIXTURE_BASE64;
+    const filename = kind === "pdf" ? "automation-pdf-fixture.pdf" : "automation-image-fixture.png";
+    const accept = kind === "pdf" ? "application/pdf,.pdf" : "image/png,image/jpeg,.png,.jpg,.jpeg";
+    const result = await this.executeAutomationBrowserScript(`
+      const input=[...document.querySelectorAll('input[type="file"]')].find((candidate)=>String(candidate.accept||"").toLocaleLowerCase().includes(${JSON.stringify(accept.split(",")[0])}));
+      if(!input)return {ok:false,message:${JSON.stringify(`The ${kind} file input was not found.`)}};
+      const binary=Uint8Array.from(atob(${JSON.stringify(fixture)}),(character)=>character.charCodeAt(0));
+      const file=new File([binary],${JSON.stringify(filename)},{type:${JSON.stringify(kind === "pdf" ? "application/pdf" : "image/png")}});
+      const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+      return {ok:true,name:file.name,size:file.size};
+    `);
+    if (!result?.ok) throw new Error(result?.message || `The ${kind} fixture could not be injected.`);
+    await sleep(150);
+    return result;
+  }
+
+  async setPdfEditorFilename(filename) {
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const input=document.querySelector('input[aria-label="Saved PDF name"]');
+      if(!input)return {ok:false,message:"The saved PDF name field was not found."};
+      const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+      setter?.call(input,String(args.filename||""));
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+      return {ok:true,value:input.value};
+    }`, { filename: String(filename || "") }, 15000);
+    if (!result?.ok) throw new Error(result?.message || "The automation PDF name could not be set.");
+    return result;
+  }
+
+  async cleanupPdfEditorHistory(filename) {
+    const expectedFilename = String(filename || "").trim();
+    if (!expectedFilename) return { ok: true, skipped: true };
+    if (this.window && !this.window.isDestroyed()) {
+      await this.executeAutomationBrowserScript(`
+        const close=document.querySelector("button.history-preview-close");
+        if(close&&!close.disabled)close.click();
+        return {ok:true};
+      `).catch(() => undefined);
+      await sleep(120);
+    }
+    await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
+    const deleted = await this.waitForAutomationCondition(`async(args)=>{
+      const expected=String(args.filename||"").toLocaleLowerCase();
+      const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+      if(!item)return {ok:false,message:"The generated automation history result is not visible yet."};
+      const button=item.querySelector("button.history-delete-button");
+      if(!button)return {ok:false,message:"The generated automation history result has no delete control."};
+      window.confirm=()=>true;
+      button.click();
+      return {ok:true};
+    }`, { filename: expectedFilename }, 15000);
+    if (!deleted.ok) throw new Error(deleted.message || "The generated automation history result could not be deleted.");
+    const removed = await this.waitForAutomationCondition(`async(args)=>{
+      const expected=String(args.filename||"").toLocaleLowerCase();
+      const present=[...document.querySelectorAll("article.history-item")].some((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+      return {ok:!present};
+    }`, { filename: expectedFilename }, 15000);
+    if (!removed.ok) throw new Error("The generated automation history result could not be confirmed as deleted.");
+    return { ok: true, filename: expectedFilename };
+  }
+
+  async inspectPdfEditorObjects() {
+    return this.executeAutomationBrowserScript(`
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const pages=[...document.querySelectorAll(".pdf-page-thumbnail")].filter(visible);
+      const previews=[...document.querySelectorAll(".pdf-preview-page")].filter(visible);
+      const images=[...document.querySelectorAll(".pdf-image-overlay")].filter(visible);
+      const texts=[...document.querySelectorAll(".pdf-text-box-overlay")].filter(visible);
+      const textboxes=[...document.querySelectorAll('[role="textbox"][aria-label*="Text box"]')].filter(visible);
+      return {ok:true,pageCount:pages.length||previews.length,imageCount:images.length,textCount:Math.max(texts.length,textboxes.length),pageLabels:pages.map((node)=>node.getAttribute("aria-label")||"")};
+    `);
+  }
+
+  async waitForPdfEditorState(predicate, timeout = 15000) {
+    return this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return (${predicate})(state);}`, {}, timeout);
+  }
+
+  async exportPdfAndVerify(signal, expectedPageCount = 0) {
+    if (signal?.aborted) throw new Error("Automation cancelled.");
+    const result = await this.waitForAutomationCondition(`async()=>{
+      const body=(document.body?.innerText||"");
+      const resultCard=document.querySelector(".pdf-job-card.success");
+      const link=[...(resultCard?.querySelectorAll('a[download],a[href]')||[])].find((node)=>/download pdf/i.test(node.textContent||"")||/\\.pdf(?:[?#]|$)/i.test(node.getAttribute("href")||""));
+      const pageSummary=[...(resultCard?.querySelectorAll(".result-summary > div")||[])].find((entry)=>/^pages$/i.test(entry.querySelector("span")?.textContent?.trim()||""));
+      const explicitPageCount=Number.parseInt(pageSummary?.querySelector("strong")?.textContent||"",10);
+      const done=/your (?:edited )?pdf is ready|your pdf is ready|the pdf is ready/i.test(body)&&Boolean(link||resultCard);
+      if(!done)return {ok:false};
+      let pdfHeader=false;
+      if(link?.href){try{const response=await fetch(link.href,{cache:"no-store"});const bytes=new Uint8Array(await response.arrayBuffer());pdfHeader=String.fromCharCode(...bytes.slice(0,5))==="%PDF-";}catch{pdfHeader=false;}}
+      return {ok:true,pdfHeader,downloadUrl:link?.href||"",pageCount:Number.isFinite(explicitPageCount)?explicitPageCount:null};
+    }`, {}, 30000);
+    if (!result?.ok) throw new Error("PDF export did not complete in the automation browser.");
+    if (result.downloadUrl && result.pdfHeader === false) throw new Error("The generated export did not contain a valid PDF header.");
+    if (expectedPageCount > 0 && !Number.isFinite(Number(result.pageCount))) throw new Error("The generated PDF page count could not be verified.");
+    if (expectedPageCount > 0 && Number(result.pageCount) !== expectedPageCount) throw new Error(`The generated PDF contained ${result.pageCount} pages; expected ${expectedPageCount}.`);
+    return result;
+  }
+
+  async inspectAdSlots() {
+    return this.executeAutomationBrowserScript(adSlotInspectionScript());
+  }
+
+  async runAdRenderingFlow(target, page, definition, mode, preflight, signal, flow, onStep) {
+    const started = Date.now();
+    const result = flow;
+    const addStep = async (step) => {
+      result.steps.push(step);
+      result.errors.push(...(step.errors || []));
+      result.warnings.push(...(step.warnings || []));
+      await onStep?.(result, step);
+    };
+    const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
+    const failRemaining = async (message) => {
+      const completed = new Set(result.steps.map((step) => step.stepId));
+      for (const definitionStep of definition.steps || []) {
+        if (!completed.has(definitionStep.id)) await skip(definitionStep, message);
+      }
+    };
+    const runStep = async (definitionStep, action) => {
+      if (signal.aborted) throw new Error("Automation cancelled.");
+      const stepStarted = Date.now();
+      try {
+        const data = await action();
+        const payload = data && typeof data === "object" ? data : {};
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload });
+        return true;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "failed", durationMs: Date.now() - stepStarted, errors: [{ category: "ad", message: sanitize(error.message || `The ${definitionStep.name} step failed.`) }], warnings: [] });
+        return false;
+      }
+    };
+    try {
+      const openStep = definition.steps.find((step) => step.id === "open-page");
+      const loadStep = definition.steps.find((step) => step.id === "load-ad-slots");
+      const verifyStep = definition.steps.find((step) => step.id === "verify-ad-documents");
+      const preflightErrors = preflight?.errors || [];
+      await addStep({
+        stepId: openStep.id,
+        name: openStep.name,
+        status: preflight?.status || "failed",
+        durationMs: preflight?.durationMs || 0,
+        httpStatus: preflight?.httpStatus || 0,
+        errors: preflightErrors,
+        warnings: preflight?.warnings || [],
+      });
+      if (preflight?.status !== "passed" && preflight?.status !== "warning") {
+        await failRemaining("Skipped because the page could not be opened.");
+        result.status = "failed";
+        result.durationMs = Date.now() - started;
+        return result;
+      }
+      if (signal.aborted) throw new Error("Automation cancelled.");
+
+      const loaded = await runStep(loadStep, async () => {
+        const state = await this.waitForAutomationCondition(`async()=>{
+          const wait=(duration)=>new Promise((resolve)=>setTimeout(resolve,duration));
+          const height=Math.max(document.body?.scrollHeight||0,document.documentElement?.scrollHeight||0);
+          const positions=[0,Math.round(height*.45),Math.max(0,height-window.innerHeight),0];
+          for(const top of positions){window.scrollTo({top,behavior:"auto"});await wait(180);}
+          const slots=[...document.querySelectorAll('aside[aria-label="Advertisement"][data-ad-type]')];
+          return slots.length?{ok:true,slotCount:slots.length}:{ok:false,message:"The page did not expose an advertisement slot."};
+        }`, {}, 15000);
+        if (!state.ok) throw new Error(state.last?.message || "The page did not expose an advertisement slot.");
+        return state;
+      });
+      if (!loaded) {
+        await failRemaining("Skipped because no advertisement slot could be loaded.");
+        result.status = "failed";
+        result.durationMs = Date.now() - started;
+        return result;
+      }
+
+      await runStep(verifyStep, async () => {
+        const state = await this.waitForAutomationCondition(`async()=>{
+          const inspected=${adSlotInspectionScript()};
+          const slots=inspected?.slots||[];
+          const pending=slots.some((slot)=>["idle","loading"].includes(slot.state));
+          if(pending)return {ok:false,pending:true,slots};
+          const documentErrors=slots.filter((slot)=>slot.state==="loaded"&&(!slot.hasDocument||!slot.providerDocumentReceived)).map((slot)=>({category:"ad",message:
+            slot.hasDocument?"The ad provider document was received but no creative was rendered.":"The ad provider document was not received."}));
+          const emptyWarnings=slots.filter((slot)=>slot.state==="empty").map((slot)=>({category:"ad-empty",message:"The ad provider returned an empty slot; no creative was rendered."}));
+          return {ok:true,slots,errors:documentErrors,warnings:emptyWarnings};
+        }`, {}, 20000);
+        if (!state.ok) throw new Error("The ad slot did not finish loading; no provider document or empty response was received.");
+        return { slots: state.slots, errors: state.errors || [], warnings: state.warnings || [] };
+      });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      result.errors.push({ category: "ad", message: sanitize(error.message || "The advertisement rendering flow failed.") });
+    }
+    result.status = result.errors.length
+      ? "failed"
+      : result.steps.length > 0 && result.steps.every((step) => step.status === "skipped")
+        ? "skipped"
+        : result.warnings.length
+          ? "warning"
+          : "passed";
+    result.durationMs = Date.now() - started;
+    return result;
+  }
+
+  async runPdfEditorJourney(target, page, definition, mode, preflight, signal, flow, onStep, modeState = {}) {
+    const started = Date.now();
+    const result = flow;
+    const addStep = async (step) => {
+      result.steps.push(step);
+      result.errors.push(...(step.errors || []));
+      result.warnings.push(...(step.warnings || []));
+      await onStep?.(result, step);
+    };
+    const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
+    const failRemaining = async (message) => {
+      const completed = new Set(result.steps.map((step) => step.stepId));
+      for (const definitionStep of definition.steps || []) {
+        if (!completed.has(definitionStep.id)) await skip(definitionStep, message);
+      }
+    };
+    const runStep = async (definitionStep, action) => {
+      if (signal.aborted) throw new Error("Automation cancelled.");
+      const stepStarted = Date.now();
+      try {
+        const data = await action();
+        const payload = data && typeof data === "object" ? data : {};
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload });
+        return true;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "failed", durationMs: Date.now() - stepStarted, errors: [{ category: "flow", message: sanitize(error.message || `The ${definitionStep.name} step failed.`) }], warnings: [] });
+        return false;
+      }
+    };
+    if (!definition.modes.includes(mode)) {
+      await failRemaining(`Skipped because ${definition.label} does not support ${mode}.`);
+      result.status = "skipped";
+      result.durationMs = Date.now() - started;
+      return result;
+    }
+    let editorOpen = false;
+    const historyFilename = ["save-reopen", "history-preview"].includes(definition.journey)
+      ? `automation-${definition.id}-${target.id}-${Date.now()}.pdf`
+      : "";
+    let historyResultPending = false;
+    try {
+      for (const definitionStep of definition.steps || []) {
+        if (signal.aborted) throw new Error("Automation cancelled.");
+        if (mode === "local-disconnected" && definitionStep.id !== "open-editor") {
+          await skip(definitionStep, "Skipped because processing requires a connected Local agent; disconnected mode only verifies fallback messaging.");
+          continue;
+        }
+        if (definitionStep.localOnly && mode !== "local-connected") {
+          const reason = mode === "mobile-browser"
+            ? "Skipped in Mobile browser mode because this step requires Local agent processing."
+            : "Skipped in Browser mode because this step requires Local agent processing.";
+          await skip(definitionStep, reason);
+          continue;
+        }
+        let ok = true;
+        switch (definitionStep.id) {
+        case "open-editor":
+          ok = await runStep(definitionStep, async () => {
+            const navigation = await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
+            if (navigation.loadError || navigation.httpStatus >= 400) throw new Error(navigation.loadError || `The page returned HTTP ${navigation.httpStatus}.`);
+            const inspected = await this.inspectPageFlow(page, mode);
+            if (!inspected.rootPresent || inspected.controls < 1) throw new Error("The PDF editor did not expose a usable application root.");
+            const pdfWorkerCheck = await this.runApiCheck(target, { path: "/api/pdf/worker", method: "GET", expected: [200] }, signal, 0, 1, null, null);
+            if (pdfWorkerCheck.errors.length) throw new Error(pdfWorkerCheck.errors[0].message || "The PDF preview worker endpoint is unavailable.");
+            if (mode === "local-disconnected" && !inspected.fallbackVisible) {
+              throw new Error("Disconnected mode did not expose a visible fallback message.");
+            }
+            const selection = mode === "local-disconnected"
+              ? { selected: false, available: false, ready: true }
+              : await this.selectProcessingMode(mode, { waitForAvailability: true });
+            if (mode === "local-connected" && !selection.available) throw new Error(modeState.message || "The page does not expose a ready Local agent processing mode.");
+            if (["save-reopen", "history-preview"].includes(definition.journey)) await this.setPdfEditorFilename(historyFilename.replace(/\.pdf$/i, ""));
+            editorOpen = true;
+            return {
+              httpStatus: navigation.httpStatus || 200,
+              warnings: [
+                ...filterNonBlockingResourceWarnings(navigation.resourceErrors, {
+                  pageIsUsable: navigation.httpStatus === 200 && inspected.rootPresent === true,
+                  pageUrl: navigation.inspection?.finalUrl || urlFor(target.baseUrl, page.path),
+                  fontsReady: (navigation.inspection?.fontChecks || []).length > 0 && navigation.inspection.fontChecks.every((font) => font.loaded),
+                  pdfWorkerReady: pdfWorkerCheck.status === "passed",
+                }),
+                ...(mode === "local-disconnected" ? [{ category: "capability", message: "Disconnected mode fallback was visible; processing steps were skipped." }] : []),
+              ],
+            };
+          });
+          break;
+        case "start-blank-page":
+          ok = await runStep(definitionStep, async () => {
+            await this.clickAutomationControl({ text: "Start with a blank page", exact: true }).catch(async () => this.clickAutomationControl({ text: "Blank page", exact: true }));
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.pageCount>=1,...state};}`, {}, 10000);
+            if (!state.ok) throw new Error("A blank page was not created.");
+            return state;
+          });
+          break;
+        case "upload-pdf":
+          ok = await runStep(definitionStep, async () => {
+            await this.injectAutomationFile("pdf");
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.pageCount>=2,...state};}`, {}, 20000);
+            if (!state.ok) throw new Error("The PDF fixture did not produce its expected pages.");
+            return state;
+          });
+          break;
+        case "verify-one-page":
+          ok = await runStep(definitionStep, async () => {
+            const state = await this.inspectPdfEditorObjects();
+            if (state.pageCount !== 1) throw new Error(`Expected one page, found ${state.pageCount}.`);
+            return state;
+          });
+          break;
+        case "verify-imported-pages":
+          ok = await runStep(definitionStep, async () => {
+            const state = await this.inspectPdfEditorObjects();
+            if (state.pageCount < 2) throw new Error(`Expected imported pages, found ${state.pageCount}.`);
+            return state;
+          });
+          break;
+        case "add-page":
+          ok = await runStep(definitionStep, async () => {
+            const before = await this.inspectPdfEditorObjects();
+            await this.clickAutomationControl({ text: "Blank page", exact: true });
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.pageCount>${Number(before.pageCount || 0)},...state};}`, {}, 10000);
+            if (!state.ok) throw new Error("The blank page was not added.");
+            return state;
+          });
+          break;
+        case "reorder-pages":
+          ok = await runStep(definitionStep, async () => {
+            const moved = await this.executeAutomationBrowserScript(`
+              const pages=[...document.querySelectorAll(".pdf-page-thumbnail")];
+              if(pages.length<2)return {ok:false,message:"At least two pages are required to reorder."};
+              const source=pages[0], target=pages[pages.length-1];
+              const data=new DataTransfer();
+              source.dispatchEvent(new DragEvent("dragstart",{bubbles:true,dataTransfer:data}));
+              target.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:data,clientX:target.getBoundingClientRect().left+target.getBoundingClientRect().width-2,clientY:target.getBoundingClientRect().top+target.getBoundingClientRect().height-2}));
+              target.dispatchEvent(new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:data,clientX:target.getBoundingClientRect().left+target.getBoundingClientRect().width-2,clientY:target.getBoundingClientRect().top+target.getBoundingClientRect().height-2}));
+              source.dispatchEvent(new DragEvent("dragend",{bubbles:true,dataTransfer:data}));
+              return {ok:true};
+            `);
+            if (!moved?.ok) throw new Error(moved?.message || "The pages could not be reordered.");
+            await sleep(250);
+            return this.inspectPdfEditorObjects();
+          });
+          break;
+        case "rotate-page":
+          ok = await runStep(definitionStep, async () => {
+            await this.clickAutomationControl({ text: "Open other PDF tools", selector: 'button[aria-label="Open other PDF tools"]' });
+            await this.clickAutomationControl({ text: "Rotate right", selector: '[role="menuitem"]' });
+            return this.inspectPdfEditorObjects();
+          });
+          break;
+        case "remove-page":
+          ok = await runStep(definitionStep, async () => {
+            const before = await this.inspectPdfEditorObjects();
+            const buttons = await this.executeAutomationBrowserScript(`
+              const pages=[...document.querySelectorAll(".pdf-page-thumbnail")];
+              const button=pages.at(-1)?.querySelector('button[aria-label^="Delete page"]');
+              if(!button)return {ok:false,message:"The page delete control was not found."};button.click();return {ok:true};
+            `);
+            if (!buttons?.ok) throw new Error(buttons?.message || "The page could not be removed.");
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.pageCount<${Number(before.pageCount || 0)},...state};}`, {}, 10000);
+            if (!state.ok) throw new Error("The page count did not decrease after removal.");
+            return state;
+          });
+          break;
+        case "verify-page-operations":
+          ok = await runStep(definitionStep, async () => {
+            const state = await this.inspectPdfEditorObjects();
+            if (state.pageCount !== 2) throw new Error(`Expected two pages after page operations, found ${state.pageCount}.`);
+            return state;
+          });
+          break;
+        case "add-image":
+          ok = await runStep(definitionStep, async () => {
+            if (!editorOpen && !this.window && !this.mobileClient) throw new Error("The PDF editor is not open.");
+            await this.injectAutomationFile("png");
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.imageCount>=1,...state};}`, {}, 10000);
+            if (!state.ok) throw new Error("The PNG fixture was not added to the page.");
+            return state;
+          });
+          break;
+        case "add-text":
+          ok = await runStep(definitionStep, async () => {
+            await this.clickAutomationControl({ text: "Open other PDF tools", selector: 'button[aria-label="Open other PDF tools"]' });
+            await this.clickAutomationControl({ text: "Add text box", selector: '[role="menuitem"]' });
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.textCount>=1,...state};}`, {}, 10000);
+            if (!state.ok) throw new Error("The text box was not added to the page.");
+            return state;
+          });
+          break;
+        case "verify-objects":
+          ok = await runStep(definitionStep, async () => {
+            const state = await this.inspectPdfEditorObjects();
+            const expectedImages = definition.journey === "copy-paste" ? 2 : 1;
+            const expectedTexts = definition.journey === "copy-paste" ? 2 : (mode === "browser" ? 0 : 1);
+            if (state.imageCount < expectedImages || state.textCount < expectedTexts) throw new Error(`Expected at least ${expectedImages} image and ${expectedTexts} text objects, found ${state.imageCount} and ${state.textCount}.`);
+            return state;
+          });
+          break;
+        case "copy-image":
+        case "copy-text":
+          ok = await runStep(definitionStep, async () => {
+            const selector = definitionStep.id === "copy-image" ? ".pdf-image-overlay" : ".pdf-text-box-overlay";
+            const result = await this.executeAutomationBrowserScript(`
+              const node=document.querySelector(${JSON.stringify(selector)});
+              if(!node)return {ok:false,message:${JSON.stringify(`The ${definitionStep.id === "copy-image" ? "image" : "text"} object was not found.`)}};
+              const bounds=node.getBoundingClientRect();
+              node.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0,pointerId:1,clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
+              window.dispatchEvent(new KeyboardEvent("keydown",{key:"c",code:"KeyC",metaKey:true,ctrlKey:true,bubbles:true}));
+              return {ok:true};
+            `);
+            if (!result?.ok) throw new Error(result?.message || "The object could not be copied.");
+            return result;
+          });
+          break;
+        case "paste-objects":
+          ok = await runStep(definitionStep, async () => {
+            const result = await this.executeAutomationBrowserScript(`
+              const wait=(duration)=>new Promise((resolve)=>setTimeout(resolve,duration));
+              const pages=()=>[...document.querySelectorAll(".pdf-page-thumbnail")];
+              const selectPage=async(index)=>{const page=pages()[index];if(!page)return false;page.dispatchEvent(new MouseEvent("click",{bubbles:true}));await wait(140);return true;};
+              const copyAndPaste=async(selector)=>{
+                const node=document.querySelector(selector);if(!node)return false;
+                const bounds=node.getBoundingClientRect();
+                node.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0,pointerId:1,clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
+                window.dispatchEvent(new KeyboardEvent("keydown",{key:"c",code:"KeyC",metaKey:true,ctrlKey:true,bubbles:true}));
+                await wait(100);
+                if(!await selectPage(1))return false;
+                window.dispatchEvent(new KeyboardEvent("keydown",{key:"v",code:"KeyV",metaKey:true,ctrlKey:true,bubbles:true}));
+                await wait(180);
+                return true;
+              };
+              if(pages().length<2)return {ok:false,message:"The second page could not be selected."};
+              if(!await selectPage(0))return {ok:false,message:"The source page could not be selected."};
+              if(!await copyAndPaste(".pdf-image-overlay"))return {ok:false,message:"The image object could not be copied and pasted."};
+              if(!await selectPage(0))return {ok:false,message:"The source page could not be selected again."};
+              if(!await copyAndPaste(".pdf-text-box-overlay"))return {ok:false,message:"The text object could not be copied and pasted."};
+              return {ok:true};
+            `);
+            if (!result?.ok) throw new Error(result?.message || "The objects could not be pasted.");
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.imageCount>=2&&state.textCount>=2,...state};}`, {}, 10000);
+            if (!state.ok) throw new Error("The copied objects were not duplicated on the second page.");
+            return state;
+          });
+          break;
+        case "save-history":
+          ok = await runStep(definitionStep, async () => {
+            historyResultPending = true;
+            await this.clickAutomationControl({ text: "Save to device", exact: true });
+            const saved = await this.waitForAutomationCondition(`async()=>{const body=document.body?.innerText||"";return {ok:/saved .*results folder|saved to the local agent/i.test(body),message:body.slice(-800)};}`, {}, 30000);
+            if (!saved.ok) throw new Error("The edited PDF was not saved to Local agent history.");
+            return saved;
+          });
+          break;
+        case "reopen-history":
+          ok = await runStep(definitionStep, async () => {
+            await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button' });
+            const edit = await this.waitForAutomationCondition(`async(args)=>{
+              const expected=String(args.filename||"").toLocaleLowerCase();
+              const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+              const node=item?.querySelector("button.history-edit-button");
+              if(!node)return {ok:false};
+              node.click();
+              return {ok:true,filename:expected};
+            }`, { filename: historyFilename }, 15000);
+            if (!edit.ok) throw new Error("The saved PDF was not available in history to reopen.");
+            await sleep(500);
+            return edit;
+          });
+          break;
+        case "open-history":
+          ok = await runStep(definitionStep, async () => {
+            await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
+            const history = await this.waitForAutomationCondition(`async(args)=>{
+              const expected=String(args.filename||"").toLocaleLowerCase();
+              const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+              const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+              const openFolder=[...document.querySelectorAll("button")].find((node)=>/open results folder/i.test(node.textContent||""));
+              const refresh=[...document.querySelectorAll("button")].find((node)=>/^refresh$/i.test((node.textContent||"").trim()));
+              if(!item||!visible(item))return {ok:false,message:"The generated automation result is not visible in History yet."};
+              return {ok:true,historyItemVisible:true,headerActions:{openResultsFolder:Boolean(openFolder&&visible(openFolder)),refresh:Boolean(refresh&&visible(refresh))}};
+            }`, { filename: historyFilename }, 15000);
+            if (!history.ok) throw new Error(history.last?.message || "The generated automation result was not available in History.");
+            return history;
+          });
+          break;
+        case "view-history-preview":
+          ok = await runStep(definitionStep, async () => {
+            const preview = await this.waitForAutomationCondition(`async(args)=>{
+              const expected=String(args.filename||"").toLocaleLowerCase();
+              const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+              const button=item?.querySelector("button.history-preview-button");
+              if(!button)return {ok:false,message:"The saved result has no PDF preview control."};
+              button.click();
+              return {ok:true};
+            }`, { filename: historyFilename }, 15000);
+            if (!preview.ok) throw new Error(preview.last?.message || "The saved PDF preview could not be opened.");
+            return preview;
+          });
+          break;
+        case "verify-history-preview":
+          ok = await runStep(definitionStep, async () => {
+            const preview = await this.waitForAutomationCondition(`async()=>{
+              const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+              const dialog=document.querySelector(".history-preview-dialog");
+              const error=document.querySelector(".history-preview-dialog .preview-unavailable, .history-preview-dialog .history-preview-error");
+              if(error&&visible(error))return {ok:false,message:String(error.textContent||"The PDF preview reported an error.").trim()};
+              const frame=document.querySelector(".history-preview-dialog iframe.history-preview-pdf");
+              if(!dialog||!visible(dialog)||!frame||!visible(frame)||!frame.src||frame.src==="about:blank")return {ok:false,message:"The PDF preview is blank or has not finished loading."};
+              try{
+                const response=await fetch(frame.src,{cache:"no-store"});
+                if(!response.ok)return {ok:false,message:"The PDF preview returned HTTP "+response.status+"."};
+                const bytes=new Uint8Array(await response.arrayBuffer());
+                const header=String.fromCharCode(...bytes.slice(0,5));
+                if(header!=="%PDF-")return {ok:false,message:"The PDF preview did not contain a valid PDF header."};
+                return {ok:true,pdfHeader:true,previewSrc:frame.src};
+              }catch(fetchError){return {ok:false,message:"The PDF preview could not be read: "+(fetchError?.message||"unknown error")+"."};}
+            }`, {}, 15000);
+            if (!preview.ok) throw new Error(preview.last?.message || "The PDF preview was blank or unavailable.");
+            return preview;
+          });
+          break;
+        case "check-history-actions":
+          ok = await runStep(definitionStep, async () => {
+            const actions = await this.waitForAutomationCondition(`async(args)=>{
+              const expected=String(args.filename||"").toLocaleLowerCase();
+              const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+              const enabled=(node)=>Boolean(node&&visible(node)&&!node.disabled&&node.getAttribute("aria-disabled")!=="true");
+              const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+              const dialog=document.querySelector(".history-preview-dialog");
+              const labels={
+                openResultsFolder:[...document.querySelectorAll("button")].some((node)=>/open results folder/i.test(node.textContent||"")&&enabled(node)),
+                refresh:[...document.querySelectorAll("button")].some((node)=>/^refresh$/i.test((node.textContent||"").trim())&&enabled(node)),
+                preview:enabled(item?.querySelector("button.history-preview-button")),
+                download:enabled(item?.querySelector('a[download]')),
+                edit:enabled(item?.querySelector("button.history-edit-button")),
+                delete:enabled(item?.querySelector("button.history-delete-button")),
+                modalDelete:enabled(dialog?.querySelector("button.history-modal-delete")),
+                modalDownload:enabled(dialog?.querySelector('a[download]')),
+                modalEdit:[...(dialog?.querySelectorAll("button")||[])].some((node)=>/^edit file$/i.test((node.textContent||"").trim())&&enabled(node)),
+              };
+              if(!item||!visible(item))return {ok:false,message:"The saved History item is not visible while checking its actions."};
+              const missing=Object.entries(labels).filter(([,present])=>!present).map(([name])=>name);
+              return missing.length?{ok:false,message:"History actions are missing or disabled: "+missing.join(", ")+".",actions:labels}:{ok:true,actions:labels};
+            }`, { filename: historyFilename }, 15000);
+            if (!actions.ok) throw new Error(actions.last?.message || "The History actions could not be verified.");
+            return actions;
+          });
+          break;
+        case "verify-editable-objects":
+          ok = await runStep(definitionStep, async () => {
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.imageCount>=1&&state.textCount>=1,...state};}`, {}, 15000);
+            if (!state.ok) throw new Error("Saved image and text objects were not restored as editable objects.");
+            return state;
+          });
+          break;
+        case "export-pdf":
+          ok = await runStep(definitionStep, async () => {
+            await this.clickAutomationControl({ text: "Export PDF", exact: true });
+            return { exportStarted: true };
+          });
+          break;
+        case "verify-export":
+          ok = await runStep(definitionStep, async () => {
+            const expectedPageCount = definition.journey === "blank-page-export" || definition.journey === "image-text-export" ? 1 : 2;
+            return this.exportPdfAndVerify(signal, expectedPageCount);
+          });
+          break;
+        default:
+          await skip(definitionStep, "Skipped because this flow step has no browser implementation yet.");
+          ok = true;
+      }
+        if (!ok) {
+          await failRemaining("Skipped because a previous flow step failed.");
+          break;
+        }
+      }
+    } finally {
+      if (historyResultPending) {
+        try {
+          await this.cleanupPdfEditorHistory(historyFilename);
+          historyResultPending = false;
+        } catch (error) {
+          result.cleanup = "failed";
+          result.errors.push({ category: "fixture", message: sanitize(error.message || "The generated automation history result could not be cleaned up.") });
+        }
+      }
+    }
+    result.status = result.errors.length
+      ? "failed"
+      : result.steps.length > 0 && result.steps.every((step) => step.status === "skipped")
+        ? "skipped"
+        : result.warnings.length
+          ? "warning"
+          : "passed";
+    result.durationMs = Date.now() - started;
+    return result;
   }
 
   async connectLocalAgent(baseUrl, signal) {
@@ -697,8 +1742,8 @@ class PageAutomationRunner {
     };
     await addStep({ stepId: "open-page", name: "Open page", status: preflight.status, durationMs: preflight.durationMs || 0, httpStatus: preflight.httpStatus || 0, errors: preflight.errors || [], warnings: preflight.warnings || [] });
     if (preflight.status !== "passed" && preflight.status !== "warning") {
-      await addStep({ stepId: "usable-ui", name: "Verify usable UI and processing mode", status: "skipped", errors: [], warnings: [{ category: "flow", message: "Skipped because page opening failed." }] });
-      await addStep({ stepId: "page-apis", name: "Check page-owned APIs", status: "skipped", errors: [], warnings: [{ category: "flow", message: "Skipped because page opening failed." }] });
+      await addStep({ stepId: "usable-ui", name: "Verify usable UI and processing mode", status: "skipped", errors: [], warnings: [], skipReason: "Skipped because page opening failed." });
+      await addStep({ stepId: "page-apis", name: "Check page-owned APIs", status: "skipped", errors: [], warnings: [], skipReason: "Skipped because page opening failed." });
       result.status = "failed";
       result.durationMs = Date.now() - started;
       return result;
@@ -710,7 +1755,7 @@ class PageAutomationRunner {
     } catch (error) {
       inspected = { rootPresent: false, controls: 0, expectedCount: 0, expectedTotal: page.expectedText?.length || 0, hasModeText: false, fallbackVisible: false };
       await addStep({ stepId: "usable-ui", name: "Verify usable UI and processing mode", status: "failed", errors: [{ category: "rendering", message: sanitize(error.message || "The page could not be inspected.") }], warnings: [] });
-      await addStep({ stepId: "page-apis", name: "Check page-owned APIs", status: "skipped", errors: [], warnings: [{ category: "flow", message: "Skipped because the page UI could not be inspected." }] });
+      await addStep({ stepId: "page-apis", name: "Check page-owned APIs", status: "skipped", errors: [], warnings: [], skipReason: "Skipped because the page UI could not be inspected." });
       result.status = "failed";
       result.durationMs = Date.now() - started;
       return result;
@@ -725,7 +1770,7 @@ class PageAutomationRunner {
     if (mode === "local-disconnected" && !inspected.fallbackVisible) readyWarnings.push({ category: "flow", message: "Disconnected mode did not expose a visible fallback message yet." });
     await addStep({ stepId: "usable-ui", name: "Verify usable UI and processing mode", status: readyErrors.length ? "failed" : readyWarnings.length ? "warning" : "passed", durationMs: 0, errors: readyErrors, warnings: readyWarnings });
     if (readyErrors.length) {
-      await addStep({ stepId: "page-apis", name: "Check page-owned APIs", status: "skipped", errors: [], warnings: [{ category: "flow", message: "Skipped because the page UI was not usable." }] });
+      await addStep({ stepId: "page-apis", name: "Check page-owned APIs", status: "skipped", errors: [], warnings: [], skipReason: "Skipped because the page UI was not usable." });
       result.status = "failed";
       result.durationMs = Date.now() - started;
       return result;
@@ -753,6 +1798,7 @@ class PageAutomationRunner {
     this.emit(progress, {
       runId, target: target.id, phase, path: flow.pagePath, flowId: flow.flowId,
       mode: flow.mode, stepId: stepId || flow.steps?.[flow.steps.length - 1]?.stepId || null, current, total,
+      flowComplete: phase === "flow-complete",
       completedFlow,
       report: { ...report, targets: pageHealth, pageHealth, flows: report.flows.map((item) => ({ ...item, flows: item.flows.map((entry) => ({ ...entry, steps: [...(entry.steps || [])], errors: [...(entry.errors || [])], warnings: [...(entry.warnings || [])] })) })), summary: summarize(report), flowSummary: summarizeFlows(report) },
     });
@@ -772,7 +1818,11 @@ class PageAutomationRunner {
     const controller = new AbortController();
     const pageHealth = [];
     const report = { runId, runKind: "flows", pagePath: page.path, processingMode, startedAt, finishedAt: null, cancelled: false, targets: pageHealth, pageHealth, flows: [], summary: null, flowSummary: null };
-    const total = targets.length * (1 + (flowDefinitions.length * 3));
+    const flowStepTotal = flowDefinitions.reduce((sum, definition) => {
+      if (definition.journey === "smoke") return sum + 3;
+      return sum + (definition.steps?.length || 0);
+    }, 0);
+    const total = targets.length * (1 + flowStepTotal);
     let current = 0;
     let runError = null;
     let disconnected = null;
@@ -789,10 +1839,18 @@ class PageAutomationRunner {
         // not use the dashboard process state as a substitute for a browser
         // session; each target must establish its own connection below.
         modeState = { available: true, ready: true };
+      } else if (processingMode === "mobile-browser") {
+        if (!this.androidDeviceManager) throw new Error("Android device automation is not available in this agent build.");
+        this.mobileClient = this.androidDeviceManager.getClient();
+        modeState = { available: true, ready: true, mobile: true };
       }
       for (const target of targets) {
         if (controller.signal.aborted) break;
-        await this.createWindow({ show: config.showAutomationBrowser === true });
+        if (processingMode === "mobile-browser") {
+          this.mobileClient = this.androidDeviceManager.getClient();
+        } else {
+          await this.createWindow({ show: config.showAutomationBrowser === true });
+        }
         const healthTarget = { id: target.id, baseUrl: target.baseUrl, routes: [] };
         const flowTarget = { id: target.id, baseUrl: target.baseUrl, pagePath: page.path, mode: processingMode, flows: [] };
         report.targets.push(healthTarget);
@@ -810,7 +1868,9 @@ class PageAutomationRunner {
         catch (error) { preflight = { kind: "page", path: page.path, method: "GET", status: "failed", httpStatus: 0, durationMs: 0, errors: [{ category: "navigation", message: sanitize(error.message || "The page could not be checked.") }], warnings: [] }; }
         healthTarget.routes.push(preflight);
         try {
-          const selectedMode = await this.selectProcessingMode(processingMode);
+          const selectedMode = processingMode === "local-disconnected"
+            ? { selected: false, available: false, ready: true }
+            : await this.selectProcessingMode(processingMode, { waitForAvailability: true });
           if (selectedMode?.available === false && processingMode === "local-connected") {
             modeState = { ...modeState, ready: false, message: "The page does not expose a Local agent processing mode." };
           }
@@ -823,7 +1883,12 @@ class PageAutomationRunner {
           if (controller.signal.aborted) break;
           const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: processingMode, status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
           flowTarget.flows.push(flow);
-          const completedFlow = await this.runSmokeFlow(target, page, definition, processingMode, preflight, controller.signal, flow, async (updatedFlow, step) => {
+          const runFlow = definition.journey === "smoke"
+            ? this.runSmokeFlow.bind(this)
+            : definition.journey === "ad-rendering"
+              ? this.runAdRenderingFlow.bind(this)
+              : this.runPdfEditorJourney.bind(this);
+          const completedFlow = await runFlow(target, page, definition, processingMode, preflight, controller.signal, flow, async (updatedFlow, step) => {
             current += 1;
             this.publishFlowSnapshot(report, target, flowTarget, updatedFlow, progress, runId, "flow-step", current, total, step.stepId);
           }, modeState);
@@ -834,12 +1899,13 @@ class PageAutomationRunner {
       runError = sanitize(error.message || "The page flow run failed.");
     } finally {
       await this.closeWindow();
+      this.mobileClient = null;
       try { await this.restoreDisconnectedAgent(disconnected); } catch (error) { runError = runError || sanitize(error.message || "The agent could not be restored after disconnected mode."); }
       for (const flowTarget of report.flows) {
         for (const flow of flowTarget.flows || []) {
           if (flow.status === "running") {
             flow.status = "skipped";
-            flow.warnings = [...(flow.warnings || []), { category: "flow", message: "Flow stopped before all steps completed." }];
+            flow.skipReason = "Flow stopped before all steps completed.";
           }
         }
       }
@@ -886,7 +1952,54 @@ class PageAutomationRunner {
     return window;
   }
 
+  async navigateMobile(url, signal) {
+    const client = this.mobileClient;
+    if (!client) throw new Error("Connect an Android Studio device before running mobile automation.");
+    if (signal?.aborted) throw new Error("Automation cancelled.");
+    const consoleMessages = [];
+    const rendererErrors = [];
+    const resourceErrors = [];
+    const mainFrameResponses = [];
+    const unsubscribe = client.onEvent((event) => {
+      if (event.method === "Network.responseReceived" && event.params?.type === "Document") {
+        mainFrameResponses.push({ url: event.params.response?.url, statusCode: event.params.response?.status });
+      }
+      if (event.method === "Network.loadingFailed") {
+        resourceErrors.push({ category: "resource", url: event.params?.url || "", message: `${event.params?.errorText || "Resource failed"}${event.params?.blockedReason ? ` (${event.params.blockedReason})` : ""}` });
+      }
+      if (event.method === "Runtime.consoleAPICalled" && ["error", "assert"].includes(event.params?.type)) {
+        const message = (event.params?.args || []).map((arg) => arg.value ?? arg.description ?? "").join(" ").trim();
+        if (message) consoleMessages.push({ category: "console", message: sanitize(message) });
+      }
+      if (event.method === "Inspector.targetCrashed") rendererErrors.push({ category: "renderer-crash", message: "The Android Chrome page renderer crashed." });
+    });
+    try {
+      const navigation = await client.navigate(url);
+      const inspection = await client.evaluate(`
+        const fontChecks = [
+          ["DM Sans", "400"], ["DM Sans", "500"], ["DM Sans", "700"], ["DM Mono", "500"], ["Instrument Serif", "400"],
+        ].map(([family, weight]) => ({ family, weight, loaded: document.fonts?.check ? document.fonts.check(weight + " 16px " + family) : true }));
+        return { finalUrl: location.href, title: document.title || "", bodyText: (document.body?.innerText || "").slice(0, 1200), rootPresent: Boolean(document.querySelector("#__next,#root")), fontChecks };
+      `);
+      const response = mainFrameResponses.find((entry) => entry.url === inspection.finalUrl) || mainFrameResponses.at(-1);
+      const pageResult = navigation.navigation || {};
+      return {
+        loadError: pageResult.errorText || "",
+        downloadStarted: false,
+        consoleMessages,
+        rendererErrors,
+        resourceErrors,
+        mainFrameResponses,
+        httpStatus: Number(response?.statusCode || 200),
+        inspection,
+      };
+    } finally {
+      unsubscribe();
+    }
+  }
+
   async navigate(url, signal, { ignoreLocalAgentDiscovery = false } = {}) {
+    if (this.mobileClient) return this.navigateMobile(url, signal);
     const window = this.window;
     if (!window || window.isDestroyed()) throw new Error("The automation browser is unavailable.");
     if (signal.aborted) throw new Error("Automation cancelled.");
@@ -992,17 +2105,20 @@ class PageAutomationRunner {
 
   async runTarget(target, config, signal, progress, runId, report) {
     await this.createWindow({ show: config.showAutomationBrowser === true });
+    if (!report.webVitals) report.webVitals = createWebVitalsReport();
     const result = { id: target.id, baseUrl: target.baseUrl, routes: [] };
     report.targets.push(result);
     const routes = await this.discoverRoutes(target.baseUrl, signal);
-    this.emit(progress, { runId, target: target.id, phase: "pages", current: 0, total: routes.length + API_CHECKS.length });
+    const vitalsRoutes = routes.filter((route) => isWebVitalsPageRoute(route));
+    const total = routes.length + (vitalsRoutes.length * WEB_VITAL_PROFILES.length) + API_CHECKS.length;
+    this.emit(progress, { runId, target: target.id, phase: "pages", current: 0, total });
     let adminLogin = null;
     const hasAdminCredentials = Boolean(String(config.username || "").trim() && String(config.password || "").trim());
     for (const [index, route] of routes.entries()) {
       if (signal.aborted) break;
       let page;
       try {
-        page = await this.runPage(target, route, signal, config, index, routes.length, progress, runId);
+        page = await this.runPage(target, route, signal, config, index, total, progress, runId);
       } catch (error) {
         if (signal.aborted) break;
         page = { kind: "page", path: route, method: "GET", status: "failed", httpStatus: 0, durationMs: 0, errors: [{ category: "navigation", message: sanitize(error.message || "The page could not be checked.") }], warnings: [] };
@@ -1017,12 +2133,13 @@ class PageAutomationRunner {
         if (!adminLogin.ok && adminLogin.skipped && !page.errors.length) page.status = "skipped";
         else if (!adminLogin.ok && page.status === "passed") page.status = "failed";
       }
-      this.publishRoute(report, target, result, page, progress, runId, "page", index + 1, routes.length + API_CHECKS.length);
+      this.publishRoute(report, target, result, page, progress, runId, "page", index + 1, total);
+      await this.collectWebVitalsForPage(target, route, page, signal, report, progress, runId, routes.length + (vitalsRoutes.indexOf(route) * WEB_VITAL_PROFILES.length), total);
     }
     for (const [index, check] of API_CHECKS.entries()) {
       if (signal.aborted) break;
-      const apiResult = await this.runApiCheck(target, check, signal, routes.length + index, routes.length + API_CHECKS.length, progress, runId);
-      this.publishRoute(report, target, result, apiResult, progress, runId, "api", routes.length + index + 1, routes.length + API_CHECKS.length);
+      const apiResult = await this.runApiCheck(target, check, signal, routes.length + (vitalsRoutes.length * WEB_VITAL_PROFILES.length) + index, total, progress, runId);
+      this.publishRoute(report, target, result, apiResult, progress, runId, "api", routes.length + (vitalsRoutes.length * WEB_VITAL_PROFILES.length) + index + 1, total);
     }
     return result;
   }
@@ -1053,7 +2170,9 @@ class PageAutomationRunner {
     result.title = navigation.inspection.title || "";
     result.warnings.push(...navigation.consoleMessages);
     const fontsReady = (navigation.inspection.fontChecks || []).length > 0 && navigation.inspection.fontChecks.every((font) => font.loaded);
-    result.warnings.push(...navigation.resourceErrors.filter((warning) => !(fontsReady && /ERR_CACHE_MISS/i.test(warning.message || "") && /\.ttf(?:[?#]|$)/i.test(warning.url || warning.message || ""))));
+    const pageIsUsable = Number(navigation.httpStatus) === 200 && navigation.inspection.rootPresent === true;
+    const pageUrl = navigation.inspection.finalUrl || urlFor(target.baseUrl, route);
+    result.warnings.push(...filterNonBlockingResourceWarnings(navigation.resourceErrors, { pageIsUsable, pageUrl, fontsReady }));
     if (navigation.inspection.fontChecks?.length && !fontsReady) {
       result.warnings.push(...navigation.inspection.fontChecks.filter((font) => !font.loaded).map((font) => ({ category: "resource", message: `Font ${font.family} did not pass the browser font readiness check.` })));
     }
@@ -1068,6 +2187,110 @@ class PageAutomationRunner {
     result.status = result.errors.length ? "failed" : result.warnings.length ? "warning" : "passed";
     result.durationMs = Date.now() - started;
     return result;
+  }
+
+  async setPerformanceViewport(profile) {
+    const debuggerSession = this.window?.webContents?.debugger;
+    if (!debuggerSession) return { ok: false, message: "The automation browser does not expose performance emulation." };
+    try {
+      const wasAttached = debuggerSession.isAttached?.() === true;
+      if (!wasAttached) {
+        debuggerSession.attach("1.3");
+        this.performanceDebuggerAttached = true;
+      }
+      const mobile = profile === "mobile";
+      await debuggerSession.sendCommand("Emulation.setDeviceMetricsOverride", {
+        width: mobile ? 390 : 1440,
+        height: mobile ? 844 : 900,
+        deviceScaleFactor: mobile ? 2 : 1,
+        mobile,
+        screenWidth: mobile ? 390 : 1440,
+        screenHeight: mobile ? 844 : 900,
+      });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: sanitize(error.message || "The performance viewport could not be configured.") };
+    }
+  }
+
+  async clearPerformanceViewport() {
+    const debuggerSession = this.window?.webContents?.debugger;
+    if (!debuggerSession) return;
+    try { if (debuggerSession.isAttached?.()) await debuggerSession.sendCommand("Emulation.clearDeviceMetricsOverride"); } catch { /* the automation window may already be closing */ }
+    if (this.performanceDebuggerAttached) {
+      try { if (debuggerSession.isAttached?.()) debuggerSession.detach(); } catch { /* ignore shutdown races */ }
+      this.performanceDebuggerAttached = false;
+    }
+  }
+
+  async measureWebVitals(profile) {
+    const started = Date.now();
+    try {
+      const metrics = await this.executeAutomationBrowserScript(`
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        const navigation = performance.getEntriesByType("navigation")[0];
+        const lcpEntries = performance.getEntriesByType("largest-contentful-paint");
+        const layoutShifts = performance.getEntriesByType("layout-shift");
+        const lcpMs = lcpEntries.length ? Number(lcpEntries[lcpEntries.length - 1].startTime) : null;
+        const cls = layoutShifts.reduce((total, entry) => total + (entry.hadRecentInput ? 0 : Number(entry.value) || 0), 0);
+        const pltCandidate = navigation?.loadEventEnd || navigation?.domComplete || navigation?.responseEnd || null;
+        const pltMs = Number.isFinite(Number(pltCandidate)) && Number(pltCandidate) > 0 ? Number(pltCandidate) : null;
+        return { profile: ${JSON.stringify(profile)}, lcpMs, cls, pltMs, finalUrl: location.href };
+      `);
+      const value = formatWebVitalMetrics({ ...metrics, durationMs: Date.now() - started, status: "measured" });
+      if (value.lcpMs === null) value.warnings.push({ category: "web-vitals", message: "LCP was not reported by the page." });
+      if (value.pltMs === null) value.warnings.push({ category: "web-vitals", message: "Page load time was not reported by the browser." });
+      value.status = value.errors.length ? "failed" : value.warnings.length ? "warning" : "passed";
+      return value;
+    } catch (error) {
+      return formatWebVitalMetrics({ profile, status: "failed", durationMs: Date.now() - started, errors: [{ category: "web-vitals", message: sanitize(error.message || "Web Vitals could not be measured.") }] });
+    }
+  }
+
+  async collectWebVitalsForPage(target, route, page, signal, report, progress, runId, current, total) {
+    if (!isWebVitalsPageRoute(route)) return;
+    const pageEntry = { targetId: target.id, baseUrl: target.baseUrl, path: route };
+    const pageFailed = page?.status === "failed";
+    try {
+      for (const profile of WEB_VITAL_PROFILES) {
+        if (signal.aborted) return;
+        let metrics;
+        if (pageFailed) {
+          metrics = formatWebVitalMetrics({ status: "failed", errors: [{ category: "web-vitals", message: "The page did not load, so performance metrics were unavailable." }] });
+        } else if (profile === "mobile") {
+          const viewport = await this.setPerformanceViewport(profile);
+          if (!viewport.ok) {
+            metrics = formatWebVitalMetrics({ status: "warning", warnings: [{ category: "web-vitals", message: viewport.message }] });
+          } else {
+            try {
+              await this.navigate(urlFor(target.baseUrl, route), signal, { ignoreLocalAgentDiscovery: true });
+              metrics = await this.measureWebVitals(profile);
+            } finally {
+              await this.clearPerformanceViewport();
+            }
+          }
+        } else {
+          metrics = await this.measureWebVitals(profile);
+        }
+        pageEntry[profile] = metrics;
+        report.webVitals.pages = report.webVitals.pages.filter((entry) => !(entry.targetId === target.id && entry.path === route));
+        report.webVitals.pages.push(pageEntry);
+        Object.assign(report.webVitals, summarizeWebVitals(report.webVitals));
+        this.emit(progress, {
+          runId,
+          target: target.id,
+          phase: "web-vitals",
+          path: route,
+          profile,
+          current: current + WEB_VITAL_PROFILES.indexOf(profile) + 1,
+          total,
+          completedWebVitals: { target: target.id, path: route, profile, metrics },
+          report: { ...report, targets: report.targets.map((item) => ({ ...item, routes: [...item.routes] })), pageHealth: report.pageHealth, webVitals: report.webVitals, summary: summarize(report) },
+        });
+      }
+    } finally {
+      await this.clearPerformanceViewport();
+    }
   }
 
   async checkInstallerDownload(target, route, signal) {
@@ -1123,7 +2346,13 @@ class PageAutomationRunner {
 
   async executeRequest(baseUrl, descriptor) {
     const payload = JSON.stringify({ baseUrl, descriptor });
-    return this.window.webContents.executeJavaScript(`(async()=>{const {baseUrl,descriptor}=${payload};const options={method:descriptor.method||"GET",credentials:"include",cache:"no-store",headers:{}};if(descriptor.bodyType==="json"){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(descriptor.body||{});}if(descriptor.bodyType==="image"||descriptor.bodyType==="pdf"){const form=new FormData();const bytes=Uint8Array.from(atob(descriptor.base64),c=>c.charCodeAt(0));const mime=descriptor.bodyType==="pdf"?"application/pdf":"image/png";form.append(descriptor.bodyType==="pdf"?"pdf":"source",new Blob([bytes],{type:mime}),descriptor.bodyType==="pdf"?"automation.pdf":"automation.png");for(const [key,value] of Object.entries(descriptor.fields||{}))form.append(key,String(value));options.body=form;}const response=await fetch(baseUrl+descriptor.path,options);const text=await response.text();return {status:response.status,url:response.url,body:text.slice(0,6000),headers:Object.fromEntries(response.headers.entries())};})()`, true);
+    return this.executeAutomationBrowserScript(`
+      const {baseUrl,descriptor}=${payload};
+      const options={method:descriptor.method||"GET",credentials:"include",cache:"no-store",headers:{}};
+      if(descriptor.bodyType==="json"){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(descriptor.body||{});}
+      if(descriptor.bodyType==="image"||descriptor.bodyType==="pdf"){const form=new FormData();const bytes=Uint8Array.from(atob(descriptor.base64),c=>c.charCodeAt(0));const mime=descriptor.bodyType==="pdf"?"application/pdf":"image/png";form.append(descriptor.bodyType==="pdf"?"pdf":"source",new Blob([bytes],{type:mime}),descriptor.bodyType==="pdf"?"automation.pdf":"automation.png");for(const [key,value] of Object.entries(descriptor.fields||{}))form.append(key,String(value));options.body=form;}
+      const response=await fetch(baseUrl+descriptor.path,options);const text=await response.text();return {status:response.status,url:response.url,body:text.slice(0,6000),headers:Object.fromEntries(response.headers.entries())};
+    `);
   }
 
   async runApiCheck(target, check, signal, index, total, progress, runId) {
@@ -1151,14 +2380,22 @@ module.exports = {
   API_CHECKS,
   PAGE_FLOW_MODES,
   PAGE_FLOW_CATALOG,
+  AD_FLOW_PAGE_PATHS,
+  PDF_EDITOR_FLOW_DEFINITIONS,
   PAGE_FLOW_API_CHECKS,
+  AUTOMATION_PDF_FIXTURE_BASE64,
+  AUTOMATION_PNG_FIXTURE_BASE64,
   ISSUE_BUCKETS,
+  WEB_VITAL_PROFILES,
+  WEB_VITAL_THRESHOLDS,
   normalizeBaseUrl,
+  filterNonBlockingResourceWarnings,
   statusGroup,
   issueBucket,
   issueFingerprint,
   summarize,
   summarizeFlows,
+  summarizeWebVitals,
   issueRecords,
   flowIssueFingerprint,
   compareReports,

@@ -112,6 +112,17 @@ function currentAuthorization(now = Date.now()) {
   return getAuthorizationStateAgent(now, processingSessionCount());
 }
 
+const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai";
+
+function isPdfViewerPreview(request, url) {
+  const methodAllowed = request.method === "GET"
+    || (request.method === "OPTIONS" && String(request.headers["access-control-request-method"] || "GET").toUpperCase() === "GET");
+  return methodAllowed
+    && url.searchParams.get("preview") === "1"
+    && /^\/v1\/jobs\/[^/]+\/download$/.test(url.pathname)
+    && request.headers.origin === PDF_VIEWER_ORIGIN;
+}
+
 function json(response, status, payload, request, origin = null) {
   if (origin) {
     response.setHeader("Access-Control-Allow-Origin", origin);
@@ -127,10 +138,11 @@ function publicAuthorization(authorization) {
   return value;
 }
 
-function originFor(request, allowAny = false) {
+function originFor(request, allowAny = false, url = null) {
   const origin = request.headers.origin;
   if (!origin) return null;
   if (allowAny) return origin;
+  if (url && isPdfViewerPreview(request, url)) return origin;
   return state.allowedOrigins.has(origin) ? origin : null;
 }
 
@@ -150,8 +162,8 @@ function legalConsentRequired(response, request, origin, authorization = current
   }, request, origin);
 }
 
-function addCors(request, response, allowAny = false) {
-  const origin = originFor(request, allowAny);
+function addCors(request, response, allowAny = false, url = null) {
+  const origin = originFor(request, allowAny, url);
   if (origin) {
     response.setHeader("Access-Control-Allow-Origin", origin);
     response.setHeader("Vary", "Origin");
@@ -184,7 +196,7 @@ function authorize(request, url) {
     return null;
   }
   const origin = request.headers.origin;
-  if (origin && origin !== session.origin) return null;
+  if (origin && origin !== session.origin && !isPdfViewerPreview(request, url)) return null;
   return { token, session };
 }
 
@@ -799,7 +811,7 @@ async function handle(request, response) {
   // or 403 response during session discovery; each endpoint still validates
   // the origin, pairing, token, and authorization before returning data.
   const mockRuntime = isMockRuntimePath(url.pathname);
-  const origin = mockRuntime ? mockOriginFor(request, response) : addCors(request, response, pathParts[0] === "v1");
+  const origin = mockRuntime ? mockOriginFor(request, response) : addCors(request, response, pathParts[0] === "v1", url);
   if (request.method === "OPTIONS") {
     response.statusCode = origin || !request.headers.origin ? 204 : 403;
     response.end();
@@ -892,7 +904,7 @@ async function handle(request, response) {
   if (!auth) return json(response, 401, { error: "Create a local agent session before accessing this resource.", code: "session_required", authorization: publicAuthorization(authorization) }, request, origin);
   // Native clients may not send an Origin header. If one is present, authorize()
   // has already verified that it matches the origin used during pairing.
-  if (origin && origin !== auth.session.origin) return json(response, 403, { error: "This website origin is not paired with the local agent." }, request, origin);
+  if (origin && origin !== auth.session.origin && !isPdfViewerPreview(request, url)) return json(response, 403, { error: "This website origin is not paired with the local agent." }, request, origin);
 
   if (url.pathname === "/v1/admin/audio-grant/challenge" && request.method === "POST") {
     try {

@@ -12,13 +12,19 @@ const {
   API_CHECKS,
   PAGE_FLOW_MODES,
   PAGE_FLOW_CATALOG,
+  AD_FLOW_PAGE_PATHS,
+  PDF_EDITOR_FLOW_DEFINITIONS,
+  AUTOMATION_PDF_FIXTURE_BASE64,
+  AUTOMATION_PNG_FIXTURE_BASE64,
   compareReports,
   flowIssueFingerprint,
+  filterNonBlockingResourceWarnings,
   issueBucket,
   issueFingerprint,
   reportHtml,
   statusGroup,
   summarize,
+  summarizeWebVitals,
 } = require("../agent/page-automation.cjs");
 
 function failedReport(runId, includeIssue = true) {
@@ -64,7 +70,7 @@ test("page automation uses the same page and API checks for every target", async
   assert.doesNotMatch(source, /\+\s*13/);
 });
 
-test("page flow catalog registers one smoke flow for every tool page and mode", () => {
+test("page flow catalog registers the PDF editor journeys and ad rendering checks", () => {
   assert.equal(PAGE_FLOW_CATALOG.length, 11);
   assert.deepEqual(PAGE_FLOW_CATALOG.map((page) => page.path), [
     "/pdf-editor",
@@ -79,8 +85,103 @@ test("page flow catalog registers one smoke flow for every tool page and mode", 
     "/sign-pdf-online",
     "/mock-api",
   ]);
-  assert.ok(PAGE_FLOW_CATALOG.every((page) => page.flows.length === 1 && page.flows[0].id.endsWith("-smoke")));
-  assert.ok(PAGE_FLOW_CATALOG.every((page) => PAGE_FLOW_MODES.every((mode) => page.flows[0].modes.includes(mode))));
+  const pdfEditor = PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor");
+  assert.deepEqual(pdfEditor.flows.map((flow) => flow.id), [
+    "pdf-editor-smoke",
+    "pdf-editor-blank-page-export",
+    "pdf-editor-upload-export",
+    "pdf-editor-page-operations",
+    "pdf-editor-image-text-export",
+    "pdf-editor-save-reopen",
+    "pdf-editor-copy-paste",
+    "pdf-editor-history-preview",
+    "pdf-editor-ad-rendering",
+  ]);
+  assert.equal(PDF_EDITOR_FLOW_DEFINITIONS.length, 8);
+  assert.ok(PDF_EDITOR_FLOW_DEFINITIONS.every((flow) => flow.journey === "smoke" || flow.steps.length > 0));
+  assert.ok(PAGE_FLOW_CATALOG.filter((page) => page.path !== "/pdf-editor").every((page) => {
+    if (AD_FLOW_PAGE_PATHS.has(page.path)) return page.flows.length === 2 && page.flows[0].id.endsWith("-smoke") && page.flows[1].journey === "ad-rendering";
+    return page.flows.length === 1 && page.flows[0].id.endsWith("-smoke");
+  }));
+  assert.deepEqual([...AD_FLOW_PAGE_PATHS].sort(), [
+    "/audio-extractor",
+    "/image-converter",
+    "/mock-api",
+    "/pdf-compressor",
+    "/pdf-editor",
+    "/pdf-text-editor",
+    "/pdf-to-images",
+    "/svg-to-png",
+    "/video-compressor",
+    "/video-repair",
+  ]);
+  assert.ok(PAGE_FLOW_CATALOG.every((page) => page.flows.every((flow) => flow.modes.every((mode) => PAGE_FLOW_MODES.includes(mode)))));
+});
+
+test("browser-supported PDF editor flows are available in Android mobile mode", () => {
+  const pdfEditor = PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor");
+  const browserFlows = pdfEditor.flows.filter((flow) => flow.modes.includes("browser"));
+  assert.ok(browserFlows.length > 0);
+  assert.ok(browserFlows.every((flow) => flow.modes.includes("mobile-browser")));
+  assert.ok(pdfEditor.flows.filter((flow) => !flow.modes.includes("browser")).every((flow) => !flow.modes.includes("mobile-browser")));
+});
+
+test("ad rendering flow reports provider document and creative state", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-ads", dialog: {} });
+  const observations = [
+    { ok: true, slotCount: 1 },
+    { ok: true, slots: [{ type: "responsive", state: "loaded", hasFrame: true, hasDocument: true, providerDocumentReceived: true, providerNodeCount: 1, textLength: 0 }], errors: [], warnings: [] },
+  ];
+  runner.waitForAutomationCondition = async () => observations.shift();
+  const flow = { flowId: "pdf-editor-ad-rendering", name: "Advertisement rendering", pagePath: "/pdf-editor", mode: "browser", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const definition = PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor").flows.find((entry) => entry.id === flow.flowId);
+  const result = await runner.runAdRenderingFlow(
+    { id: "production", baseUrl: "https://native-media-agent.vercel.app" },
+    PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor"),
+    definition,
+    "browser",
+    { status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] },
+    new AbortController().signal,
+    flow,
+    async () => {},
+  );
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.steps.map((step) => step.stepId), ["open-page", "load-ad-slots", "verify-ad-documents"]);
+  assert.equal(result.steps.at(-1).slots[0].providerDocumentReceived, true);
+});
+
+test("ad rendering flow flags a missing provider document instead of hiding it as a resource warning", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-ads-missing-document", dialog: {} });
+  const observations = [
+    { ok: true, slotCount: 1 },
+    { ok: true, slots: [{ type: "responsive", state: "loaded", hasFrame: true, hasDocument: false, providerDocumentReceived: false, providerNodeCount: 0, textLength: 0 }], errors: [{ category: "ad", message: "The ad provider document was not received." }], warnings: [] },
+  ];
+  runner.waitForAutomationCondition = async () => observations.shift();
+  const flow = { flowId: "pdf-editor-ad-rendering", name: "Advertisement rendering", pagePath: "/pdf-editor", mode: "browser", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const definition = PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor").flows.find((entry) => entry.id === flow.flowId);
+  const result = await runner.runAdRenderingFlow(
+    { id: "production", baseUrl: "https://native-media-agent.vercel.app" },
+    PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor"),
+    definition,
+    "browser",
+    { status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] },
+    new AbortController().signal,
+    flow,
+    async () => {},
+  );
+  assert.equal(result.status, "failed");
+  assert.match(result.errors[0].message, /provider document was not received/i);
+});
+
+test("PDF editor journeys expose ordered steps and deterministic in-memory fixtures", () => {
+  const byId = Object.fromEntries(PDF_EDITOR_FLOW_DEFINITIONS.map((flow) => [flow.id, flow]));
+  assert.deepEqual(byId["pdf-editor-blank-page-export"].steps.map((step) => step.id), ["open-editor", "start-blank-page", "verify-one-page", "export-pdf", "verify-export"]);
+  assert.equal(byId["pdf-editor-save-reopen"].modes.join(","), "local-connected");
+  assert.equal(byId["pdf-editor-history-preview"].modes.join(","), "local-connected");
+  assert.deepEqual(byId["pdf-editor-history-preview"].steps.map((step) => step.id), ["open-editor", "start-blank-page", "save-history", "open-history", "view-history-preview", "verify-history-preview", "check-history-actions"]);
+  assert.equal(byId["pdf-editor-copy-paste"].steps.at(-1).id, "verify-export");
+  assert.equal(Buffer.from(AUTOMATION_PDF_FIXTURE_BASE64, "base64").subarray(0, 5).toString(), "%PDF-");
+  assert.equal(Buffer.from(AUTOMATION_PNG_FIXTURE_BASE64, "base64").subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
 });
 
 test("page flow fingerprints include page, flow, mode, and step", () => {
@@ -107,6 +208,191 @@ test("page flows publish each completed smoke step and produce a separate flow r
   assert.deepEqual(progress.filter((value) => value.phase === "flow-step").map((value) => value.stepId), ["open-page", "usable-ui", "page-apis"]);
   assert.ok(progress.some((value) => value.phase === "flow-step" && value.report.flows[0].flows[0].steps.length === 2));
   assert.ok(progress.some((value) => value.phase === "flow-complete" && value.report.flows[0].flows[0].status === "passed"));
+  assert.ok(progress.filter((value) => value.phase === "flow-step").every((value) => value.flowComplete === false));
+  assert.ok(progress.filter((value) => value.phase === "flow-complete").every((value) => value.flowComplete === true));
+});
+
+test("specialized PDF editor flows publish every step with an exact live total", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-specialized-progress", dialog: {} });
+  runner.createWindow = async () => {};
+  runner.closeWindow = async () => {};
+  runner.runPage = async (_target, route) => ({ kind: "page", path: route, method: "GET", status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] });
+  runner.selectProcessingMode = async () => ({ selected: true, available: true, ready: true });
+  runner.runPdfEditorJourney = async (_target, _page, definition, _mode, _preflight, _signal, flow, onStep) => {
+    for (const definitionStep of definition.steps) {
+      const step = { stepId: definitionStep.id, name: definitionStep.name, status: "passed", durationMs: 1, errors: [], warnings: [] };
+      flow.steps.push(step);
+      await onStep(flow, step);
+    }
+    flow.status = "passed";
+    return flow;
+  };
+  const progress = [];
+  const result = await runner.run({ runKind: "flows", targetMode: "local", localUrl: "http://localhost:3000", pagePath: "/pdf-editor", flowIds: ["pdf-editor-blank-page-export"], processingMode: "browser", saveReport: false }, (value) => progress.push(value));
+  const steps = PDF_EDITOR_FLOW_DEFINITIONS.find((flow) => flow.id === "pdf-editor-blank-page-export").steps;
+  const completed = progress.findLast((value) => value.phase === "flow-complete");
+  assert.equal(steps.length, 5);
+  assert.equal(completed.current, 6);
+  assert.equal(completed.total, 6);
+  assert.equal(completed.flowComplete, true);
+  assert.equal(result.report.flows[0].flows[0].steps.length, steps.length);
+  assert.deepEqual(progress.filter((value) => value.phase === "flow-step").map((value) => value.stepId), steps.map((step) => step.id));
+});
+
+test("PDF editor history flow verifies the preview and history actions", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-history-preview", dialog: {} });
+  runner.navigate = async () => ({ loadError: null, httpStatus: 200, resourceErrors: [], inspection: { finalUrl: "https://native-media-agent.vercel.app/pdf-editor" } });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 5, expectedCount: 2, expectedTotal: 2, hasModeText: true, fallbackVisible: true });
+  runner.runApiCheck = async () => ({ status: "passed", httpStatus: 200, errors: [], warnings: [] });
+  runner.selectProcessingMode = async () => ({ selected: true, available: true, ready: true });
+  runner.setPdfEditorFilename = async () => ({ ok: true });
+  runner.clickAutomationControl = async () => ({ ok: true });
+  runner.waitForAutomationCondition = async (script) => {
+    if (script.includes("history-preview-pdf")) return { ok: true, pdfHeader: true, previewSrc: "blob:automation" };
+    if (script.includes("History actions are missing")) return { ok: true, actions: { preview: true, download: true, edit: true, delete: true } };
+    return { ok: true, historyItemVisible: true };
+  };
+  let cleaned = false;
+  runner.cleanupPdfEditorHistory = async () => { cleaned = true; return { ok: true }; };
+  const flow = { flowId: "pdf-editor-history-preview", name: "History preview and actions", pagePath: "/pdf-editor", mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const definition = PDF_EDITOR_FLOW_DEFINITIONS.find((entry) => entry.id === flow.flowId);
+  const page = PAGE_FLOW_CATALOG.find((entry) => entry.path === "/pdf-editor");
+  const result = await runner.runPdfEditorJourney(
+    { id: "production", baseUrl: "https://native-media-agent.vercel.app" },
+    page,
+    definition,
+    "local-connected",
+    null,
+    new AbortController().signal,
+    flow,
+    async () => {},
+  );
+  assert.equal(result.status, "passed");
+  assert.equal(cleaned, true);
+  assert.deepEqual(result.steps.map((step) => step.stepId), definition.steps.map((step) => step.id));
+  assert.equal(result.steps.find((step) => step.stepId === "verify-history-preview").pdfHeader, true);
+  assert.equal(result.steps.find((step) => step.stepId === "check-history-actions").actions.preview, true);
+});
+
+test("browser PDF editor flows keep Local-agent-only steps skipped instead of warning", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-browser-capability", dialog: {} });
+  runner.navigate = async () => ({
+    loadError: null,
+    httpStatus: 200,
+    resourceErrors: [{ category: "resource", url: "https://native-media-agent.vercel.app/api/pdf/worker", message: "net::ERR_FAILED at https://native-media-agent.vercel.app/api/pdf/worker" }],
+    inspection: { finalUrl: "https://native-media-agent.vercel.app/pdf-editor", rootPresent: true },
+  });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 5, expectedCount: 1, expectedTotal: 1, hasModeText: true, fallbackVisible: true });
+  runner.runApiCheck = async () => ({ status: "passed", httpStatus: 200, errors: [], warnings: [] });
+  runner.selectProcessingMode = async () => ({ selected: true, available: true, ready: true });
+  runner.clickAutomationControl = async () => ({ ok: true });
+  runner.injectAutomationFile = async () => ({ ok: true });
+  runner.waitForAutomationCondition = async () => ({ ok: true, pageCount: 1, imageCount: 1, textCount: 0 });
+  runner.inspectPdfEditorObjects = async () => ({ pageCount: 1, imageCount: 1, textCount: 0 });
+  runner.exportPdfAndVerify = async () => ({ ok: true, pdfHeader: true, pageCount: 1 });
+  const flow = { flowId: "pdf-editor-image-text-export", name: "Image and text editing", pagePath: "/pdf-editor", mode: "browser", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const definition = PDF_EDITOR_FLOW_DEFINITIONS.find((entry) => entry.id === flow.flowId);
+  const page = PAGE_FLOW_CATALOG.find((entry) => entry.path === "/pdf-editor");
+  const result = await runner.runPdfEditorJourney(
+    { id: "production", baseUrl: "https://native-media-agent.vercel.app" },
+    page,
+    definition,
+    "browser",
+    null,
+    new AbortController().signal,
+    flow,
+    async () => {},
+  );
+  const addText = result.steps.find((step) => step.stepId === "add-text");
+  assert.equal(addText.status, "skipped");
+  assert.equal(addText.warnings.length, 0);
+  assert.match(addText.skipReason, /requires Local agent processing/);
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(result.steps.find((step) => step.stepId === "open-editor").warnings, []);
+});
+
+test("automation waits for the rendered processing widget before selecting a mode", async () => {
+  let selectionScript = "";
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-processing-mode", dialog: {} });
+  runner.window = {
+    isDestroyed: () => false,
+    webContents: {
+      executeJavaScript: async (script) => {
+        selectionScript = script;
+        return { selected: true, available: true, ready: true };
+      },
+    },
+  };
+  const result = await runner.selectProcessingMode("local");
+  assert.equal(result.ready, true);
+  assert.match(selectionScript, /button\[aria-pressed\]/);
+  assert.match(selectionScript, /while \(\(!button \|\| button\.disabled\)/);
+  assert.match(selectionScript, /waitForAvailability \? 15000 : 0/);
+});
+
+test("usable pages ignore same-origin app.css aborts after a successful render", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-app-css", dialog: {} });
+  runner.navigate = async () => ({
+    loadError: null,
+    downloadStarted: false,
+    httpStatus: 200,
+    consoleMessages: [],
+    rendererErrors: [],
+    resourceErrors: [{ category: "resource", url: "https://native-media-agent.vercel.app/app.css", message: "net::ERR_ABORTED at https://native-media-agent.vercel.app/app.css" }],
+    inspection: { finalUrl: "https://native-media-agent.vercel.app/pdf-editor", title: "PDF editor", rootPresent: true, bodyText: "PDF editor", fontChecks: [] },
+  });
+  const result = await runner.runPage({ id: "production", baseUrl: "https://native-media-agent.vercel.app" }, "/pdf-editor", new AbortController().signal, {}, 0, 1, () => {}, "app-css");
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.warnings, []);
+});
+
+test("usable flows ignore aborted external ad resources", () => {
+  const warnings = filterNonBlockingResourceWarnings([
+    { category: "resource", url: "https://bauval.org/ad.js", message: "net::ERR_ABORTED at https://bauval.org/ad.js" },
+    { category: "resource", url: "https://native-media-agent.vercel.app/app.css", message: "net::ERR_ABORTED at https://native-media-agent.vercel.app/app.css" },
+    { category: "resource", url: "https://native-media-agent.vercel.app/api/capabilities", message: "net::ERR_FAILED at https://native-media-agent.vercel.app/api/capabilities" },
+  ], { pageIsUsable: true, pageUrl: "https://native-media-agent.vercel.app/pdf-editor" });
+  assert.deepEqual(warnings, [{ category: "resource", url: "https://native-media-agent.vercel.app/api/capabilities", message: "net::ERR_FAILED at https://native-media-agent.vercel.app/api/capabilities" }]);
+});
+
+test("PDF worker resource noise is ignored only after the endpoint is verified", () => {
+  const resource = [{ category: "resource", url: "https://native-media-agent.vercel.app/api/pdf/worker", message: "net::ERR_FAILED at https://native-media-agent.vercel.app/api/pdf/worker" }];
+  assert.equal(filterNonBlockingResourceWarnings(resource, { pageIsUsable: true, pageUrl: "https://native-media-agent.vercel.app/pdf-editor", pdfWorkerReady: false }).length, 1);
+  assert.deepEqual(filterNonBlockingResourceWarnings(resource, { pageIsUsable: true, pageUrl: "https://native-media-agent.vercel.app/pdf-editor", pdfWorkerReady: true }), []);
+});
+
+test("automation control lookup includes accessible names for icon-only controls", async () => {
+  let script = "";
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-accessible-controls", dialog: {} });
+  runner.window = {
+    isDestroyed: () => false,
+    webContents: {
+      executeJavaScript: async (value) => { script = value; return { ok: true }; },
+    },
+  };
+  await runner.clickAutomationControl({ text: "Open other PDF tools", selector: 'button[aria-label="Open other PDF tools"]' });
+  assert.match(script, /getAttribute\("aria-label"\)/);
+  assert.match(script, /getAttribute\("title"\)/);
+});
+
+test("PDF export verification reads the result summary page count", async () => {
+  let script = "";
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-pdf-count", dialog: {} });
+  runner.window = {
+    isDestroyed: () => false,
+    webContents: {
+      executeJavaScript: async (value) => {
+        script = value;
+        return { ok: true, pdfHeader: true, downloadUrl: "blob:automation", pageCount: 2 };
+      },
+    },
+  };
+  const result = await runner.exportPdfAndVerify(new AbortController().signal, 2);
+  assert.equal(result.pageCount, 2);
+  assert.match(script, /result-summary/);
+  assert.match(script, /explicitPageCount/);
+  assert.doesNotMatch(script, /body\.match\(\/Pages\?/);
 });
 
 test("disconnected page flows stop and restore a running agent", async () => {
@@ -123,13 +409,14 @@ test("disconnected page flows stop and restore a running agent", async () => {
   });
   runner.createWindow = async () => {};
   runner.closeWindow = async () => {};
-  runner.runPage = async (_target, route) => ({ kind: "page", path: route, method: "GET", status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] });
+  runner.runPage = async (_target, route) => ({ kind: "page", path: route, method: "GET", status: "warning", httpStatus: 200, durationMs: 1, errors: [], warnings: [{ category: "resource", message: "A non-blocking resource warning" }] });
   runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 3, expectedCount: 2, expectedTotal: 2, hasModeText: true, fallbackVisible: true });
   runner.runFlowApiChecks = async () => [];
   const result = await runner.run({ runKind: "flows", targetMode: "local", localUrl: "http://localhost:3000", pagePath: "/pdf-editor", flowIds: ["pdf-editor-smoke"], processingMode: "local-disconnected", saveReport: false });
-  assert.equal(result.report.flowSummary.passed, 1);
+  assert.equal(result.report.flowSummary.warnings, 1);
   assert.equal(stopped, true);
   assert.equal(started, true);
+  assert.deepEqual(result.report.flows[0].flows[0].steps.map((step) => step.stepId), ["open-page", "usable-ui", "page-apis"]);
 });
 
 test("page automation fingerprints normalize equivalent issue messages", () => {
@@ -335,4 +622,70 @@ test("page automation HTML includes accessible graphical buckets and no credenti
   assert.match(html, /5xx/);
   assert.match(html, /Production versus local/);
   assert.doesNotMatch(html, /secret-token/);
+});
+
+test("page health summarizes desktop and mobile web vitals separately", () => {
+  const webVitals = {
+    pages: [
+      { targetId: "production", path: "/", desktop: { lcpMs: 1200, cls: 0.04, pltMs: 1400 }, mobile: { lcpMs: 2600, cls: 0.12, pltMs: 3100 } },
+      { targetId: "production", path: "/pdf-editor", desktop: { lcpMs: 1800, cls: 0.06, pltMs: 2000 }, mobile: { lcpMs: 3000, cls: 0.18, pltMs: 3600 } },
+    ],
+  };
+  const summary = summarizeWebVitals(webVitals);
+  assert.equal(summary.pages.length, 2);
+  assert.equal(summary.averages.desktop.lcpMs, 1500);
+  assert.equal(summary.averages.mobile.cls, 0.15);
+  assert.equal(summary.targetAverages[0].targetId, "production");
+  assert.equal(summary.averages.desktop.lcpMsRating, "good");
+  assert.equal(summary.averages.mobile.lcpMsRating, "needs-improvement");
+});
+
+test("page health collects desktop and mobile measurements per page and publishes both", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-health-vitals", dialog: {} });
+  const configuredProfiles = [];
+  runner.setPerformanceViewport = async (profile) => {
+    configuredProfiles.push(profile);
+    return { ok: true };
+  };
+  runner.clearPerformanceViewport = async () => {};
+  runner.navigate = async () => ({ inspection: { finalUrl: "https://native-media-agent.vercel.app/pdf-editor" }, httpStatus: 200 });
+  runner.measureWebVitals = async (profile) => profile === "desktop"
+    ? { lcpMs: 1200, cls: 0.04, pltMs: 1400, status: "passed", errors: [], warnings: [] }
+    : { lcpMs: 2800, cls: 0.13, pltMs: 3200, status: "passed", errors: [], warnings: [] };
+  const report = { targets: [], webVitals: { profiles: ["desktop", "mobile"], pages: [], averages: {}, targetAverages: [] } };
+  const progress = [];
+  await runner.collectWebVitalsForPage(
+    { id: "production", baseUrl: "https://native-media-agent.vercel.app" },
+    "/pdf-editor",
+    { status: "passed", httpStatus: 200 },
+    new AbortController().signal,
+    report,
+    (value) => progress.push(value),
+    "vitals-run",
+    33,
+    100,
+  );
+  assert.deepEqual(configuredProfiles, ["mobile"]);
+  assert.equal(report.webVitals.pages.length, 1);
+  assert.equal(report.webVitals.pages[0].desktop.lcpMs, 1200);
+  assert.equal(report.webVitals.pages[0].mobile.cls, 0.13);
+  assert.equal(report.webVitals.averages.desktop.pltMs, 1400);
+  assert.equal(report.webVitals.averages.mobile.pltMs, 3200);
+  assert.deepEqual(progress.map((value) => value.profile), ["desktop", "mobile"]);
+  assert.ok(progress.every((value) => value.phase === "web-vitals" && value.completedWebVitals));
+});
+
+test("page automation HTML includes independent web vitals graphs", () => {
+  const report = failedReport("vitals");
+  report.webVitals = {
+    pages: [{ targetId: "production", path: "/pdf-editor", desktop: { lcpMs: 1200, cls: 0.04, pltMs: 1400 }, mobile: { lcpMs: 2800, cls: 0.13, pltMs: 3200 } }],
+  };
+  const html = reportHtml({ ...report, summary: summarize(report) }, [], 0);
+  assert.match(html, /Web Vitals and performance/);
+  assert.match(html, /Desktop/);
+  assert.match(html, /Mobile/);
+  assert.match(html, /LCP/);
+  assert.match(html, /CLS/);
+  assert.match(html, /PLT/);
+  assert.match(html, /vitals-track/);
 });

@@ -44,6 +44,7 @@ for (const file of [
   "agent/preload.cjs",
   "agent/page-automation-preload.cjs",
   "agent/page-automation.cjs",
+  "agent/android-device.cjs",
   "agent/dashboard.html",
   "agent/media-toolbox-logo-128.png",
   "agent/dashboard.css",

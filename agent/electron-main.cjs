@@ -7,6 +7,7 @@ const { autoUpdater } = require("electron-updater");
 const { createLicenseServerManager, findNode22Executable } = require("./license-server-manager.cjs");
 const { compareVersions, createRuntimeUpdater, readInstalledRuntime } = require("./runtime-update.cjs");
 const { PageAutomationRunner } = require("./page-automation.cjs");
+const { AndroidDeviceManager } = require("./android-device.cjs");
 const { resolveAgentBuildConfig } = require("./build-config.cjs");
 const BUILD_CONFIG = resolveAgentBuildConfig({ applicationName: app.getName() });
 const PRODUCT_NAME = BUILD_CONFIG.productName;
@@ -275,6 +276,7 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   function registerDashboardIpc() {
+    const androidDeviceManager = new AndroidDeviceManager({ homeDir: app.getPath("home") });
     pageAutomationRunner = new PageAutomationRunner({
       BrowserWindow,
       preloadPath: path.join(__dirname, "page-automation-preload.cjs"),
@@ -283,6 +285,7 @@ if (!app.requestSingleInstanceLock()) {
       getAgentState: () => agent?.getManagementState?.(),
       stopAgent: () => agent?.stopAgentServer?.(),
       startAgent: () => agent?.startAgentServer?.(),
+      androidDeviceManager,
     });
 
     async function requireAdminAutomation() {
@@ -362,6 +365,14 @@ if (!app.requestSingleInstanceLock()) {
       await requireAdminAutomation();
       return pageAutomationRunner.getPageFlowCatalog();
     });
+    ipcMain.handle("agent:connect-android-device", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.connectAndroidDevice();
+    });
+    ipcMain.handle("agent:get-android-device-state", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.getAndroidDeviceState();
+    });
     ipcMain.handle("agent:choose-page-automation-folder", async () => {
       await requireAdminAutomation();
       return pageAutomationRunner.chooseFolder();
@@ -438,6 +449,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.handle("agent:logout", async () => {
       pageAutomationRunner?.cancel();
+      await pageAutomationRunner?.disconnectAndroidDevice?.();
       await agent.logoutLicenseAdmin();
       agent.logoutAdmin();
       return withDesktopMetadata(agent.getManagementState());
@@ -604,7 +616,8 @@ if (!app.requestSingleInstanceLock()) {
     // helper. Keep it in the Dock and let macOS install its application menu
     // when the dashboard window becomes the active app.
     if (process.platform === "darwin") app.dock?.show();
-    app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] });
+    const openAtLogin = !process.defaultApp && BUILD_CONFIG.mode === "prod";
+    app.setLoginItemSettings({ openAtLogin, args: openAtLogin ? ["--hidden"] : [] });
     app.setAsDefaultProtocolClient("mediatoolbox");
     // Safari on macOS requires the existing trusted HTTPS loopback endpoint.
     // Windows/Linux browsers can reject the per-install self-signed

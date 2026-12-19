@@ -316,6 +316,7 @@ test("runtime package includes the verified dashboard shell used after an unsign
     "agent/dashboard-legal.css",
     "agent/dashboard-interactions.css",
     "agent/dashboard-renderer.js",
+    "agent/android-device.cjs",
     "agent/legal/privacy-policy.html",
     "agent/legal/terms.html",
   ]) assert.match(source, new RegExp(JSON.stringify(file).replaceAll(".", "\\.")));
