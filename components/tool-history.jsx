@@ -9,6 +9,7 @@ import { DismissibleMessage } from "./dismissible-message.jsx";
 import { historyReopenMode, rememberHistoryEdit } from "./history-edit.js";
 import { deleteLocalHistory, getLocalHistory, openLocalResultsFolder } from "./processing-client.js";
 import { AdsterraResponsiveBanner } from "./adsterra-responsive-banner.jsx";
+import { PdfResultPreview } from "./pdf-result-preview.jsx";
 
 const toolNames = {
   "image-converter": "Image conversion",
@@ -313,6 +314,10 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
   const [previewError, setPreviewError] = useState(false);
   const [portalRoot, setPortalRoot] = useState(null);
   const tool = item.tool;
+  const isPdfResult = tool === "pdf-editor"
+    || tool === "pdf-text-editor"
+    || tool === "pdf-compressor"
+    || (tool === "sign-images-pdfs" && /\.pdf$/i.test(result.filename || ""));
 
   useEffect(() => {
     // Mount the preview outside the page shell so the sticky navigation cannot
@@ -347,7 +352,7 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
         {previewUrl && (tool === "video-repair" || tool === "video-compressor") && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-video-preview`}><AlertTriangle size={18} /><span>This video cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <video className="history-preview-video" controls autoPlay={false} preload="metadata" playsInline onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved video"}`}><source src={previewUrl} /></video>)}
         {previewUrl && tool === "audio-extractor" && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-audio-preview`}><AlertTriangle size={18} /><span>This audio cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <audio className="history-preview-audio" controls preload="metadata" onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved audio"}`}><source src={previewUrl} /></audio>)}
         {tool === "pdf-to-images" && <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-archive-preview`}><FileImage size={18} /><span>This result is a ZIP archive containing {result.pageCount || "the"} numbered page images. Download it to view the images.</span></DismissibleMessage>}
-        {(previewUrl && (tool === "pdf-editor" || tool === "pdf-text-editor" || tool === "pdf-compressor" || (tool === "sign-images-pdfs" && /\.pdf$/i.test(result.filename || "")))) && <iframe className="history-preview-pdf" src={previewUrl} title={`Preview of ${result.filename || "saved PDF"}`} />}
+        {previewUrl && isPdfResult && <PdfResultPreview result={{ ...result, previewUrl }} title="Saved PDF preview" subtitle="Scroll to review all pages" />}
       </div>
       <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
       </div>
