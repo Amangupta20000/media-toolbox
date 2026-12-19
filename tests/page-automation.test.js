@@ -27,6 +27,7 @@ const {
   statusGroup,
   summarize,
   summarizeWebVitals,
+  validatePdfEditorFontEvidence,
 } = require("../agent/page-automation.cjs");
 
 function failedReport(runId, includeIssue = true) {
@@ -174,6 +175,36 @@ test("ad rendering flow flags a missing provider document instead of hiding it a
   );
   assert.equal(result.status, "failed");
   assert.match(result.errors[0].message, /provider document was not received/i);
+});
+
+test("ad rendering flow treats a final empty creative as a real failure", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-ads-empty", dialog: {} });
+  const observations = [
+    { ok: true, slotCount: 1 },
+    {
+      ok: true,
+      slots: [{ type: "native", placement: "native", state: "empty", hasFrame: false, hasDocument: false, providerDocumentReceived: false, providerNodeCount: 0, textLength: 0 }],
+      errors: [{ category: "ad-empty", message: "The ad provider returned an empty slot after all configured placements were tried; no creative was rendered." }],
+      warnings: [],
+    },
+  ];
+  runner.waitForAutomationCondition = async () => observations.shift();
+  const flow = { flowId: "pdf-editor-ad-rendering", name: "Advertisement rendering", pagePath: "/pdf-editor", mode: "browser", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const definition = PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor").flows.find((entry) => entry.id === flow.flowId);
+  const result = await runner.runAdRenderingFlow(
+    { id: "production", baseUrl: "https://native-media-agent.vercel.app" },
+    PAGE_FLOW_CATALOG.find((page) => page.path === "/pdf-editor"),
+    definition,
+    "browser",
+    { status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] },
+    new AbortController().signal,
+    flow,
+    async () => {},
+  );
+  assert.equal(result.status, "failed");
+  assert.equal(result.warnings.length, 0);
+  assert.equal(result.errors[0].category, "ad-empty");
+  assert.match(result.errors[0].message, /after all configured placements/i);
 });
 
 test("PDF editor journeys expose ordered steps and deterministic in-memory fixtures", () => {
@@ -419,6 +450,29 @@ test("font automation focuses the new text box before waiting for its font selec
   assert.ok(source.indexOf("box.dispatchEvent(new PointerEvent(\"pointerdown\"", activation) > activation);
   assert.ok(selector > activation);
   assert.match(source, /could not be focused for editing/);
+});
+
+test("font preview verification uses pre-export font evidence instead of removed editor text boxes", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-font-preview", dialog: {} });
+  runner.pdfEditorFontEvidence = {
+    observedFonts: PDF_EDITOR_AUTOMATION_FONTS.map((font) => `"${font.cssNeedle}"`),
+  };
+  let script = "";
+  runner.waitForAutomationCondition = async (value) => {
+    script = value;
+    return { ok: true, renderedPages: 1 };
+  };
+  const result = await runner.verifyPdfEditorFontPreview();
+  assert.equal(result.verification, "pre-export font evidence and rendered PDF preview");
+  assert.equal(result.renderedPages, 1);
+  assert.deepEqual(result.expectedFonts, PDF_EDITOR_AUTOMATION_FONTS.map((font) => font.value));
+  assert.doesNotMatch(script, /textObjects|inspectPdfEditorObjects/);
+});
+
+test("font evidence reports incomplete or mismatched selections", () => {
+  const result = validatePdfEditorFontEvidence(PDF_EDITOR_AUTOMATION_FONTS, ["arial, helvetica, sans-serif"]);
+  assert.equal(result.ok, false);
+  assert.equal(result.mismatches.length, PDF_EDITOR_AUTOMATION_FONTS.length - 1);
 });
 
 test("PDF export verification reads the result summary page count", async () => {

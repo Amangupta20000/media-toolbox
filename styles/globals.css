@@ -11806,6 +11806,19 @@ html body .app-shell :is(
   box-shadow: none !important;
 }
 
+/* A native slot may fall back to a responsive creative after the native
+   provider reports no fill. Keep that fallback at banner height instead of
+   inheriting the tall native slot, while still collapsing a final empty slot. */
+html body .app-shell .adsterra-native-ad[data-ad-placement^="responsive-fallback-"]:not([data-ad-state="idle"]):not([data-ad-state="empty"]) {
+  min-height: 101px !important;
+}
+
+@media (max-width: 680px) {
+  html body .app-shell .adsterra-native-ad[data-ad-placement^="responsive-fallback-"]:not([data-ad-state="idle"]):not([data-ad-state="empty"]) {
+    min-height: 91px !important;
+  }
+}
+
 /*
  * ProcessingMode owns the processing-location widget completely.
  *

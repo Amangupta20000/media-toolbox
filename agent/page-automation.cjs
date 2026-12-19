@@ -409,7 +409,7 @@ function adSlotInspectionScript() {
       const body=frameDocument?.body||null;
       const providerNodes=body?[...body.querySelectorAll("iframe,img,object,embed,a[href],canvas,svg,video")].filter(visible):[];
       const text=String(body?.innerText||"").trim();
-      return {type:slot.getAttribute("data-ad-type")||"unknown",state:slot.getAttribute("data-ad-state")||"unknown",visible:visible(slot),hasFrame:Boolean(frame),hasDocument:Boolean(frameDocument?.body),providerDocumentReceived:Boolean(body&&(text.length>3||providerNodes.length>0)),providerNodeCount:providerNodes.length,textLength:text.length};
+      return {type:slot.getAttribute("data-ad-type")||"unknown",placement:slot.getAttribute("data-ad-placement")||"",state:slot.getAttribute("data-ad-state")||"unknown",visible:visible(slot),hasFrame:Boolean(frame),hasDocument:Boolean(frameDocument?.body),providerDocumentReceived:Boolean(body&&(text.length>3||providerNodes.length>0)),providerNodeCount:providerNodes.length,textLength:text.length};
     };
     return {ok:true,slots:slots.map(inspect),slotCount:slots.length};
   })()`;
@@ -830,6 +830,18 @@ function webVitalsHtml(webVitals = {}) {
   return `<section class="chart web-vitals"><h2>Web Vitals and performance</h2><p>Google-style thresholds are shown independently for desktop and mobile. FCP, LCP, TBT, CLS, Speed Index, and page-load timing are measured separately per page and averaged across the site.</p><div class="vitals-profiles">${profileCard("desktop")}${profileCard("mobile")}</div><h3>Per-page measurements</h3><table><thead><tr><th>Target</th><th>Page</th><th>Desktop · FCP / LCP / TBT / CLS / Speed Index / PLT</th><th>Mobile · FCP / LCP / TBT / CLS / Speed Index / PLT</th></tr></thead><tbody>${pageRows || "<tr><td colspan=\"4\">No page measurements yet.</td></tr>"}</tbody></table></section>`;
 }
 
+function validatePdfEditorFontEvidence(expectedFonts = PDF_EDITOR_AUTOMATION_FONTS, observedFonts = []) {
+  const expected = expectedFonts.map((font) => ({ value: font.value, label: font.label, cssNeedle: font.cssNeedle }));
+  const observed = Array.isArray(observedFonts) ? observedFonts : [];
+  const mismatches = expected.filter((font, index) => !String(observed[index] || "").toLocaleLowerCase().includes(font.cssNeedle));
+  return {
+    ok: observed.length === expected.length && mismatches.length === 0,
+    expected,
+    observed,
+    mismatches,
+  };
+}
+
 function reportHtml(report, activeIssues = [], resolvedCount = 0) {
   const summary = report.summary || summarize(report);
   const flowSummary = report.flowSummary || summarizeFlows(report);
@@ -863,6 +875,7 @@ class PageAutomationRunner {
     this.androidDeviceManager = androidDeviceManager || null;
     this.mobileClient = null;
     this.performanceDebuggerAttached = false;
+    this.pdfEditorFontEvidence = null;
   }
 
   defaultFolder() { return path.join(this.userDataPath, "data", "Results", "Automation"); }
@@ -1369,22 +1382,22 @@ class PageAutomationRunner {
   }
 
   async verifyPdfEditorFontPreview(expectedFonts = PDF_EDITOR_AUTOMATION_FONTS) {
-    const expected = expectedFonts.map((font) => ({ value: font.value, label: font.label, cssNeedle: font.cssNeedle }));
+    const fontEvidence = validatePdfEditorFontEvidence(expectedFonts, this.pdfEditorFontEvidence?.observedFonts);
+    if (!fontEvidence.ok) {
+      const missing = fontEvidence.mismatches.map((font) => font.label).join(", ") || "text boxes";
+      throw new Error(`The selected fonts were not verified before export: ${missing}.`);
+    }
     const preview = await this.waitForAutomationCondition(`async(args)=>{
       const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
-      const state=${awaitableInspectScript()};
-      const boxes=(state.textObjects||[]).slice(-args.expected.length);
-      const mismatches=args.expected.filter((font,index)=>!String(boxes[index]?.fontFamily||"").includes(font.cssNeedle));
       const card=document.querySelector(".pdf-job-card.success");
       const preview=card?.querySelector(".pdf-result-preview");
       const previewError=preview?.querySelector(".preview-unavailable, .pdf-preview-error");
       const renderedPages=[...(preview?.querySelectorAll(".pdf-result-page img")||[])].filter(visible);
-      if(!preview||!visible(preview)||previewError&&visible(previewError)||renderedPages.length<1)return {ok:false,message:"The exported PDF preview is blank or unavailable.",state,renderedPages:renderedPages.length};
-      if(mismatches.length)return {ok:false,message:"The editor did not preserve every selected font before export: "+mismatches.map((font)=>font.label).join(", ")+".",mismatches,observed:boxes,state,renderedPages:renderedPages.length};
-      return {ok:true,renderedPages:renderedPages.length,observed:boxes.map((box)=>box.fontFamily)};
-    }`, { expected }, 30000);
+      if(!preview||!visible(preview)||previewError&&visible(previewError)||renderedPages.length<1)return {ok:false,message:"The exported PDF preview is blank or unavailable.",renderedPages:renderedPages.length};
+      return {ok:true,renderedPages:renderedPages.length};
+    }`, {}, 30000);
     if (!preview.ok) throw new Error(preview.last?.message || "The exported PDF preview was not rendered with the selected fonts.");
-    return preview;
+    return { ...preview, expectedFonts: fontEvidence.expected.map((font) => font.value), observedFonts: fontEvidence.observed, verification: "pre-export font evidence and rendered PDF preview" };
   }
 
   async waitForPdfEditorState(predicate, timeout = 15000) {
@@ -1495,8 +1508,8 @@ class PageAutomationRunner {
           if(pending)return {ok:false,pending:true,slots};
           const documentErrors=slots.filter((slot)=>slot.state==="loaded"&&(!slot.hasDocument||!slot.providerDocumentReceived)).map((slot)=>({category:"ad",message:
             slot.hasDocument?"The ad provider document was received but no creative was rendered.":"The ad provider document was not received."}));
-          const emptyWarnings=slots.filter((slot)=>slot.state==="empty").map((slot)=>({category:"ad-empty",message:"The ad provider returned an empty slot; no creative was rendered."}));
-          return {ok:true,slots,errors:documentErrors,warnings:emptyWarnings};
+          const emptyErrors=slots.filter((slot)=>slot.state==="empty").map((slot)=>({category:"ad-empty",message:"The ad provider returned an empty slot after all configured placements were tried; no creative was rendered."}));
+          return {ok:true,slots,errors:[...documentErrors,...emptyErrors],warnings:[]};
         }`, {}, 20000);
         if (!state.ok) throw new Error("The ad slot did not finish loading; no provider document or empty response was received.");
         return { slots: state.slots, errors: state.errors || [], warnings: state.warnings || [] };
@@ -1519,6 +1532,7 @@ class PageAutomationRunner {
   async runPdfEditorJourney(target, page, definition, mode, preflight, signal, flow, onStep, modeState = {}) {
     const started = Date.now();
     const result = flow;
+    if (definition.journey === "font-export") this.pdfEditorFontEvidence = null;
     const addStep = async (step) => {
       result.steps.push(step);
       result.errors.push(...(step.errors || []));
@@ -1730,11 +1744,13 @@ class PageAutomationRunner {
             const state = await this.inspectPdfEditorObjects();
             const expected = PDF_EDITOR_AUTOMATION_FONTS;
             const boxes = (state.textObjects || []).slice(-expected.length);
-            const mismatches = expected.filter((font, index) => !String(boxes[index]?.fontFamily || "").includes(font.cssNeedle));
-            if (boxes.length !== expected.length || mismatches.length) {
+            const fontEvidence = validatePdfEditorFontEvidence(expected, boxes.map((box) => box.fontFamily));
+            if (!fontEvidence.ok) {
+              const mismatches = fontEvidence.mismatches;
               throw new Error(`Expected ${expected.length} text boxes with the selected fonts; missing or mismatched fonts: ${mismatches.map((font) => font.label).join(", ") || "text boxes"}.`);
             }
-            return { ...state, expectedFonts: expected.map((font) => font.value), observedFonts: boxes.map((box) => box.fontFamily) };
+            this.pdfEditorFontEvidence = { expectedFonts: fontEvidence.expected, observedFonts: fontEvidence.observed };
+            return { ...state, expectedFonts: fontEvidence.expected.map((font) => font.value), observedFonts: fontEvidence.observed, fontEvidence: "captured before export" };
           });
           break;
         case "verify-objects":
@@ -2720,6 +2736,7 @@ module.exports = {
   summarize,
   summarizeFlows,
   summarizeWebVitals,
+  validatePdfEditorFontEvidence,
   issueRecords,
   flowIssueFingerprint,
   compareReports,
