@@ -32,7 +32,7 @@ export function ProcessingMode({ value, onChange, onChangeView, locations, tool 
           ? mode === "browser" ? "Checking browser support…" : mode === "local" ? "Checking Local agent connection…" : "Checking server connection…"
           : mode === "local" ? "Start and authorize the agent" : mode === "browser" ? browserAvailable ? "Not supported in this browser" : "This tool cannot run in the browser" : "Connect to the server to continue";
         const availabilityLabel = checkingLocations ? "Checking" : available ? "Available" : "Unavailable";
-        return <button type="button" key={mode} className={`processing-location-widget__option ${value === mode ? "is-selected" : ""} ${!available && value !== mode ? "is-unavailable" : ""}`} disabled={!available} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode }); onChange(mode); }}>
+        return <button type="button" key={mode} className={`processing-location-widget__option ${value === mode ? "is-selected" : ""} ${!available && value !== mode ? "is-unavailable" : ""}`} aria-pressed={value === mode} disabled={!available} onClick={() => { pushAnalyticsEvent("processing_mode_selected", { tool, mode }); onChange(mode); }}>
           <Icon size={18} /><span><strong>{label}</strong><small>{available ? detail : unavailableDetail}</small></span><em>{value === mode ? "Selected" : availabilityLabel}</em>
         </button>;
       })}
