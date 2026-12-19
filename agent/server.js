@@ -434,10 +434,10 @@ function localJob(job, token) {
 async function cleanupJob(jobId) {
   const job = getJob(jobId);
   if (!job) return;
-  const result = rawResult(job);
   const sourceDirectory = path.dirname(job.source_path);
+  const resultPath = resultPathFor(job);
   await fsp.rm(sourceDirectory, { recursive: true, force: true });
-  if (result?.path && !result.path.startsWith(`${sourceDirectory}${path.sep}`)) await fsp.rm(result.path, { force: true });
+  if (resultPath && !isWithinDirectory(resultPath, sourceDirectory)) await fsp.rm(resultPath, { force: true });
   deleteJob(jobId);
 }
 
@@ -476,7 +476,7 @@ async function moveKeptResult(job) {
   const resultsDirectory = path.join(config.dataDir, "Results");
   await fsp.mkdir(resultsDirectory, { recursive: true });
   const previousJob = options.replaceJobId ? getJob(options.replaceJobId) : null;
-  const previousPath = previousJob ? rawResult(previousJob)?.path : null;
+  const previousPath = previousJob ? resultPathFor(previousJob) : null;
   const previousIsRetained = previousJob?.tool === job.tool && previousJob.status === "completed" && (() => {
     try { return JSON.parse(previousJob.options_json || "{}").retention === "keep"; } catch { return false; }
   })();
@@ -601,7 +601,50 @@ function resultPathFor(job) {
   if (!result?.path) return null;
   const resolved = path.resolve(result.path);
   const dataRoot = `${path.resolve(config.dataDir)}${path.sep}`;
-  return resolved.startsWith(dataRoot) ? resolved : null;
+  if (resolved.startsWith(dataRoot) && fs.existsSync(resolved)) return resolved;
+
+  // Results recovered from the pre-1.6 storage layout can still have their
+  // old absolute path in result_json. Reconcile those records to the active
+  // Results directory by filename, never by trusting the stored directory.
+  // This keeps history usable while preserving the path-sandbox boundary.
+  const directory = resultsDirectory();
+  const resultsRoot = `${path.resolve(directory)}${path.sep}`;
+  const names = new Set([
+    path.basename(resolved),
+    safeDownloadName(result.filename || ""),
+  ].filter(Boolean));
+  let recoveredPath = null;
+  for (const name of names) {
+    const candidate = path.resolve(directory, name);
+    if (!candidate.startsWith(resultsRoot)) continue;
+    try {
+      if (fs.statSync(candidate).isFile()) {
+        recoveredPath = candidate;
+        break;
+      }
+    } catch {}
+  }
+  if (!recoveredPath) {
+    // A retained result normally has a job-id prefix in its filename, while
+    // result.filename stores the logical name. Use a suffix match only when
+    // it identifies exactly one file, so duplicate names remain safe.
+    const logicalName = safeDownloadName(result.filename || "");
+    if (logicalName) {
+      try {
+        const matches = fs.readdirSync(directory)
+          .filter((name) => name.endsWith(`-${logicalName}`))
+          .map((name) => path.resolve(directory, name))
+          .filter((candidate) => candidate.startsWith(resultsRoot) && fs.statSync(candidate).isFile());
+        if (matches.length === 1) recoveredPath = matches[0];
+      } catch {}
+    }
+  }
+  if (!recoveredPath) return null;
+
+  // Persist the repaired path so subsequent history, replacement, and delete
+  // operations do not need to repeat the legacy-layout lookup.
+  try { updateJob(job.id, { result: { ...result, path: recoveredPath } }); } catch {}
+  return recoveredPath;
 }
 
 function streamResult(request, response, job, preview = false, onComplete = null, requestedFilename = "") {

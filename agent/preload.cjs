@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("mediaToolboxAgent", {
   openResultsFolder: () => ipcRenderer.invoke("agent:open-results-folder"),
   startPageAutomation: (config) => ipcRenderer.invoke("agent:start-page-automation", config),
   cancelPageAutomation: () => ipcRenderer.invoke("agent:cancel-page-automation"),
+  getPageFlowCatalog: () => ipcRenderer.invoke("agent:get-page-flow-catalog"),
   choosePageAutomationFolder: () => ipcRenderer.invoke("agent:choose-page-automation-folder"),
   getPageAutomationState: () => ipcRenderer.invoke("agent:get-page-automation-state"),
   getPageAutomationReports: () => ipcRenderer.invoke("agent:get-page-automation-reports"),

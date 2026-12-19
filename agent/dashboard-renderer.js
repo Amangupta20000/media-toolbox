@@ -24,6 +24,15 @@
   let automationTabActive = false;
   let automationRunning = false;
   let automationView = "run";
+  let automationRunView = "health";
+  let pageFlowCatalog = [];
+  let pageFlowPath = "";
+  let pageFlowTarget = "production";
+  let pageFlowMode = "browser";
+  let selectedPageFlowIds = new Set();
+  let automationFlowStatus = "all";
+  let automationFlowTarget = "";
+  const automationFlowStatuses = ["failed", "warning", "passed", "skipped", "running"];
   let automationComparison = null;
   let automationIssueBucket = "all";
   const automationIssueBuckets = ["critical", "error", "warning", "info"];
@@ -45,6 +54,17 @@
     const notice = el("notice");
     notice.textContent = message || "";
     notice.classList.toggle("hidden", !message);
+  }
+
+  async function copyJsonPayload(payload, successMessage, failureMessage) {
+    try {
+      const value = JSON.stringify(payload, null, 2);
+      if (api.copyText) await api.copyText(value);
+      else await navigator.clipboard.writeText(value);
+      showNotice(successMessage);
+    } catch (error) {
+      showNotice(error.message || failureMessage);
+    }
   }
 
   function setAutomationTab(active) {
@@ -79,6 +99,69 @@
     if (showingComparison) refreshAutomationComparison();
   }
 
+  function setAutomationRunView(view) {
+    automationRunView = view === "flows" ? "flows" : "health";
+    const healthTab = el("automation-health-tab");
+    const flowsTab = el("automation-flows-tab");
+    const healthView = el("automation-health-view");
+    const flowsView = el("automation-flows-view");
+    const sharedControls = document.querySelector(".automation-controls");
+    if (!healthTab || !flowsTab || !healthView || !flowsView) return;
+    const showingFlows = automationRunView === "flows";
+    healthTab.classList.toggle("active", !showingFlows);
+    flowsTab.classList.toggle("active", showingFlows);
+    healthTab.setAttribute("aria-selected", String(!showingFlows));
+    flowsTab.setAttribute("aria-selected", String(showingFlows));
+    healthView.classList.toggle("hidden", showingFlows);
+    flowsView.classList.toggle("hidden", !showingFlows);
+    sharedControls?.classList.toggle("hidden", showingFlows);
+  }
+
+  function selectedPageFlowPage() {
+    return pageFlowCatalog.find((page) => page.path === pageFlowPath) || pageFlowCatalog[0] || null;
+  }
+
+  function renderPageFlowList() {
+    const page = selectedPageFlowPage();
+    const select = el("page-flow-page");
+    const targetSelect = el("page-flow-target");
+    const list = el("page-flow-list");
+    if (select && page && select.value !== page.path) select.value = page.path;
+    if (targetSelect && targetSelect.value !== pageFlowTarget) targetSelect.value = pageFlowTarget;
+    if (!list) return;
+    if (!page) { list.innerHTML = '<div class="empty">No page flows are available.</div>'; return; }
+    if (!selectedPageFlowIds.size) page.flows.forEach((flow) => selectedPageFlowIds.add(flow.id));
+    list.innerHTML = page.flows.map((flow) => `<label class="automation-flow-option"><input type="checkbox" data-page-flow-id="${escapeHtml(flow.id)}"${selectedPageFlowIds.has(flow.id) ? " checked" : ""}><span><strong>${escapeHtml(flow.label)}</strong><small>${escapeHtml(flow.description || "")}</small></span></label>`).join("");
+    list.querySelectorAll("[data-page-flow-id]").forEach((checkbox) => checkbox.addEventListener("change", () => {
+      if (checkbox.checked) selectedPageFlowIds.add(checkbox.dataset.pageFlowId);
+      else selectedPageFlowIds.delete(checkbox.dataset.pageFlowId);
+    }));
+    const warning = el("page-flow-mode-warning");
+    if (warning) warning.classList.toggle("hidden", pageFlowMode !== "local-disconnected");
+  }
+
+  function renderPageFlowCatalog(catalog = []) {
+    pageFlowCatalog = Array.isArray(catalog) ? catalog : [];
+    const select = el("page-flow-page");
+    if (!select) return;
+    if (!pageFlowPath || !pageFlowCatalog.some((page) => page.path === pageFlowPath)) pageFlowPath = pageFlowCatalog[0]?.path || "";
+    select.innerHTML = pageFlowCatalog.map((page) => `<option value="${escapeHtml(page.path)}">${escapeHtml(page.label)}</option>`).join("");
+    select.value = pageFlowPath;
+    renderPageFlowList();
+  }
+
+  function renderPageFlowProgress(value = null) {
+    const panel = el("page-flow-progress");
+    if (!panel) return;
+    if (!value) { panel.classList.add("hidden"); return; }
+    panel.classList.remove("hidden");
+    const current = Number(value.current) || 0;
+    const total = Math.max(current, Number(value.total) || 0);
+    panel.querySelector("strong").textContent = `${value.phase || "Working"}${value.flowId ? ` · ${value.flowId}` : value.path ? ` · ${value.path}` : ""}`;
+    panel.querySelector("span").textContent = `${current} / ${total}`;
+    panel.querySelector("i").style.width = `${total ? Math.min(100, Math.round((current / total) * 100)) : 0}%`;
+  }
+
   function renderAutomationAccess(state = {}) {
     const isAdmin = state.authorization?.mode === "admin";
     const tabs = el("dashboard-tabs");
@@ -95,7 +178,15 @@
   function renderAutomationProgress(value = null) {
     const panel = el("automation-progress");
     if (!panel) return;
-    if (!value) { panel.classList.add("hidden"); return; }
+    if (value?.report?.runKind === "flows" || String(value?.phase || "").startsWith("flow") || value?.phase === "mode-warning") {
+      renderPageFlowProgress(value);
+      if (value?.report) {
+        automationReport = value.report;
+        renderAutomationReport(value.report);
+      }
+      return;
+    }
+    if (!value) { panel.classList.add("hidden"); renderPageFlowProgress(null); return; }
     if (value.report) {
       automationReport = value.report;
       if (automationReport) renderAutomationReport(automationReport);
@@ -260,12 +351,96 @@
     update();
   }
 
+  function renderAutomationFlowReport(report, target) {
+    const summary = report.flowSummary || {};
+    const cards = [["Flows checked", summary.total], ["Passed", summary.passed], ["Failed", summary.failed], ["Warnings", summary.warnings], ["Skipped", summary.skipped], ["Cleanup failures", summary.cleanupFailures]];
+    const healthTargets = report.pageHealth || report.targets || [];
+    const healthRoutes = healthTargets.flatMap((item) => (item.routes || []).map((route) => ({ item, route })));
+    const healthSummary = healthRoutes.reduce((result, { route }) => {
+      result.total += 1;
+      if (route.status === "passed") result.passed += 1;
+      else if (route.status === "failed") result.failed += 1;
+      else if (route.status === "warning") result.warnings += 1;
+      else result.skipped += 1;
+      return result;
+    }, { total: 0, passed: 0, failed: 0, warnings: 0, skipped: 0 });
+    const healthRows = healthRoutes.map(({ item, route }) => `<tr><td>${escapeHtml(item.id || item.baseUrl || "target")}</td><td>${escapeHtml(route.method || "GET")}</td><td>${escapeHtml(route.path || "")}</td><td class="${escapeHtml(route.status || "")}">${escapeHtml(route.status || "unknown")}</td><td>${route.httpStatus || "—"}</td><td>${escapeHtml([...(route.errors || []), ...(route.warnings || [])].map((issue) => issue.message).join(" · ") || route.skipReason || "—")}</td></tr>`).join("");
+    const flowTargets = (report.flows || []).map((item, index) => ({ item, key: String(item.id || item.baseUrl || `target-${index}`), label: String(item.id || item.baseUrl || "Target").replace(/^./, (character) => character.toUpperCase()) }));
+    if (!flowTargets.some(({ key }) => key === automationFlowTarget)) automationFlowTarget = flowTargets[0]?.key || "";
+    const selectedTarget = flowTargets.find(({ key }) => key === automationFlowTarget) || null;
+    const flowEntries = (report.flows || []).flatMap((item) => (item.flows || []).map((flow) => ({ item, flow })));
+    const targetFlowEntries = selectedTarget ? flowEntries.filter(({ item }) => item === selectedTarget.item) : [];
+    const flowCounts = Object.fromEntries(automationFlowStatuses.map((status) => [status, 0]));
+    targetFlowEntries.forEach(({ flow }) => {
+      if (Object.hasOwn(flowCounts, flow.status)) flowCounts[flow.status] += 1;
+    });
+    const visibleFlowEntries = automationFlowStatus === "all" ? targetFlowEntries : targetFlowEntries.filter(({ flow }) => flow.status === automationFlowStatus);
+    const flowPayloads = [];
+    const flowForActiveStatus = (flow) => automationFlowStatus === "all" ? flow : {
+      ...flow,
+      steps: (flow.steps || []).filter((step) => step.status === automationFlowStatus),
+      errors: automationFlowStatus === "failed" ? [...(flow.errors || [])] : [],
+      warnings: automationFlowStatus === "warning" ? [...(flow.warnings || [])] : [],
+    };
+    const targetFlows = visibleFlowEntries.map(({ item, flow }) => {
+        const displayFlow = flowForActiveStatus(flow);
+        const flowIndex = flowPayloads.push({ target: { id: item.id || null, baseUrl: item.baseUrl || null }, flow: displayFlow }) - 1;
+        const flowStepDetails = (step) => {
+          const details = [...(step.errors || []), ...(step.warnings || [])].map((issue) => issue.message).join(" · ") || "No issues";
+          const collapsible = details.length > 120 || details.split(/\r?\n/).length > 2;
+          return `<div class="automation-flow-step-detail${collapsible ? " is-collapsed" : ""}"><span class="automation-flow-step-detail-text">${escapeHtml(details)}</span>${collapsible ? '<button class="automation-flow-detail-toggle" type="button" aria-expanded="false">Read more</button>' : ""}</div>`;
+        };
+        return `<article class="automation-flow-card"><div class="automation-flow-card-heading"><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-card-actions"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div><div class="automation-flow-steps">${(displayFlow.steps || []).map((step) => `<div class="automation-flow-step"><span class="${escapeHtml(step.status || "")}">${escapeHtml(step.status || "unknown")}</span><strong>${escapeHtml(step.name || step.stepId || "Step")}</strong>${flowStepDetails(step)}</div>`).join("")}</div></article>`;
+      }).join("");
+    const targetSection = targetFlows ? `<section class="automation-chart"><h3>${escapeHtml(selectedTarget?.label || "Target")}</h3>${targetFlows}</section>` : "";
+    const targetTabs = flowTargets.map(({ key, label, item }) => `<button class="automation-issue-tab${automationFlowTarget === key ? " active" : ""}" type="button" data-flow-target="${escapeHtml(key)}" aria-selected="${automationFlowTarget === key}">${escapeHtml(label)}<span>${(item.flows || []).length}</span></button>`).join("");
+    const flowTabs = [{ status: "all", label: "All", count: targetFlowEntries.length }, ...automationFlowStatuses.map((status) => ({ status, label: status[0].toUpperCase() + status.slice(1), count: flowCounts[status] }))]
+      .map(({ status, label, count }) => `<button class="automation-issue-tab${automationFlowStatus === status ? " active" : ""}" type="button" data-flow-status="${status}" aria-selected="${automationFlowStatus === status}">${label}<span>${count}</span></button>`).join("");
+    target.innerHTML = `<section class="automation-chart"><div class="automation-route-details-heading"><h3>Page health preflight</h3><span class="panel-description">${healthSummary.total} route check(s)</span></div><div class="automation-summary">${[["Routes checked", healthSummary.total], ["Passed", healthSummary.passed], ["Failed", healthSummary.failed], ["Warnings", healthSummary.warnings], ["Skipped", healthSummary.skipped]].map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-table-wrap"><table class="automation-route-table"><thead><tr><th>Target</th><th>Method</th><th>Route</th><th>Status</th><th>HTTP</th><th>Details</th></tr></thead><tbody>${healthRows || '<tr><td colspan="6">No page health preflight result yet.</td></tr>'}</tbody></table></div></section><section class="automation-chart"><div class="automation-route-details-heading"><h3>Page flow results</h3><button class="button secondary automation-copy-flows" type="button"${visibleFlowEntries.length ? "" : " disabled"}>Copy visible JSON</button></div><div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-flow-report-toolbar"><nav class="automation-issue-tabs automation-flow-target-tabs" aria-label="Page flow target folders">${targetTabs}</nav><nav class="automation-issue-tabs automation-flow-status-tabs" aria-label="Page flow status folders">${flowTabs}</nav></div><div class="automation-chart-grid automation-flow-target-grid">${targetSection || '<section class="automation-chart"><div class="empty">No flow results match this status.</div></section>'}</div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as steps finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}</p>`;
+    target.querySelectorAll("[data-flow-target]").forEach((button) => button.addEventListener("click", () => {
+      automationFlowTarget = button.dataset.flowTarget || "";
+      renderAutomationFlowReport(report, target);
+    }));
+    target.querySelectorAll("[data-flow-status]").forEach((button) => button.addEventListener("click", () => {
+      automationFlowStatus = button.dataset.flowStatus || "all";
+      renderAutomationFlowReport(report, target);
+    }));
+    target.querySelectorAll(".automation-flow-detail-toggle").forEach((button) => button.addEventListener("click", () => {
+      const detail = button.closest(".automation-flow-step-detail");
+      const expanded = detail?.classList.toggle("expanded") || false;
+      button.textContent = expanded ? "Show less" : "Read more";
+      button.setAttribute("aria-expanded", String(expanded));
+    }));
+    target.querySelector(".automation-copy-flows")?.addEventListener("click", () => copyJsonPayload(flowPayloads, `${flowPayloads.length} page flow result(s) copied as JSON.`, "The page flow results could not be copied."));
+    target.querySelectorAll(".automation-copy-flow").forEach((button) => button.addEventListener("click", () => {
+      const payload = flowPayloads[Number(button.dataset.flowIndex)];
+      if (payload) copyJsonPayload(payload, "Page flow result copied as JSON.", "The page flow result could not be copied.");
+    }));
+  }
+
   function renderAutomationReport(report = null) {
-    const target = el("automation-report");
+    const target = el(report?.runKind === "flows" ? "automation-flow-report" : "automation-report");
     if (!target) return;
-    if (!report) { target.innerHTML = '<div class="empty">Run the automation to generate a report.</div>'; return; }
+    if (!report) {
+      target.innerHTML = '<div class="empty">Run the automation to generate a report.</div>';
+      const healthSaveButton = el("save-automation-report");
+      const flowSaveButton = el("save-automation-flow-report");
+      if (healthSaveButton) healthSaveButton.disabled = true;
+      if (flowSaveButton) flowSaveButton.disabled = true;
+      return;
+    }
+    if (report.runKind === "flows") {
+      const flowSaveButton = el("save-automation-flow-report");
+      const healthSaveButton = el("save-automation-report");
+      if (flowSaveButton) flowSaveButton.disabled = false;
+      if (healthSaveButton) healthSaveButton.disabled = true;
+      renderAutomationFlowReport(report, target);
+      return;
+    }
     const saveButton = el("save-automation-report");
+    const flowSaveButton = el("save-automation-flow-report");
     if (saveButton) saveButton.disabled = false;
+    if (flowSaveButton) flowSaveButton.disabled = true;
     const summary = report.summary || {};
     const cards = [["Routes checked", summary.total], ["Passed", summary.passed], ["Failed", summary.failed], ["Warnings", summary.warnings], ["Skipped", summary.skipped], ["Cleanup failures", summary.cleanupFailures]];
     const targetRows = (report.targets || []).map((item) => {
@@ -357,9 +532,13 @@
     }
     const formatRun = (run) => run ? `${escapeHtml(run.startedAt || "Unknown time")} · ${escapeHtml(run.runId || "Unknown run")}` : "Unknown run";
     const issueMarkup = (items, emptyMessage) => items.length ? `<div class="automation-comparison-issues">${items.map((issue) => `<article class="automation-comparison-issue"><div><strong>${escapeHtml(issue.bucket || issue.severity || "issue")} · ${escapeHtml(issue.category || "other")}</strong><small>${escapeHtml(issue.target || "")} · ${escapeHtml(issue.method || "GET")} ${escapeHtml(issue.path || "")} · HTTP ${issue.httpStatus || "—"}</small><p>${escapeHtml(issue.message || "")}</p></div><button class="button secondary automation-copy-comparison" type="button" data-issue-id="${escapeHtml(issue.id || "")}">Copy JSON</button></article>`).join("")}</div>` : `<div class="empty">${escapeHtml(emptyMessage)}</div>`;
-    target.innerHTML = `<div class="automation-comparison-runs"><div><small>Latest saved run</small><strong>${formatRun(comparison.current)}</strong></div><span aria-hidden="true">vs</span><div><small>Previous saved run</small><strong>${formatRun(comparison.previous)}</strong></div></div><div class="automation-comparison-summary"><div class="automation-summary-card"><small>New issues found</small><strong>${Number(comparison.summary?.newIssues) || 0}</strong></div><div class="automation-summary-card"><small>Fully fixed issues</small><strong>${Number(comparison.summary?.fixedIssues) || 0}</strong></div><div class="automation-summary-card"><small>Still present</small><strong>${Number(comparison.summary?.unchangedIssues) || 0}</strong></div></div><div class="automation-comparison-grid"><section class="automation-chart"><h3>New issues found</h3>${issueMarkup(comparison.newIssues || [], "No new issues were found.")}</section><section class="automation-chart"><h3>Fully fixed issues</h3>${issueMarkup(comparison.fixedIssues || [], "No issues were fully fixed in the latest run.")}</section></div>`;
+    const renderScope = (title, scope) => `<section class="automation-comparison-scope"><div class="panel-heading"><h3>${title}</h3></div><div class="automation-comparison-summary"><div class="automation-summary-card"><small>New issues found</small><strong>${scope.newIssues.length}</strong></div><div class="automation-summary-card"><small>Fully fixed issues</small><strong>${scope.fixedIssues.length}</strong></div><div class="automation-summary-card"><small>Still present</small><strong>${scope.unchangedIssues.length}</strong></div></div><div class="automation-comparison-grid"><section class="automation-chart"><h3>New issues found</h3>${issueMarkup(scope.newIssues, "No new issues were found.")}</section><section class="automation-chart"><h3>Fully fixed issues</h3>${issueMarkup(scope.fixedIssues, "No issues were fully fixed in the latest run.")}</section></div></section>`;
+    const healthScope = comparison.health || { newIssues: comparison.newIssues || [], fixedIssues: comparison.fixedIssues || [], unchangedIssues: comparison.unchangedIssues || [] };
+    const flowScope = comparison.flows || { newIssues: [], fixedIssues: [], unchangedIssues: [] };
+    const comparisonIssues = [...healthScope.newIssues, ...healthScope.fixedIssues, ...healthScope.unchangedIssues, ...flowScope.newIssues, ...flowScope.fixedIssues, ...flowScope.unchangedIssues];
+    target.innerHTML = `<div class="automation-comparison-runs"><div><small>Latest saved run</small><strong>${formatRun(comparison.current)}</strong></div><span aria-hidden="true">vs</span><div><small>Previous saved run</small><strong>${formatRun(comparison.previous)}</strong></div></div>${renderScope("Page health changes", healthScope)}${renderScope("Page flow changes", flowScope)}`;
     target.querySelectorAll(".automation-copy-comparison").forEach((button) => button.addEventListener("click", async () => {
-      const issue = [...(comparison.newIssues || []), ...(comparison.fixedIssues || [])].find((entry) => entry.id === button.dataset.issueId);
+      const issue = comparisonIssues.find((entry) => entry.id === button.dataset.issueId);
       if (!issue) return;
       try {
         await navigator.clipboard.writeText(JSON.stringify(issue, null, 2));
@@ -385,6 +564,7 @@
   async function refreshAutomationState() {
     if (currentState?.authorization?.mode !== "admin" || typeof api.getPageAutomationState !== "function") return;
     try {
+      if (typeof api.getPageFlowCatalog === "function" && !pageFlowCatalog.length) renderPageFlowCatalog(await api.getPageFlowCatalog());
       const state = await api.getPageAutomationState();
       automationFolder = state.folder || automationFolder;
       el("automation-storage-folder").textContent = automationFolder || "Results/Automation";
@@ -1226,6 +1406,31 @@
   });
   el("automation-run-tab")?.addEventListener("click", () => setAutomationView("run"));
   el("automation-comparison-tab")?.addEventListener("click", () => setAutomationView("comparison"));
+  el("automation-health-tab")?.addEventListener("click", () => setAutomationRunView("health"));
+  el("automation-flows-tab")?.addEventListener("click", () => setAutomationRunView("flows"));
+  el("page-flow-page")?.addEventListener("change", (event) => {
+    pageFlowPath = event.currentTarget.value;
+    selectedPageFlowIds = new Set();
+    renderPageFlowList();
+  });
+  el("page-flow-target")?.addEventListener("change", (event) => {
+    pageFlowTarget = event.currentTarget.value;
+  });
+  el("page-flow-mode")?.addEventListener("change", (event) => {
+    pageFlowMode = event.currentTarget.value;
+    renderPageFlowList();
+  });
+  el("select-all-page-flows")?.addEventListener("click", () => {
+    const page = selectedPageFlowPage();
+    selectedPageFlowIds = new Set((page?.flows || []).map((flow) => flow.id));
+    renderPageFlowList();
+  });
+  el("run-all-page-flows")?.addEventListener("click", () => {
+    const page = selectedPageFlowPage();
+    selectedPageFlowIds = new Set((page?.flows || []).map((flow) => flow.id));
+    renderPageFlowList();
+    el("start-page-flow-automation")?.click();
+  });
   el("choose-automation-folder")?.addEventListener("click", async () => {
     const button = el("choose-automation-folder");
     button.disabled = true;
@@ -1248,6 +1453,10 @@
     automationReport = null;
     button.disabled = true;
     cancel.disabled = false;
+    const saveButton = el("save-automation-report");
+    if (saveButton) saveButton.disabled = true;
+    const flowSaveButton = el("save-automation-flow-report");
+    if (flowSaveButton) flowSaveButton.disabled = true;
     renderAutomationProgress({ phase: "Starting", current: 0, total: 0 });
     el("automation-report").innerHTML = '<div class="empty">Automation is running…</div>';
     showNotice("");
@@ -1258,6 +1467,7 @@
         localUrl: el("automation-local-url").value,
         username: el("automation-username").value,
         password,
+        showAutomationBrowser: el("automation-show-browser")?.checked === true,
         saveReport: el("automation-save-report").checked,
         storageFolder: automationFolder,
       });
@@ -1289,9 +1499,66 @@
   el("cancel-page-automation")?.addEventListener("click", async () => {
     try { await api.cancelPageAutomation?.(); showNotice("Automation cancellation requested."); } catch (error) { showNotice(error.message || "The automation could not be cancelled."); }
   });
-  el("save-automation-report")?.addEventListener("click", async () => {
+  el("start-page-flow-automation")?.addEventListener("click", async () => {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.startPageAutomation !== "function") return;
+    const page = selectedPageFlowPage();
+    const flowIds = [...selectedPageFlowIds];
+    if (!page || !flowIds.length) { showNotice("Choose at least one page flow."); return; }
+    const button = el("start-page-flow-automation");
+    const cancel = el("cancel-page-flow-automation");
+    automationRunning = true;
+    automationReport = null;
+    button.disabled = true;
+    cancel.disabled = false;
+    const saveButton = el("save-automation-flow-report");
+    if (saveButton) saveButton.disabled = true;
+    const healthSaveButton = el("save-automation-report");
+    if (healthSaveButton) healthSaveButton.disabled = true;
+    renderPageFlowProgress({ phase: "Starting", current: 0, total: 0 });
+    el("automation-flow-report").innerHTML = '<div class="empty">Page flows are running…</div>';
+    showNotice("");
+    try {
+      const result = await api.startPageAutomation({
+        runKind: "flows",
+        pagePath: page.path,
+        flowIds,
+        processingMode: pageFlowMode,
+        targetMode: pageFlowTarget,
+        localUrl: el("automation-local-url").value,
+        username: el("automation-username").value,
+        password: el("automation-password").value,
+        showAutomationBrowser: el("page-flow-show-browser")?.checked === true,
+        saveReport: el("automation-save-report").checked,
+        storageFolder: automationFolder,
+      });
+      automationReport = result.report || null;
+      renderAutomationReport(automationReport);
+      if (result.saved) {
+        automationFolder = result.saved.folder || automationFolder;
+        el("automation-storage-folder").textContent = automationFolder;
+        renderAutomationIssues(result.saved.activeIssues || []);
+        showNotice(`Page flows completed. Report saved to ${result.saved.folder}.`);
+      } else showNotice("Page flows completed. The report was not saved.");
+      if (result.storageError) showNotice(`Page flows completed, but the report could not be saved: ${result.storageError}`);
+      refreshAutomationComparison();
+    } catch (error) {
+      el("automation-flow-report").innerHTML = `<div class="diagnostics-summary fail"><strong>Page flows failed</strong><span>${escapeHtml(error.message || "The page flows could not be completed.")}</span></div>`;
+      showNotice(error.message || "The page flows could not be completed.");
+    } finally {
+      el("automation-password").value = "";
+      automationRunning = false;
+      button.disabled = false;
+      cancel.disabled = true;
+      renderPageFlowProgress(null);
+      if (automationReport) renderAutomationReport(automationReport);
+      refreshAutomationState();
+    }
+  });
+  el("cancel-page-flow-automation")?.addEventListener("click", async () => {
+    try { await api.cancelPageAutomation?.(); showNotice("Page flow cancellation requested."); } catch (error) { showNotice(error.message || "The page flows could not be cancelled."); }
+  });
+  const saveCurrentAutomationReport = async (button) => {
     if (!automationReport || typeof api.savePageAutomationReport !== "function") return;
-    const button = el("save-automation-report");
     button.disabled = true;
     try {
       const saved = await api.savePageAutomationReport(automationReport, automationFolder);
@@ -1303,7 +1570,9 @@
       showNotice(error.message || "The automation report could not be saved.");
       button.disabled = false;
     }
-  });
+  };
+  el("save-automation-report")?.addEventListener("click", (event) => saveCurrentAutomationReport(event.currentTarget));
+  el("save-automation-flow-report")?.addEventListener("click", (event) => saveCurrentAutomationReport(event.currentTarget));
   el("refresh-automation-state")?.addEventListener("click", refreshAutomationState);
   el("refresh-automation-comparison")?.addEventListener("click", refreshAutomationComparison);
   el("automation-select-all")?.addEventListener("click", () => {

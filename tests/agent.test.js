@@ -319,13 +319,47 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardHtml, /id="dashboard-tabs"/);
   assert.match(dashboardHtml, /id="automation-tab"/);
   assert.match(dashboardHtml, /id="page-automation-panel"/);
+  assert.ok(dashboardHtml.indexOf('class="dashboard-actions"') > dashboardHtml.indexOf('id="page-automation-panel"'), "the bottom actions must wrap the automation screen as well");
   assert.match(dashboardHtml, /id="automation-issue-tabs"/);
   assert.match(dashboardHtml, /id="copy-automation-issues"/);
   assert.match(dashboardHtml, /Compare last two runs/);
+  assert.match(dashboardHtml, /id="automation-health-tab"/);
+  assert.match(dashboardHtml, /id="automation-flows-tab"/);
+  assert.match(dashboardHtml, /id="page-flow-page"/);
+  assert.match(dashboardHtml, /id="page-flow-target"/);
+  assert.match(dashboardHtml, /id="page-flow-mode"/);
+  assert.match(dashboardHtml, /id="page-flow-show-browser"/);
+  assert.match(dashboardHtml, /id="automation-show-browser"/);
+  assert.match(dashboardHtml, /id="select-all-page-flows"/);
+  assert.match(dashboardHtml, /id="run-all-page-flows"/);
+  assert.match(dashboardHtml, /id="start-page-flow-automation"/);
+  assert.match(dashboardHtml, /id="save-automation-flow-report"/);
+  assert.match(dashboardRenderer, /getPageFlowCatalog/);
+  assert.match(dashboardRenderer, /pageFlowTarget/);
+  assert.match(dashboardRenderer, /sharedControls = document\.querySelector\("\.automation-controls"\)/);
+  assert.match(dashboardRenderer, /sharedControls\?\.classList\.toggle\("hidden", showingFlows\)/);
+  assert.match(dashboardRenderer, /flow-step/);
+  assert.match(dashboardRenderer, /automation-flow-status-tabs/);
+  assert.match(dashboardRenderer, /automation-flow-target-tabs/);
+  assert.match(dashboardRenderer, /data-flow-target/);
+  assert.match(dashboardRenderer, /automation-flow-detail-toggle/);
+  assert.match(dashboardRenderer, /automation-copy-flow/);
+  assert.match(dashboardRenderer, /automation-copy-flows/);
+  assert.match(dashboardRenderer, /Copy visible JSON/);
+assert.match(dashboardRenderer, /automationFlowStatus === "all" \? flow :/);
+assert.match(dashboardRenderer, /filter\(\(step\) => step\.status === automationFlowStatus\)/);
+  assert.match(dashboardRenderer, /Page health preflight/);
+  assert.match(dashboardPreload, /getPageFlowCatalog/);
+  assert.match(electronMain, /agent:get-page-flow-catalog/);
   assert.match(dashboardRenderer, /automation-copy-issue/);
   assert.match(dashboardRenderer, /JSON\.stringify\(visibleIssues, null, 2\)/);
   assert.match(dashboardRenderer, /navigator\.clipboard\.writeText\(JSON\.stringify\(issue, null, 2\)\)/);
   assert.match(dashboardCss, /\.automation-issue-meta\{display:flex/);
+  assert.match(dashboardCss, /\.automation-flow-target-grid\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(dashboardCss, /\.automation-flow-target-grid\.has-multiple\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+  assert.match(dashboardCss, /\.automation-flow-card-heading \.automation-flow-card-actions\{display:flex/);
+  assert.match(dashboardCss, /\.automation-flow-step-detail-text\{display:-webkit-box/);
+  assert.match(dashboardCss, /-webkit-line-clamp:2/);
   assert.match(dashboardHtml, /id="check-updates-bottom"/);
   assert.match(dashboardHtml, /id="start-license-server"/);
   assert.match(dashboardHtml, /id="check-license-server"/);
@@ -1990,6 +2024,22 @@ test("agent saves a custom PDF-editor name in Results history", async () => {
   assert.equal(retained.result.filename, "Client presentation.pdf");
   assert.equal(retained.historyStatus, "saved");
   assert.match(retained.location, /Results folder/);
+
+  // Recovered installations may retain the old absolute runtime path in the
+  // database even though the file has been moved into the active Results
+  // directory. History must reconcile that path and keep the file usable.
+  const { getJob, updateJob } = await import("../lib/db.js");
+  const storedJob = getJob(createdJob.jobId);
+  const storedResult = JSON.parse(storedJob.result_json);
+  updateJob(createdJob.jobId, { result: { ...storedResult, path: path.join(testRoot, "legacy-runtime", path.basename(storedResult.path)) } });
+  const recoveredHistoryResponse = await fetch(url("/v1/history?tool=pdf-editor"), { headers: { Authorization: `Bearer ${sessionToken}`, Origin: "http://localhost:3000" } });
+  assert.equal(recoveredHistoryResponse.status, 200);
+  const recoveredHistory = await recoveredHistoryResponse.json();
+  const recovered = recoveredHistory.items.find((item) => item.id === createdJob.jobId);
+  assert.ok(recovered);
+  const recoveredDownload = await fetch(recovered.result.downloadUrl, { headers: { Origin: "http://localhost:3000" } });
+  assert.equal(recoveredDownload.status, 200);
+  assert.equal((await recoveredDownload.arrayBuffer()).byteLength > 0, true);
 
   const deleted = await fetch(url(`/v1/history/${createdJob.jobId}`), { method: "DELETE", headers: { Authorization: `Bearer ${sessionToken}`, Origin: "http://localhost:3000" } });
   assert.equal(deleted.status, 200);

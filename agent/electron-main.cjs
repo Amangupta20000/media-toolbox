@@ -280,6 +280,9 @@ if (!app.requestSingleInstanceLock()) {
       preloadPath: path.join(__dirname, "page-automation-preload.cjs"),
       userDataPath: app.getPath("userData"),
       dialog,
+      getAgentState: () => agent?.getManagementState?.(),
+      stopAgent: () => agent?.stopAgentServer?.(),
+      startAgent: () => agent?.startAgentServer?.(),
     });
 
     async function requireAdminAutomation() {
@@ -354,6 +357,10 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle("agent:cancel-page-automation", async () => {
       await requireAdminAutomation();
       return pageAutomationRunner.cancel();
+    });
+    ipcMain.handle("agent:get-page-flow-catalog", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.getPageFlowCatalog();
     });
     ipcMain.handle("agent:choose-page-automation-folder", async () => {
       await requireAdminAutomation();

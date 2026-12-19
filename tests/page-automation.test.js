@@ -10,7 +10,10 @@ const {
   PageAutomationRunner,
   BUILTIN_PAGE_ROUTES,
   API_CHECKS,
+  PAGE_FLOW_MODES,
+  PAGE_FLOW_CATALOG,
   compareReports,
+  flowIssueFingerprint,
   issueBucket,
   issueFingerprint,
   reportHtml,
@@ -61,6 +64,74 @@ test("page automation uses the same page and API checks for every target", async
   assert.doesNotMatch(source, /\+\s*13/);
 });
 
+test("page flow catalog registers one smoke flow for every tool page and mode", () => {
+  assert.equal(PAGE_FLOW_CATALOG.length, 11);
+  assert.deepEqual(PAGE_FLOW_CATALOG.map((page) => page.path), [
+    "/pdf-editor",
+    "/pdf-text-editor",
+    "/pdf-compressor",
+    "/pdf-to-images",
+    "/image-converter",
+    "/svg-to-png",
+    "/video-repair",
+    "/video-compressor",
+    "/audio-extractor",
+    "/sign-pdf-online",
+    "/mock-api",
+  ]);
+  assert.ok(PAGE_FLOW_CATALOG.every((page) => page.flows.length === 1 && page.flows[0].id.endsWith("-smoke")));
+  assert.ok(PAGE_FLOW_CATALOG.every((page) => PAGE_FLOW_MODES.every((mode) => page.flows[0].modes.includes(mode))));
+});
+
+test("page flow fingerprints include page, flow, mode, and step", () => {
+  const base = { target: "http://localhost:3000", pagePath: "/pdf-editor", flowId: "pdf-editor-smoke", mode: "browser", stepId: "usable-ui", category: "flow", httpStatus: 0, message: "The page could not be used" };
+  assert.notEqual(flowIssueFingerprint(base), flowIssueFingerprint({ ...base, mode: "local-connected" }));
+  assert.notEqual(flowIssueFingerprint(base), flowIssueFingerprint({ ...base, stepId: "page-apis" }));
+});
+
+test("page flows publish each completed smoke step and produce a separate flow report", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-progress", dialog: {} });
+  runner.createWindow = async () => {};
+  runner.closeWindow = async () => {};
+  runner.runPage = async (_target, route) => ({ kind: "page", path: route, method: "GET", status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 3, expectedCount: 2, expectedTotal: 2, hasModeText: true, fallbackVisible: true });
+  runner.runFlowApiChecks = async () => [];
+  const progress = [];
+  const result = await runner.run({ runKind: "flows", targetMode: "local", localUrl: "http://localhost:3000", pagePath: "/pdf-editor", flowIds: ["pdf-editor-smoke"], processingMode: "browser", saveReport: false }, (value) => progress.push(value));
+  assert.equal(result.report.runKind, "flows");
+  assert.ok(Array.isArray(result.report.pageHealth));
+  assert.equal(result.report.pageHealth[0].routes[0].path, "/pdf-editor");
+  assert.equal(result.report.flowSummary.total, 1);
+  assert.equal(result.report.flowSummary.passed, 1);
+  assert.deepEqual(result.report.flows[0].flows[0].steps.map((step) => step.stepId), ["open-page", "usable-ui", "page-apis"]);
+  assert.deepEqual(progress.filter((value) => value.phase === "flow-step").map((value) => value.stepId), ["open-page", "usable-ui", "page-apis"]);
+  assert.ok(progress.some((value) => value.phase === "flow-step" && value.report.flows[0].flows[0].steps.length === 2));
+  assert.ok(progress.some((value) => value.phase === "flow-complete" && value.report.flows[0].flows[0].status === "passed"));
+});
+
+test("disconnected page flows stop and restore a running agent", async () => {
+  let stopped = false;
+  let started = false;
+  const runner = new PageAutomationRunner({
+    BrowserWindow: null,
+    preloadPath: "",
+    userDataPath: "/tmp/page-flow-disconnected",
+    dialog: {},
+    getAgentState: async () => ({ running: true, jobs: [] }),
+    stopAgent: async () => { stopped = true; },
+    startAgent: async () => { started = true; },
+  });
+  runner.createWindow = async () => {};
+  runner.closeWindow = async () => {};
+  runner.runPage = async (_target, route) => ({ kind: "page", path: route, method: "GET", status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 3, expectedCount: 2, expectedTotal: 2, hasModeText: true, fallbackVisible: true });
+  runner.runFlowApiChecks = async () => [];
+  const result = await runner.run({ runKind: "flows", targetMode: "local", localUrl: "http://localhost:3000", pagePath: "/pdf-editor", flowIds: ["pdf-editor-smoke"], processingMode: "local-disconnected", saveReport: false });
+  assert.equal(result.report.flowSummary.passed, 1);
+  assert.equal(stopped, true);
+  assert.equal(started, true);
+});
+
 test("page automation fingerprints normalize equivalent issue messages", () => {
   const first = issueFingerprint({ target: "http://localhost:3000", method: "GET", path: "/x", category: "http", httpStatus: 500, message: "Job 123456789 failed" });
   const second = issueFingerprint({ target: "http://localhost:3000", method: "GET", path: "/x", category: "http", httpStatus: 500, message: "Job abcdef012 failed" });
@@ -75,6 +146,15 @@ test("page automation assigns active issues to stable severity buckets", () => {
 
 test("page automation compares the latest two runs by stable issue fingerprint", () => {
   const previous = failedReport("previous");
+  previous.targets[0].routes.push({
+    kind: "page",
+    path: "/warning-only",
+    method: "GET",
+    status: "warning",
+    httpStatus: 200,
+    errors: [],
+    warnings: [{ category: "resource", message: "A resource warning" }],
+  });
   const current = failedReport("current", false);
   current.targets[0].routes.push({
     kind: "page",
@@ -91,6 +171,7 @@ test("page automation compares the latest two runs by stable issue fingerprint",
   assert.equal(comparison.summary.unchangedIssues, 0);
   assert.equal(comparison.newIssues[0].path, "/new-route");
   assert.equal(comparison.fixedIssues[0].path, "/pdf-editor");
+  assert.equal(comparison.fixedIssues.some((issue) => issue.path === "/warning-only"), false);
 });
 
 test("page automation publishes a partial report after each completed route", () => {
@@ -145,6 +226,19 @@ test("page automation keeps the browser hidden and cancels downloads", async () 
   let prevented = false;
   downloadHandler({ preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
+  await runner.createWindow({ show: true });
+  assert.equal(options.skipTaskbar, false);
+  assert.equal(options.focusable, true);
+});
+
+test("local-connected flows establish the agent session inside the automation browser", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-local-connect", dialog: {} });
+  let navigatedTo = "";
+  runner.window = { isDestroyed: () => false, webContents: { executeJavaScript: async () => ({ connected: true, available: true }) } };
+  runner.navigate = async (url) => { navigatedTo = url; };
+  const result = await runner.connectLocalAgent("http://localhost:3000", new AbortController().signal);
+  assert.equal(result.connected, true);
+  assert.equal(navigatedTo, "http://localhost:3000/local-agent");
 });
 
 test("page automation treats intercepted installer downloads as successful routes", async () => {
