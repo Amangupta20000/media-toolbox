@@ -507,11 +507,81 @@ const WEB_VITAL_THRESHOLDS = Object.freeze({
 // profiles across the full route set intentionally take several minutes, like
 // a real site-wide performance pass, while still guaranteeing completion.
 const WEB_VITAL_SAMPLE_WINDOW_MS = 10000;
+// Lighthouse-style Total Blocking Time is accumulated from first contentful
+// paint for the first five seconds of the settled measurement window. Page
+// load time is not a reliable boundary because long tasks can continue after
+// the load event fires.
+const WEB_VITAL_TBT_WINDOW_MS = 5000;
+// Match Lighthouse's lab-test profiles instead of measuring an unthrottled
+// hidden Chromium window. TBT is a lab metric: without CPU slowdown, a fast
+// page can legitimately produce zero qualifying long tasks even though the
+// same page produces blocking work on a slower device.
+const WEB_VITAL_CPU_THROTTLE_RATES = Object.freeze({ desktop: 1, mobile: 4 });
+// Use the same broad lab conditions as Lighthouse so a fast hidden browser
+// does not make every page look artificially idle. Network emulation affects
+// when work is scheduled; it does not invent blocking work, so a measured
+// zero remains a valid result when no main-thread task exceeds 50 ms.
+const WEB_VITAL_NETWORK_PROFILES = Object.freeze({
+  desktop: Object.freeze({ offline: false, latency: 40, downloadThroughput: 1250000, uploadThroughput: 187500, connectionType: "wifi" }),
+  mobile: Object.freeze({ offline: false, latency: 150, downloadThroughput: 200000, uploadThroughput: 93750, connectionType: "cellular3g" }),
+});
 
 function metricNumber(value) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+function calculateTotalBlockingTime(entries = [], startTime = 0, endTime = Number.POSITIVE_INFINITY) {
+  const windowStart = metricNumber(startTime) ?? 0;
+  const windowEnd = metricNumber(endTime) ?? Number.POSITIVE_INFINITY;
+  if (windowEnd <= windowStart || !Array.isArray(entries)) return 0;
+  return entries.reduce((total, entry) => {
+    const taskStart = metricNumber(entry?.startTime);
+    const taskDuration = metricNumber(entry?.duration);
+    if (taskStart === null || taskDuration === null || taskDuration <= 0) return total;
+    const overlapStart = Math.max(taskStart, windowStart);
+    const overlapEnd = Math.min(taskStart + taskDuration, windowEnd);
+    const overlapDuration = overlapEnd - overlapStart;
+    return overlapDuration > 0 ? total + Math.max(0, overlapDuration - 50) : total;
+  }, 0);
+}
+
+function getTotalBlockingTimeWindow(fcpMs, measurementEndMs, windowMs = WEB_VITAL_TBT_WINDOW_MS) {
+  const measuredFcp = metricNumber(fcpMs);
+  if (measuredFcp === null) return null;
+  const startTime = Math.max(0, measuredFcp);
+  const measuredEnd = metricNumber(measurementEndMs);
+  const requestedWindow = Math.max(0, metricNumber(windowMs) ?? WEB_VITAL_TBT_WINDOW_MS);
+  const endTime = Math.min(
+    measuredEnd ?? startTime + requestedWindow,
+    startTime + requestedWindow,
+  );
+  return { startTime, endTime: Math.max(startTime, endTime) };
+}
+
+const TRACE_LONG_TASK_NAMES = new Set(["RunTask", "ThreadControllerImpl::RunTask", "TaskQueueManager::ProcessTask"]);
+
+function extractTraceLongTasks(events = [], markerTimestampUs = null, markerPerformanceNowMs = null) {
+  if (!Array.isArray(events)) return [];
+  const markerTimestamp = metricNumber(markerTimestampUs);
+  const markerPerformanceNow = metricNumber(markerPerformanceNowMs);
+  if (markerTimestamp === null || markerPerformanceNow === null) return [];
+  const traceOffsetMs = (markerTimestamp / 1000) - markerPerformanceNow;
+  return events
+    .filter((event) => TRACE_LONG_TASK_NAMES.has(String(event?.name || "")))
+    .map((event) => {
+      const timestamp = metricNumber(event?.ts);
+      const duration = metricNumber(event?.dur);
+      if (timestamp === null || duration === null || duration <= 0) return null;
+      const durationMs = duration / 1000;
+      if (durationMs <= 50) return null;
+      return {
+        startTime: traceOffsetMs === null ? 0 : (timestamp / 1000) - traceOffsetMs,
+        duration: durationMs,
+      };
+    })
+    .filter((entry) => entry && entry.duration > 0);
 }
 
 function isWebVitalsPageRoute(route) {
@@ -545,6 +615,13 @@ function formatWebVitalMetrics(metrics = {}) {
     cls: metricNumber(metrics.cls),
     speedIndexMs: metricNumber(metrics.speedIndexMs),
     pltMs: metricNumber(metrics.pltMs),
+    tbtLongTaskCount: Number.isFinite(Number(metrics.tbtLongTaskCount)) ? Number(metrics.tbtLongTaskCount) : null,
+    tbtBlockingTaskCount: Number.isFinite(Number(metrics.tbtBlockingTaskCount)) ? Number(metrics.tbtBlockingTaskCount) : null,
+    tbtWindowStartMs: metricNumber(metrics.tbtWindowStartMs),
+    tbtWindowEndMs: metricNumber(metrics.tbtWindowEndMs),
+    tbtTraceLongTaskCount: Number.isFinite(Number(metrics.tbtTraceLongTaskCount)) ? Number(metrics.tbtTraceLongTaskCount) : null,
+    tbtCpuThrottleRate: Number.isFinite(Number(metrics.tbtCpuThrottleRate)) ? Number(metrics.tbtCpuThrottleRate) : null,
+    tbtSource: metrics.tbtSource || null,
     source: metrics.source || "browser-performance",
     status: metrics.status || "measured",
     durationMs: Number(metrics.durationMs) || 0,
@@ -861,7 +938,7 @@ function reportHtml(report, activeIssues = [], resolvedCount = 0) {
 }
 
 class PageAutomationRunner {
-  constructor({ BrowserWindow, preloadPath, userDataPath, dialog, getAgentState, stopAgent, startAgent, androidDeviceManager }) {
+  constructor({ BrowserWindow, preloadPath, userDataPath, dialog, getAgentState, stopAgent, startAgent, androidDeviceManager, agentBaseUrl }) {
     this.BrowserWindow = BrowserWindow;
     this.preloadPath = preloadPath;
     this.userDataPath = userDataPath;
@@ -872,6 +949,10 @@ class PageAutomationRunner {
     this.getAgentState = getAgentState;
     this.stopAgent = stopAgent;
     this.startAgent = startAgent;
+    // The packaged Dev app listens on its own configured port. A hidden
+    // automation browser uses a fresh session, so it cannot rely on the
+    // renderer's remembered agent URL from the visible dashboard.
+    this.agentBaseUrl = String(agentBaseUrl || "").replace(/\/$/, "");
     this.androidDeviceManager = androidDeviceManager || null;
     this.mobileClient = null;
     this.performanceDebuggerAttached = false;
@@ -1112,7 +1193,7 @@ class PageAutomationRunner {
     }
     if (!this.window || this.window.isDestroyed()) throw new Error("The automation browser is unavailable.");
     const payload = JSON.stringify({ expectedText: page.expectedText || [], mode });
-    return this.window.webContents.executeJavaScript(`(() => {
+    return this.executeAutomationBrowserScript(`
       const {expectedText, mode} = ${payload};
       const bodyText = document.body?.innerText || "";
       const lower = bodyText.toLocaleLowerCase();
@@ -1122,7 +1203,7 @@ class PageAutomationRunner {
       const expected = expectedText.filter((value) => lower.includes(String(value).toLocaleLowerCase()));
       const fallbackVisible = /browser mode|agent unavailable|not available|browser processing|checking browser support|processing location/i.test(lower);
       return { rootPresent: Boolean(document.querySelector("#__next, #root")), bodyText: bodyText.slice(0, 1200), controls, expectedCount: expected.length, expectedTotal: expectedText.length, hasModeText, fallbackVisible, mode };
-    })()`, true);
+    `);
   }
 
   async runFlowApiChecks(target, page, signal) {
@@ -1139,7 +1220,7 @@ class PageAutomationRunner {
     if (mode === "mobile-browser") return { selected: true, available: true, ready: true, mobile: true };
     if (!this.window || this.window.isDestroyed()) return { selected: false, available: false };
     const requested = mode === "browser" ? "browser" : "local";
-    const result = await this.window.webContents.executeJavaScript(`(() => {
+    const result = await this.executeAutomationBrowserScript(`return (() => {
       const {requested, waitForAvailability} = ${JSON.stringify({ requested, waitForAvailability })};
       const findButton = () => [...document.querySelectorAll('button[aria-pressed]')].find((button) => {
         const text = (button.textContent || '').toLocaleLowerCase();
@@ -1158,16 +1239,44 @@ class PageAutomationRunner {
         if (!selected && !button.disabled) button.click();
         return {selected: true, available: !button.disabled, ready: !button.disabled};
       })();
-    })()`, true);
+    })()`);
     await sleep(40);
     return result || { selected: false, available: false };
   }
 
   async executeAutomationBrowserScript(script, args = {}) {
-    if (this.mobileClient) return this.mobileClient.evaluate(script, args);
-    if (!this.window || this.window.isDestroyed()) throw new Error("The automation browser is unavailable.");
+    const activeSignal = this.active?.controller?.signal || this.abortController?.signal;
+    if (activeSignal?.aborted) throw new Error("Automation cancelled.");
+    const mobileClient = this.mobileClient;
+    const window = this.window;
+    if (!mobileClient && (!window || window.isDestroyed())) throw new Error("The automation browser is unavailable.");
     const payload = JSON.stringify(args);
-    return this.window.webContents.executeJavaScript(`(async()=>{const args=${payload};${script}})()`, true);
+    const execute = () => mobileClient
+      ? mobileClient.evaluate(script, args)
+      : window.webContents.executeJavaScript(`(async()=>{const args=${payload};${script}})()`, true);
+    if (!activeSignal) return execute();
+
+    // Electron can leave executeJavaScript pending after the BrowserWindow is
+    // destroyed. Race the native promise against the run's AbortSignal so a
+    // cancellation always reaches the run's finally block and the dashboard
+    // can leave the "Cancelling…" state.
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const cleanup = () => activeSignal.removeEventListener("abort", onAbort);
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        callback(value);
+      };
+      const onAbort = () => finish(reject, new Error("Automation cancelled."));
+      activeSignal.addEventListener("abort", onAbort, { once: true });
+      Promise.resolve().then(execute).then(
+        (value) => finish(resolve, value),
+        (error) => finish(reject, error),
+      );
+      if (activeSignal.aborted) onAbort();
+    });
   }
 
   async waitForAutomationCondition(script, args = {}, timeout = 15000) {
@@ -1955,18 +2064,41 @@ class PageAutomationRunner {
   async connectLocalAgent(baseUrl, signal) {
     if (!this.window || this.window.isDestroyed()) throw new Error("The automation browser is unavailable.");
     await this.navigate(urlFor(baseUrl, "/local-agent"), signal, { ignoreLocalAgentDiscovery: true });
+    if (this.agentBaseUrl) {
+      const bootstrap = await this.executeAutomationBrowserScript(`(() => {
+        const desired = String(args.agentBaseUrl || "").replace(/\\/$/, "");
+        if (!desired) return { changed: false };
+        const current = window.localStorage.getItem("media-toolbox-agent-base") || "";
+        if (current === desired) return { changed: false };
+        window.localStorage.setItem("media-toolbox-agent-base", desired);
+        for (const key of [
+          "media-toolbox-agent-token",
+          "media-toolbox-agent-token-expires",
+          "media-toolbox-agent-session-id",
+          "media-toolbox-agent-history-token",
+          "media-toolbox-agent-history-token-expires",
+          "media-toolbox-agent-history-session-id",
+          "media-toolbox-agent-auto-pair-suppressed",
+        ]) window.localStorage.removeItem(key);
+        return { changed: true, baseUrl: desired };
+      })()`, { agentBaseUrl: this.agentBaseUrl });
+      // The page probes the old/default endpoint during its first mount. A
+      // reload makes the processing client discover the injected Dev/Prod
+      // endpoint before the connection check is attempted.
+      if (bootstrap?.changed) await this.navigate(urlFor(baseUrl, "/local-agent"), signal, { ignoreLocalAgentDiscovery: true });
+    }
     const deadline = Date.now() + 15000;
     let lastState = null;
     while (Date.now() < deadline) {
       if (signal?.aborted) throw new Error("Automation cancelled.");
-      lastState = await this.window.webContents.executeJavaScript(`(() => {
+      lastState = await this.executeAutomationBrowserScript(`(() => {
         const text = document.body?.innerText || "";
         const lower = text.toLocaleLowerCase();
         const connected = /local processing is ready|agent connected/.test(lower) && !/disconnected|not ready|authorization needed|consent required/.test(lower);
         const check = [...document.querySelectorAll('button')].find((button) => /check connection/i.test(button.textContent || ""));
         if (!connected && check && !check.disabled) check.click();
-        return { connected, available: !/start the local agent application/i.test(lower), text: text.slice(0, 1200) };
-      })()`, true);
+        return { connected, available: Boolean(document.querySelector("#__next, #root")), text: text.slice(0, 1200) };
+      })()`);
       if (lastState?.connected) return { connected: true, available: true };
       await sleep(300);
     }
@@ -2282,7 +2414,7 @@ class PageAutomationRunner {
     }
   }
 
-  async navigate(url, signal, { ignoreLocalAgentDiscovery = false } = {}) {
+  async navigate(url, signal, { ignoreLocalAgentDiscovery = false, capturePerformanceTrace = false } = {}) {
     if (this.mobileClient) return this.navigateMobile(url, signal);
     const window = this.window;
     if (!window || window.isDestroyed()) throw new Error("The automation browser is unavailable.");
@@ -2297,6 +2429,11 @@ class PageAutomationRunner {
     const webContentsId = webContents.id;
     let downloadStarted = false;
     let finishNavigation = null;
+    let performanceTraceState = null;
+    let performanceTrace = null;
+    let tracingDebuggerSession = null;
+    let tracingDebuggerListener = null;
+    let tracingAttachedHere = false;
     const onConsole = (_event, level, message, line, sourceId) => { if (Number(level) >= 2) consoleMessages.push({ category: "console", message: sanitize(message), line, sourceId: sanitize(sourceId) }); };
     const onGone = (_event, details) => rendererErrors.push({ category: "renderer-crash", message: sanitize(details?.reason || "The page renderer exited unexpectedly.") });
     const onCompleted = (details) => {
@@ -2317,6 +2454,71 @@ class PageAutomationRunner {
       downloadStarted = true;
       finishNavigation?.();
     };
+    const startPerformanceTrace = async () => {
+      const debuggerSession = webContents.debugger;
+      if (!capturePerformanceTrace || !debuggerSession || typeof debuggerSession.sendCommand !== "function") return;
+      try {
+        const attachedHere = debuggerSession.isAttached?.() !== true;
+        if (attachedHere) debuggerSession.attach("1.3");
+        const events = [];
+        let tracingCompleteResolve;
+        const tracingComplete = new Promise((resolve) => { tracingCompleteResolve = resolve; });
+        const onDebuggerMessage = (_event, method, params) => {
+          if (method === "Tracing.dataCollected") {
+            const values = Array.isArray(params?.value) ? params.value : [];
+            events.push(...values);
+          } else if (method === "Tracing.tracingComplete") {
+            tracingCompleteResolve();
+          }
+        };
+        tracingDebuggerSession = debuggerSession;
+        tracingDebuggerListener = onDebuggerMessage;
+        tracingAttachedHere = attachedHere;
+        debuggerSession.on("message", onDebuggerMessage);
+        await debuggerSession.sendCommand("Tracing.start", {
+          categories: "devtools.timeline,disabled-by-default-devtools.timeline,toplevel,blink.user_timing,loading",
+          transferMode: "ReportEvents",
+        });
+        performanceTraceState = { debuggerSession, attachedHere, events, tracingComplete, onDebuggerMessage };
+      } catch {
+        try {
+          if (tracingDebuggerSession && tracingDebuggerListener) tracingDebuggerSession.removeListener("message", tracingDebuggerListener);
+        } catch { /* ignore tracing setup races */ }
+        if (tracingAttachedHere) {
+          try { if (tracingDebuggerSession?.isAttached?.()) tracingDebuggerSession.detach(); } catch { /* ignore tracing setup races */ }
+        }
+        tracingDebuggerSession = null;
+        tracingDebuggerListener = null;
+        tracingAttachedHere = false;
+      }
+    };
+    const stopPerformanceTrace = async () => {
+      const state = performanceTraceState;
+      if (!state) return;
+      try {
+        await state.debuggerSession.sendCommand("Tracing.end");
+        await Promise.race([state.tracingComplete, sleep(2000)]);
+        const syncEvent = state.events.find((event) => {
+          const message = event?.args?.data?.message || event?.args?.message || event?.args?.data?.name;
+          return /page-automation-trace-sync/.test(String(message || ""));
+        });
+        performanceTrace = {
+          supported: true,
+          longTasks: extractTraceLongTasks(state.events, syncEvent?.ts ?? null, state.markerPerformanceNow ?? null),
+        };
+      } catch {
+        performanceTrace = { supported: true, longTasks: [] };
+      } finally {
+        try { state.debuggerSession.removeListener("message", state.onDebuggerMessage); } catch { /* ignore tracing shutdown races */ }
+        if (state.attachedHere) {
+          try { if (state.debuggerSession.isAttached?.()) state.debuggerSession.detach(); } catch { /* ignore tracing shutdown races */ }
+        }
+        performanceTraceState = null;
+        tracingDebuggerSession = null;
+        tracingDebuggerListener = null;
+        tracingAttachedHere = false;
+      }
+    };
     webContents.on("console-message", onConsole);
     webContents.on("render-process-gone", onGone);
     session.webRequest.onCompleted({ urls: ["*://*/*"] }, onCompleted);
@@ -2324,6 +2526,7 @@ class PageAutomationRunner {
     session.on("will-download", onWillDownload);
     let loadError = null;
     try {
+      await startPerformanceTrace();
       await new Promise((resolve, reject) => {
         let settled = false;
         const timeout = setTimeout(() => finish(new Error("The page did not finish loading within 30 seconds.")), 30000);
@@ -2349,10 +2552,21 @@ class PageAutomationRunner {
     await sleep(80);
     let inspection = {};
     try {
-      inspection = downloadStarted
+      inspection = signal.aborted || downloadStarted
         ? { title: "", finalUrl: url, bodyText: "", rootPresent: false, runtimeErrors: [] }
-        : await webContents.executeJavaScript(`(async()=>{if(document.fonts?.ready){try{await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1200))]);}catch{}}const fontFamilies=["DM Sans","DM Mono","Instrument Serif"];return {title:document.title||"",finalUrl:location.href,bodyText:(document.body?.innerText||"").slice(0,6000),rootPresent:Boolean(document.querySelector("#__next, #root")),runtimeErrors:window.__pageAutomation?.getErrors?.()||[],fontChecks:fontFamilies.map((family)=>({family,loaded:document.fonts?.check?.('16px "'+family+'"')!==false}))};})()`, true);
+        : await this.executeAutomationBrowserScript(`
+          if(document.fonts?.ready){try{await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1200))]);}catch{}}
+          const fontFamilies=["DM Sans","DM Mono","Instrument Serif"];
+          return {title:document.title||"",finalUrl:location.href,bodyText:(document.body?.innerText||"").slice(0,6000),rootPresent:Boolean(document.querySelector("#__next, #root")),runtimeErrors:window.__pageAutomation?.getErrors?.()||[],fontChecks:fontFamilies.map((family)=>({family,loaded:document.fonts?.check?.('16px "'+family+'"')!==false}))};
+        `);
     } catch (error) { rendererErrors.push({ category: "renderer-crash", message: sanitize(error.message || "The page could not be inspected.") }); }
+    if (performanceTraceState && !signal.aborted && !downloadStarted) {
+      try {
+        const sync = await this.executeAutomationBrowserScript(`(() => { console.timeStamp("page-automation-trace-sync"); return performance.now(); })()`);
+        performanceTraceState.markerPerformanceNow = Number(sync);
+      } catch { /* tracing still yields useful data without a synchronization marker */ }
+    }
+    await stopPerformanceTrace();
     if (!window.isDestroyed()) {
       webContents.removeListener("console-message", onConsole);
       webContents.removeListener("render-process-gone", onGone);
@@ -2362,7 +2576,7 @@ class PageAutomationRunner {
     const filteredResourceErrors = resourceErrors
       .filter((item) => !item.url || !completedResourceUrls.has(item.url))
       .map(({ category, url: resourceUrl, message }) => ({ category, url: resourceUrl, message }));
-    return { loadError: downloadStarted ? null : loadError, downloadStarted, consoleMessages, resourceErrors: filteredResourceErrors, rendererErrors, inspection, httpStatus: response.statusCode || 0 };
+    return { loadError: downloadStarted ? null : loadError, downloadStarted, consoleMessages, resourceErrors: filteredResourceErrors, rendererErrors, inspection, httpStatus: response.statusCode || 0, performanceTrace };
   }
 
   async loginAdmin(username, password) {
@@ -2371,7 +2585,7 @@ class PageAutomationRunner {
     if (!window) return { ok: false, message: "The automation browser is unavailable." };
     const values = JSON.stringify({ username: String(username), password: String(password) });
     try {
-      const result = await window.webContents.executeJavaScript(`(async()=>{const values=${values};const form=document.querySelector("form.admin-login-form, form");const inputs=[...document.querySelectorAll('input')];const user=inputs.find((input)=>input.autocomplete==="username")||inputs.find((input)=>input.type!=="password");const pass=inputs.find((input)=>input.type==="password");if(!form||!user||!pass)return {ok:false,message:"The Admin login form was not found."};const set=(input,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;setter?.call(input,value);input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));};set(user,values.username);set(pass,values.password);form.requestSubmit();await new Promise((resolve)=>setTimeout(resolve,1800));const text=document.body?.innerText||"";return {ok:!(/incorrect|login failed|sign in/i.test(text)&&/admin/i.test(text)),message:text.slice(0,1000)};})()`, true);
+      const result = await this.executeAutomationBrowserScript(`return (async()=>{const values=${values};const form=document.querySelector("form.admin-login-form, form");const inputs=[...document.querySelectorAll('input')];const user=inputs.find((input)=>input.autocomplete==="username")||inputs.find((input)=>input.type!=="password");const pass=inputs.find((input)=>input.type==="password");if(!form||!user||!pass)return {ok:false,message:"The Admin login form was not found."};const set=(input,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;setter?.call(input,value);input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));};set(user,values.username);set(pass,values.password);form.requestSubmit();await new Promise((resolve)=>setTimeout(resolve,1800));const text=document.body?.innerText||"";return {ok:!(/incorrect|login failed|sign in/i.test(text)&&/admin/i.test(text)),message:text.slice(0,1000)};})()`);
       return result || { ok: false, message: "The Admin login did not return a result." };
     } catch (error) { return { ok: false, message: error.message || "The Admin login could not be completed." }; }
   }
@@ -2456,6 +2670,9 @@ class PageAutomationRunner {
     const started = Date.now();
     this.emit(progress, { runId, target: target.id, phase: "page", path: route, current: index + 1, total });
     const result = { kind: "page", path: route, method: "GET", status: "passed", httpStatus: 0, durationMs: 0, errors: [], warnings: [] };
+    // Web Vitals get their own profile-specific navigation below. Keeping the
+    // page-health navigation untraced avoids measuring an unthrottled hidden
+    // window and makes the reported TBT comparable between profiles.
     const navigation = await this.navigate(urlFor(target.baseUrl, route), signal, { ignoreLocalAgentDiscovery: true });
     result.httpStatus = navigation.httpStatus;
     result.finalUrl = navigation.inspection.finalUrl || urlFor(target.baseUrl, route);
@@ -2499,7 +2716,12 @@ class PageAutomationRunner {
         screenWidth: mobile ? 390 : 1440,
         screenHeight: mobile ? 844 : 900,
       });
-      return { ok: true };
+      const cpuThrottleRate = WEB_VITAL_CPU_THROTTLE_RATES[mobile ? "mobile" : "desktop"];
+      const networkProfile = WEB_VITAL_NETWORK_PROFILES[mobile ? "mobile" : "desktop"];
+      await debuggerSession.sendCommand("Network.enable");
+      await debuggerSession.sendCommand("Network.emulateNetworkConditions", networkProfile);
+      await debuggerSession.sendCommand("Emulation.setCPUThrottlingRate", { rate: cpuThrottleRate });
+      return { ok: true, cpuThrottleRate, networkProfile };
     } catch (error) {
       return { ok: false, message: sanitize(error.message || "The performance viewport could not be configured.") };
     }
@@ -2509,18 +2731,39 @@ class PageAutomationRunner {
     const debuggerSession = this.window?.webContents?.debugger;
     if (!debuggerSession) return;
     try { if (debuggerSession.isAttached?.()) await debuggerSession.sendCommand("Emulation.clearDeviceMetricsOverride"); } catch { /* the automation window may already be closing */ }
+    try { if (debuggerSession.isAttached?.()) await debuggerSession.sendCommand("Emulation.setCPUThrottlingRate", { rate: 1 }); } catch { /* the automation window may already be closing */ }
+    try {
+      if (debuggerSession.isAttached?.()) {
+        await debuggerSession.sendCommand("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: 0, uploadThroughput: 0, connectionType: "none" });
+        await debuggerSession.sendCommand("Network.disable");
+      }
+    } catch { /* the automation window may already be closing */ }
     if (this.performanceDebuggerAttached) {
       try { if (debuggerSession.isAttached?.()) debuggerSession.detach(); } catch { /* ignore shutdown races */ }
       this.performanceDebuggerAttached = false;
     }
   }
 
-  async measureWebVitals(profile) {
+  async measureWebVitals(profile, performanceTrace = null) {
     const started = Date.now();
     try {
       const metrics = await this.executeAutomationBrowserScript(`
         const sampleWindowMs = ${WEB_VITAL_SAMPLE_WINDOW_MS};
+        const tbtWindowMs = ${WEB_VITAL_TBT_WINDOW_MS};
         const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
+        const supportedTypes = new Set(globalThis.PerformanceObserver?.supportedEntryTypes || []);
+        const liveLongTasks = [];
+        let liveLongTaskObserver = null;
+        try {
+          if (supportedTypes.has("longtask")) {
+            liveLongTaskObserver = new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) liveLongTasks.push({ startTime: entry.startTime, duration: entry.duration });
+            });
+            liveLongTaskObserver.observe({ type: "longtask", buffered: true });
+          }
+        } catch {
+          liveLongTaskObserver = null;
+        }
         if (document.readyState !== "complete") {
           await Promise.race([
             new Promise((resolve) => window.addEventListener("load", resolve, { once: true })),
@@ -2536,14 +2779,24 @@ class PageAutomationRunner {
         // application bundle ran. Reading it after this window captures the
         // final LCP and all layout shifts observed during the measurement.
         await wait(sampleWindowMs);
+        const measurementEndMs = performance.now();
+        liveLongTaskObserver?.disconnect();
         const navigation = performance.getEntriesByType("navigation")[0];
         const snapshot = globalThis.__pageAutomation?.getWebVitals?.() || {};
-        const supportedTypes = new Set(globalThis.PerformanceObserver?.supportedEntryTypes || []);
         const paintEntries = [...(snapshot.paint || []), ...performance.getEntriesByType("paint").map((entry) => ({ name: entry.name, startTime: entry.startTime }))];
         const lcpEntries = [...(snapshot.lcp || []), ...performance.getEntriesByType("largest-contentful-paint")];
         const layoutShifts = snapshot.layoutShifts?.length ? snapshot.layoutShifts : performance.getEntriesByType("layout-shift");
-        const longTasks = snapshot.longTasks?.length ? snapshot.longTasks : performance.getEntriesByType("longtask");
-        const longTaskSupported = snapshot.supported?.longtask === true || supportedTypes.has("longtask");
+        const traceLongTasks = ${JSON.stringify(performanceTrace?.longTasks || [])};
+        const longTaskCandidates = [...(snapshot.longTasks || []), ...performance.getEntriesByType("longtask"), ...liveLongTasks, ...traceLongTasks];
+        const longTaskMap = new Map();
+        for (const entry of longTaskCandidates) {
+          const start = Number(entry?.startTime);
+          const duration = Number(entry?.duration);
+          if (!Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0) continue;
+          longTaskMap.set(String(start) + ":" + String(duration), { startTime: start, duration });
+        }
+        const longTasks = [...longTaskMap.values()];
+        const longTaskSupported = snapshot.supported?.longtask === true || supportedTypes.has("longtask") || ${performanceTrace?.supported === true ? "true" : "false"};
         const fcpEntry = paintEntries.filter((entry) => entry.name === "first-contentful-paint").reduce((latest, entry) => Math.max(latest, Number(entry.startTime) || 0), 0);
         const lcpCandidate = lcpEntries.reduce((latest, entry) => Math.max(latest, Number(entry.renderTime) || Number(entry.loadTime) || Number(entry.startTime) || 0), 0);
         const fcpMs = fcpEntry > 0 ? fcpEntry : null;
@@ -2553,23 +2806,39 @@ class PageAutomationRunner {
           : null;
         const pltCandidate = navigation?.loadEventEnd || navigation?.domComplete || navigation?.responseEnd || null;
         const pltMs = Number.isFinite(Number(pltCandidate)) && Number(pltCandidate) > 0 ? Number(pltCandidate) : null;
-        const tbtStart = fcpMs ?? 0;
-        const tbtEnd = Math.max(Number(pltMs) || 0, performance.now());
-        const tbtMs = longTaskSupported && tbtEnd > tbtStart
-          ? longTasks.reduce((total, entry) => {
+        // TBT follows the Lighthouse definition: measure blocking work from
+        // FCP through the next five seconds (or through the observed window
+        // if the page finished earlier). Using PLT here incorrectly truncated
+        // post-load long tasks and made healthy pages look like they were not
+        // measuring TBT at all.
+        const measuredFcp = Number.isFinite(Number(fcpMs)) ? Number(fcpMs) : null;
+        const measuredEnd = Number.isFinite(Number(measurementEndMs)) ? Number(measurementEndMs) : null;
+        const tbtStart = measuredFcp === null ? null : Math.max(0, measuredFcp);
+        const tbtEnd = tbtStart === null ? null : Math.max(tbtStart, Math.min(measuredEnd ?? (tbtStart + tbtWindowMs), tbtStart + tbtWindowMs));
+        const tbtWindowEntries = longTasks.filter((entry) => {
+          const start = Number(entry?.startTime);
+          const duration = Number(entry?.duration);
+          return tbtStart !== null && tbtEnd !== null && Number.isFinite(start) && Number.isFinite(duration) && duration > 0 && start + duration > tbtStart && start < tbtEnd;
+        });
+        const tbtMs = longTaskSupported && tbtStart !== null && tbtEnd !== null && tbtEnd > tbtStart
+          ? tbtWindowEntries.reduce((total, entry) => {
               const start = Number(entry.startTime) || 0;
               const duration = Number(entry.duration) || 0;
-              if (start < tbtStart || start > tbtEnd) return total;
-              return total + Math.max(0, duration - 50);
+              const overlapStart = Math.max(start, tbtStart);
+              const overlapEnd = Math.min(start + duration, tbtEnd);
+              const overlapDuration = overlapEnd - overlapStart;
+              return overlapDuration > 0 ? total + Math.max(0, overlapDuration - 50) : total;
             }, 0)
-          : (longTaskSupported ? 0 : null);
+          : null;
         // A browser-native visual-completion estimate is available even when
         // Chromium does not expose the Lighthouse trace filmstrip. It uses the
         // final page-load timing, never invents a value before LCP, and is
         // marked in the report so it is not confused with field data.
         const speedIndexCandidate = [pltMs, lcpMs, fcpMs].filter((value) => Number.isFinite(Number(value))).map(Number);
         const speedIndexMs = speedIndexCandidate.length ? Math.max(...speedIndexCandidate) : null;
-        return { profile: ${JSON.stringify(profile)}, fcpMs, lcpMs, tbtMs: tbtMs === null ? null : Number(tbtMs.toFixed(1)), cls: cls === null ? null : Number(cls.toFixed(4)), speedIndexMs, pltMs, speedIndexSource: "browser-paint-estimate", sampleWindowMs, finalUrl: location.href };
+        const traceLongTaskCount = traceLongTasks.length;
+        const tbtSource = tbtMs === null ? null : traceLongTaskCount > 0 ? "longtask-performance-entry+devtools-trace" : longTaskSupported ? "longtask-performance-entry" : null;
+        return { profile: ${JSON.stringify(profile)}, fcpMs, lcpMs, tbtMs: tbtMs === null ? null : Number(tbtMs.toFixed(1)), tbtLongTaskCount: longTasks.length, tbtBlockingTaskCount: tbtWindowEntries.length, tbtWindowStartMs: tbtStart, tbtWindowEndMs: tbtEnd, tbtTraceLongTaskCount: traceLongTaskCount, tbtCpuThrottleRate: ${Number(WEB_VITAL_CPU_THROTTLE_RATES[profile] || 1)}, tbtSource, cls: cls === null ? null : Number(cls.toFixed(4)), speedIndexMs, pltMs, speedIndexSource: "browser-paint-estimate", sampleWindowMs, finalUrl: location.href };
       `);
       const value = formatWebVitalMetrics({ ...metrics, source: metrics.speedIndexSource || "browser-performance", durationMs: Date.now() - started, status: "measured" });
       if (value.fcpMs === null) value.warnings.push({ category: "web-vitals", message: "FCP was not reported by the page." });
@@ -2595,20 +2864,18 @@ class PageAutomationRunner {
         let metrics;
         if (pageFailed) {
           metrics = formatWebVitalMetrics({ status: "failed", errors: [{ category: "web-vitals", message: "The page did not load, so performance metrics were unavailable." }] });
-        } else if (profile === "mobile") {
+        } else {
           const viewport = await this.setPerformanceViewport(profile);
           if (!viewport.ok) {
             metrics = formatWebVitalMetrics({ status: "warning", warnings: [{ category: "web-vitals", message: viewport.message }] });
           } else {
             try {
-              await this.navigate(urlFor(target.baseUrl, route), signal, { ignoreLocalAgentDiscovery: true });
-              metrics = await this.measureWebVitals(profile);
+              const navigation = await this.navigate(urlFor(target.baseUrl, route), signal, { ignoreLocalAgentDiscovery: true, capturePerformanceTrace: true });
+              metrics = await this.measureWebVitals(profile, navigation?.performanceTrace || null);
             } finally {
               await this.clearPerformanceViewport();
             }
           }
-        } else {
-          metrics = await this.measureWebVitals(profile);
         }
         pageEntry[profile] = metrics;
         report.webVitals.pages = report.webVitals.pages.filter((entry) => !(entry.targetId === target.id && entry.path === route));
@@ -2728,6 +2995,11 @@ module.exports = {
   WEB_VITAL_PROFILES,
   WEB_VITAL_METRICS,
   WEB_VITAL_THRESHOLDS,
+  WEB_VITAL_CPU_THROTTLE_RATES,
+  WEB_VITAL_NETWORK_PROFILES,
+  calculateTotalBlockingTime,
+  getTotalBlockingTimeWindow,
+  extractTraceLongTasks,
   normalizeBaseUrl,
   filterNonBlockingResourceWarnings,
   statusGroup,

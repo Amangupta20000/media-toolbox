@@ -18,6 +18,11 @@ const {
   AUTOMATION_PDF_FIXTURE_BASE64,
   AUTOMATION_PNG_FIXTURE_BASE64,
   compareReports,
+  calculateTotalBlockingTime,
+  getTotalBlockingTimeWindow,
+  extractTraceLongTasks,
+  WEB_VITAL_CPU_THROTTLE_RATES,
+  WEB_VITAL_NETWORK_PROFILES,
   flowIssueFingerprint,
   filterNonBlockingResourceWarnings,
   issueRecords,
@@ -634,19 +639,69 @@ test("cancelling an active run aborts it and closes the automation surface immed
   assert.equal(runner.window, null);
 });
 
+test("cancelling a pending browser script lets the active run finish", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-cancel-pending-script", dialog: {} });
+  let destroyed = false;
+  runner.createWindow = async () => {
+    runner.window = {
+      isDestroyed: () => destroyed,
+      destroy() { destroyed = true; },
+      webContents: { executeJavaScript: () => new Promise(() => {}) },
+    };
+  };
+  runner.runTarget = async () => {
+    await runner.createWindow();
+    await runner.executeAutomationBrowserScript("return new Promise(() => {})");
+  };
+
+  const runPromise = runner.run({ targetMode: "production", saveReport: false });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.ok(runner.active);
+  runner.cancel();
+
+  const result = await Promise.race([
+    runPromise,
+    new Promise((resolve) => setTimeout(() => resolve(null), 1000)),
+  ]);
+  assert.ok(result, "the cancelled run should resolve instead of hanging");
+  assert.equal(result.report.cancelled, true);
+  assert.match(result.report.error, /Automation cancelled/);
+  assert.equal(destroyed, true);
+});
+
 test("cancelling without an active run is a no-op", () => {
   const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-cancel-idle", dialog: {} });
   assert.deepEqual(runner.cancel(), { ok: false, active: false, requested: false });
 });
 
 test("local-connected flows establish the agent session inside the automation browser", async () => {
-  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-local-connect", dialog: {} });
-  let navigatedTo = "";
-  runner.window = { isDestroyed: () => false, webContents: { executeJavaScript: async () => ({ connected: true, available: true }) } };
-  runner.navigate = async (url) => { navigatedTo = url; };
+  const runner = new PageAutomationRunner({
+    BrowserWindow: null,
+    preloadPath: "",
+    userDataPath: "/tmp/page-automation-local-connect",
+    dialog: {},
+    agentBaseUrl: "https://127.0.0.1:4799",
+  });
+  const navigations = [];
+  const scripts = [];
+  let scriptCall = 0;
+  runner.window = {
+    isDestroyed: () => false,
+    webContents: {
+      executeJavaScript: async (script) => {
+        scripts.push(script);
+        scriptCall += 1;
+        return scriptCall === 1 ? { changed: true } : { connected: true, available: true };
+      },
+    },
+  };
+  runner.navigate = async (url) => { navigations.push(url); };
   const result = await runner.connectLocalAgent("http://localhost:3000", new AbortController().signal);
   assert.equal(result.connected, true);
-  assert.equal(navigatedTo, "http://localhost:3000/local-agent");
+  assert.deepEqual(navigations, ["http://localhost:3000/local-agent", "http://localhost:3000/local-agent"]);
+  assert.equal(scripts.length, 2);
+  assert.match(scripts[0], /media-toolbox-agent-base/);
+  assert.ok(scripts[0].includes("https://127.0.0.1:4799"));
 });
 
 test("page automation treats intercepted installer downloads as successful routes", async () => {
@@ -808,10 +863,48 @@ test("missing web vitals remain unavailable instead of becoming zero", () => {
   assert.equal(summary.averages.desktop.speedIndexMsRating, "unavailable");
 });
 
-test("TBT reports zero when long-task measurement is supported without blocking tasks", async () => {
-  const source = await fs.readFile(new URL("../agent/page-automation.cjs", import.meta.url), "utf8");
-  assert.match(source, /const longTaskSupported = snapshot\.supported\?\.longtask === true \|\| supportedTypes\.has\("longtask"\)/);
-  assert.match(source, /longTaskSupported \? 0 : null/);
+test("TBT calculates blocking time from long-task overlap in the load window", () => {
+  assert.equal(calculateTotalBlockingTime([
+    { startTime: 100, duration: 140 },
+    { startTime: 500, duration: 40 },
+    { startTime: 900, duration: 120 },
+    { startTime: 950, duration: 80 },
+  ], 150, 1000), 90);
+  assert.equal(calculateTotalBlockingTime([{ startTime: 1000, duration: 500 }], 0, 900), 0);
+});
+
+test("TBT uses the five-second post-FCP window instead of page-load time", () => {
+  assert.deepEqual(getTotalBlockingTimeWindow(1200, 10000), { startTime: 1200, endTime: 6200 });
+  assert.equal(getTotalBlockingTimeWindow(null, 3000), null);
+  assert.deepEqual(getTotalBlockingTimeWindow(1200, 2000), { startTime: 1200, endTime: 2000 });
+  assert.equal(calculateTotalBlockingTime([{ startTime: 4500, duration: 200 }], 1200, 6200), 150);
+});
+
+test("TBT can recover long tasks from the Chromium performance trace", () => {
+  const entries = extractTraceLongTasks([
+    { name: "RunTask", ts: 1_000_000, dur: 140_000 },
+    { name: "Paint", ts: 1_100_000, dur: 300_000 },
+    { name: "ThreadControllerImpl::RunTask", ts: 1_500_000, dur: 40_000 },
+  ], 1_050_000, 50);
+  assert.deepEqual(entries, [{ startTime: 0, duration: 140 }]);
+});
+
+test("Web Vitals profiles use deterministic Lighthouse-style lab conditions", () => {
+  assert.deepEqual(WEB_VITAL_CPU_THROTTLE_RATES, { desktop: 1, mobile: 4 });
+  assert.deepEqual(WEB_VITAL_NETWORK_PROFILES.desktop, {
+    offline: false,
+    latency: 40,
+    downloadThroughput: 1250000,
+    uploadThroughput: 187500,
+    connectionType: "wifi",
+  });
+  assert.deepEqual(WEB_VITAL_NETWORK_PROFILES.mobile, {
+    offline: false,
+    latency: 150,
+    downloadThroughput: 200000,
+    uploadThroughput: 93750,
+    connectionType: "cellular3g",
+  });
 });
 
 test("page health collects desktop and mobile measurements per page and publishes both", async () => {
@@ -839,7 +932,7 @@ test("page health collects desktop and mobile measurements per page and publishe
     33,
     100,
   );
-  assert.deepEqual(configuredProfiles, ["mobile"]);
+  assert.deepEqual(configuredProfiles, ["desktop", "mobile"]);
   assert.equal(report.webVitals.pages.length, 1);
   assert.equal(report.webVitals.pages[0].desktop.lcpMs, 1200);
   assert.equal(report.webVitals.pages[0].desktop.fcpMs, 900);

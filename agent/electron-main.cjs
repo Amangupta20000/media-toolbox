@@ -285,6 +285,7 @@ if (!app.requestSingleInstanceLock()) {
       getAgentState: () => agent?.getManagementState?.(),
       stopAgent: () => agent?.stopAgentServer?.(),
       startAgent: () => agent?.startAgentServer?.(),
+      agentBaseUrl: `${process.platform === "darwin" ? "https" : "http"}://127.0.0.1:${BUILD_CONFIG.agentPort}`,
       androidDeviceManager,
     });
 

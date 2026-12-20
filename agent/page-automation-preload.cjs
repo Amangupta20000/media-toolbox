@@ -14,6 +14,15 @@ function rememberEntry(collection, entry, fields) {
   collection.push(Object.fromEntries(fields.map((field) => [field, entry[field]])));
 }
 
+function flushBufferedEntries(collection, type, fields) {
+  if (!webVitalSupport[type] || typeof performance?.getEntriesByType !== "function") return;
+  try {
+    for (const entry of performance.getEntriesByType(type)) rememberEntry(collection, entry, fields);
+  } catch {
+    // Performance buffers are best-effort; the observer remains authoritative.
+  }
+}
+
 function observe(type, collection, fields) {
   try {
     const supported = globalThis.PerformanceObserver?.supportedEntryTypes?.includes(type) === true;
@@ -48,6 +57,13 @@ window.addEventListener("unhandledrejection", (event) => record(event.reason));
 contextBridge.exposeInMainWorld("__pageAutomation", {
   getErrors: () => runtimeErrors.slice(),
   getWebVitals: () => ({
+    ...(() => {
+      flushBufferedEntries(webVitalEntries.paint, "paint", ["name", "startTime"]);
+      flushBufferedEntries(webVitalEntries.lcp, "largest-contentful-paint", ["startTime", "size", "renderTime", "loadTime"]);
+      flushBufferedEntries(webVitalEntries.layoutShifts, "layout-shift", ["startTime", "value", "hadRecentInput"]);
+      flushBufferedEntries(webVitalEntries.longTasks, "longtask", ["startTime", "duration"]);
+      return {};
+    })(),
     paint: webVitalEntries.paint.slice(),
     lcp: webVitalEntries.lcp.slice(),
     layoutShifts: webVitalEntries.layoutShifts.slice(),
