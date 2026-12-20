@@ -276,25 +276,32 @@
     const series = [automationWebVitalsSeries.find((item) => item.key === metricKey) || automationWebVitalsSeries[1]];
     const metric = series[0];
     const profileLabel = profile[0].toUpperCase() + profile.slice(1);
-    const groupWidth = 150;
-    const plotLeft = 58;
-    const plotTop = 28;
-    const plotHeight = 250;
+    const groupWidth = 220;
+    const plotLeft = 76;
+    const plotTop = 36;
+    const plotHeight = 320;
     const plotWidth = groupWidth * Math.max(pages.length, 1);
-    // Keep the SVG viewBox wide enough while the first measurements are still
-    // loading. Without this floor, an empty/small page list is stretched to
-    // the chart's CSS min-width and becomes several screens tall before the
-    // first results arrive.
-    const chartWidth = Math.max(plotLeft + plotWidth + 24, 760);
-    const chartHeight = 390;
-    const barWidth = 14;
-    const barGap = 4;
+    // Scale the vertical axis to the measurements in this graph. The old
+    // fixed ceiling left normal values compressed against the baseline (for
+    // example, a 500 ms LCP on a 6000 ms axis). A small amount of headroom
+    // keeps the tallest bar readable without making the scale misleading.
+    const values = pages
+      .map((page) => Number(page?.[profile]?.[metric.key]))
+      .filter((value) => Number.isFinite(value) && value >= 0);
+    const observedMax = values.length ? Math.max(...values) : 0;
+    const paddedMax = observedMax > 0 ? observedMax * 1.15 : 1;
+    const magnitude = 10 ** Math.floor(Math.log10(paddedMax));
+    const chartMax = Math.max(magnitude, Math.ceil(paddedMax / magnitude) * magnitude);
+    const chartWidth = Math.max(plotLeft + plotWidth + 44, 860);
     const plotBottom = plotTop + plotHeight;
+    const chartHeight = plotBottom + 92;
+    const barWidth = 32;
+    const barGap = 8;
     const chartId = `automation-vitals-${profile}`;
     const ticks = [0, 0.25, 0.5, 0.75, 1];
     const grid = ticks.map((fraction) => {
       const y = plotBottom - (fraction * plotHeight);
-      const value = metric.max * fraction;
+      const value = chartMax * fraction;
       return `<line class="automation-web-vitals-grid-line" x1="${plotLeft}" y1="${y}" x2="${chartWidth - 18}" y2="${y}"></line><text class="automation-web-vitals-axis-label" x="${plotLeft - 10}" y="${y + 4}" text-anchor="end">${formatAutomationVitalAxis(value, metric.key)}</text>`;
     }).join("");
     const groups = pages.map((page, pageIndex) => {
@@ -304,7 +311,7 @@
       const bars = series.map((item, seriesIndex) => {
         const raw = metric?.[item.key];
         const value = raw === null || raw === undefined || raw === "" ? null : Number(raw);
-        const ratio = Number.isFinite(value) ? Math.min(1, Math.max(0, value / item.max)) : 0;
+        const ratio = Number.isFinite(value) ? Math.min(1, Math.max(0, value / chartMax)) : 0;
         const height = Number.isFinite(value) ? Math.max(2, ratio * plotHeight) : 0;
         const x = center - ((series.length * barWidth + ((series.length - 1) * barGap)) / 2) + (seriesIndex * (barWidth + barGap));
         const y = plotBottom - height;
@@ -312,10 +319,11 @@
         const title = `${pageLabel} · ${profileLabel} · ${item.label}: ${formatted}`;
         return `<g class="automation-web-vitals-bar-group"><title>${escapeHtml(title)}</title>${Number.isFinite(value) ? `<rect class="automation-web-vitals-bar ${item.color}" x="${x}" y="${y}" width="${barWidth}" height="${height}" rx="5"></rect>` : `<path class="automation-web-vitals-bar unavailable" d="M ${x} ${plotBottom - 1} h ${barWidth}"></path>`}</g>`;
       }).join("");
-      return `<g class="automation-web-vitals-page-group">${bars}<text class="automation-web-vitals-page-axis" x="${center}" y="${plotBottom + 24}" text-anchor="end" transform="rotate(-38 ${center} ${plotBottom + 24})">${escapeHtml(page.path || "/")}</text></g>`;
+      const labelY = plotBottom + 30;
+      return `<g class="automation-web-vitals-page-group">${bars}<text class="automation-web-vitals-page-axis" x="${center}" y="${labelY}" text-anchor="end" transform="rotate(-38 ${center} ${labelY})">${escapeHtml(page.path || "/")}</text><text class="automation-web-vitals-target-axis" x="${center}" y="${plotBottom + 72}" text-anchor="middle">${escapeHtml(page.targetId || "target")}</text></g>`;
     }).join("");
     const legend = `<span><i class="automation-web-vitals-legend-swatch ${metric.color}"></i>${metric.label}</span>`;
-    return `<div class="automation-web-vitals-chart-shell"><div class="automation-web-vitals-chart-legend" aria-hidden="true">${legend}<span class="automation-web-vitals-chart-scale">Y-axis: 0–${formatAutomationVitalAxis(metric.max, metric.key)}</span></div><svg class="automation-web-vitals-chart" viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-labelledby="${chartId}-title ${chartId}-description"><title id="${chartId}-title">${profileLabel} ${metric.label} by page</title><desc id="${chartId}-description">${metric.label} is shown as one bar per page using ${metric.key === "cls" ? "unitless CLS values" : "milliseconds"} on the vertical axis. Hover a bar for the exact measurement.</desc>${grid}<line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}"></line><line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotBottom}" x2="${chartWidth - 18}" y2="${plotBottom}"></line>${groups || `<text class="automation-web-vitals-empty" x="${chartWidth / 2}" y="${plotTop + (plotHeight / 2)}" text-anchor="middle">Performance measurements will appear as page checks finish.</text>`}</svg></div>`;
+    return `<div class="automation-web-vitals-chart-shell"><div class="automation-web-vitals-chart-legend" aria-hidden="true">${legend}<span class="automation-web-vitals-chart-scale">Y-axis: auto scale</span></div><svg class="automation-web-vitals-chart" style="width:${chartWidth}px; min-width:${chartWidth}px; height:${chartHeight}px" viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-labelledby="${chartId}-title ${chartId}-description"><title id="${chartId}-title">${profileLabel} ${metric.label} by page</title><desc id="${chartId}-description">${metric.label} is shown as one bar per page using ${metric.key === "cls" ? "unitless CLS values" : "milliseconds"} on an automatically scaled vertical axis. The chart can be scrolled horizontally to view every page label and bar.</desc>${grid}<line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}"></line><line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotBottom}" x2="${chartWidth - 18}" y2="${plotBottom}"></line>${groups || `<text class="automation-web-vitals-empty" x="${chartWidth / 2}" y="${plotTop + (plotHeight / 2)}" text-anchor="middle">Performance measurements will appear as page checks finish.</text>`}</svg></div>`;
   }
 
   function renderAutomationWebVitals(webVitals = {}) {
@@ -334,14 +342,31 @@
   }
 
   function bindAutomationWebVitals(container) {
-    container.querySelectorAll("[data-web-vitals-profile]").forEach((button) => button.addEventListener("click", () => {
-      automationWebVitalsProfile = button.dataset.webVitalsProfile === "mobile" ? "mobile" : "desktop";
-      if (automationReport) renderAutomationReport(automationReport);
-    }));
-    container.querySelectorAll("[data-web-vitals-metric]").forEach((button) => button.addEventListener("click", () => {
-      automationWebVitalsMetric = automationWebVitalsSeries.some((item) => item.key === button.dataset.webVitalsMetric) ? button.dataset.webVitalsMetric : "lcpMs";
-      if (automationReport) renderAutomationReport(automationReport);
-    }));
+    if (!container || container.dataset.webVitalsBound === "true") return;
+    container.dataset.webVitalsBound = "true";
+    container.addEventListener("click", (event) => {
+      const button = event.target?.closest?.("[data-web-vitals-profile], [data-web-vitals-metric]");
+      if (!button || !container.contains(button) || button.disabled) return;
+
+      if (button.dataset.webVitalsProfile) {
+        automationWebVitalsProfile = button.dataset.webVitalsProfile === "mobile" ? "mobile" : "desktop";
+      } else if (button.dataset.webVitalsMetric) {
+        automationWebVitalsMetric = automationWebVitalsSeries.some((item) => item.key === button.dataset.webVitalsMetric)
+          ? button.dataset.webVitalsMetric
+          : "lcpMs";
+      } else {
+        return;
+      }
+
+      // The health report can remain mounted while the user switches to the
+      // Page flows view. Use the report that this container is actually
+      // displaying instead of the latest global report, which may now be a
+      // flow report and would otherwise make these buttons appear dead.
+      const report = container.__automationReport || automationReport;
+      if (report && report.runKind !== "flows") {
+        renderAutomationReport(report);
+      }
+    });
   }
 
   function getAutomationRouteEntries(report) {
@@ -572,6 +597,7 @@
     const target = el(report?.runKind === "flows" ? "automation-flow-report" : "automation-report");
     if (!target) return;
     if (!report) {
+      target.__automationReport = null;
       target.innerHTML = '<div class="empty">Run the automation to generate a report.</div>';
       const healthSaveButton = el("save-automation-report");
       const flowSaveButton = el("save-automation-flow-report");
@@ -580,6 +606,7 @@
       return;
     }
     if (report.runKind === "flows") {
+      target.__automationReport = report;
       const flowSaveButton = el("save-automation-flow-report");
       const healthSaveButton = el("save-automation-report");
       if (flowSaveButton) flowSaveButton.disabled = false;
@@ -589,6 +616,7 @@
     }
     const saveButton = el("save-automation-report");
     const flowSaveButton = el("save-automation-flow-report");
+    target.__automationReport = report;
     if (saveButton) saveButton.disabled = false;
     if (flowSaveButton) flowSaveButton.disabled = true;
     const summary = report.summary || {};

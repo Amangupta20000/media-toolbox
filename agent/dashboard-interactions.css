@@ -360,7 +360,7 @@ button:not(:disabled) { cursor: pointer; }
   border-radius: 11px;
   background: #171c19;
 }
-.automation-web-vitals-chart-shell { min-width: 0; overflow-x: auto; }
+.automation-web-vitals-chart-shell { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #6e6045 #202622; }
 .automation-web-vitals-chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 0 2px 12px; color: #bbb8ad; font-size: 12px; }
 .automation-web-vitals-chart-legend > span:not(.automation-web-vitals-chart-scale) { display: inline-flex; align-items: center; gap: 6px; color: #f4efe4; font-weight: 750; }
 .automation-web-vitals-chart-scale { margin-left: auto; color: #aaa59b; }
@@ -368,7 +368,7 @@ button:not(:disabled) { cursor: pointer; }
 .automation-web-vitals-legend-swatch.mint { background: #9ed6bd; }
 .automation-web-vitals-legend-swatch.amber { background: #d8b46f; }
 .automation-web-vitals-legend-swatch.coral { background: #ff9f94; }
-.automation-web-vitals-chart { display: block; min-width: 760px; width: max(100%, 760px); height: auto; }
+.automation-web-vitals-chart { display: block; width: max-content; min-width: 860px; height: auto; }
 .automation-web-vitals-grid-line { stroke: #403d34; stroke-width: 1; stroke-dasharray: 3 5; }
 .automation-web-vitals-axis-line { stroke: #6e6045; stroke-width: 1.2; }
 .automation-web-vitals-axis-label { fill: #aaa59b; font: 500 11px "DM Mono", monospace; }

@@ -966,6 +966,16 @@ test("Web Vitals graph axes use metric units instead of percentages", async () =
   const source = await fs.readFile(new URL("../agent/dashboard-renderer.js", import.meta.url), "utf8");
   assert.match(source, /function formatAutomationVitalAxis\(value, key\)/);
   assert.match(source, /formatAutomationVitalAxis\(value, metric\.key\)/);
-  assert.match(source, /Y-axis: 0–\$\{formatAutomationVitalAxis\(metric\.max, metric\.key\)\}/);
+  assert.match(source, /Y-axis: auto scale/);
+  assert.match(source, /automatically scaled vertical axis/);
   assert.doesNotMatch(source, /\$\{tick\}%/);
+});
+
+test("Web Vitals graph controls survive report rerenders and automation tab switches", async () => {
+  const source = await fs.readFile(new URL("../agent/dashboard-renderer.js", import.meta.url), "utf8");
+  assert.match(source, /container\.addEventListener\("click"/);
+  assert.match(source, /container\.__automationReport \|\| automationReport/);
+  assert.match(source, /target\.__automationReport = report/);
+  assert.match(source, /data-web-vitals-profile/);
+  assert.match(source, /data-web-vitals-metric/);
 });
