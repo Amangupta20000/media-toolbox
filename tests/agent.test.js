@@ -345,6 +345,11 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardHtml, /id="run-all-page-flows"/);
   assert.match(dashboardHtml, /id="start-page-flow-automation"/);
   assert.match(dashboardHtml, /id="save-automation-flow-report"/);
+  assert.match(dashboardRenderer, /data-skip-flow-target/);
+  assert.match(dashboardRenderer, /Skip flow/);
+  assert.match(dashboardRenderer, /api\.skipPageAutomationFlow/);
+  assert.match(dashboardPreload, /skipPageAutomationFlow/);
+  assert.match(electronMain, /agent:skip-page-automation-flow/);
   assert.match(dashboardRenderer, /scrollToPageFlowResults/);
   assert.match(dashboardRenderer, /widget\?\.scrollIntoView\?\.\(\{ behavior: "smooth", block: "start" \}\)/);
   assert.match(dashboardRenderer, /requestAnimationFrame\(\(\) => scrollToPageFlowResults\(\)\)/);
@@ -363,7 +368,9 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardRenderer, /value\.phase === "flow-complete"\) automationReport = value\.report/);
   assert.match(dashboardRenderer, /automation-flow-status-tabs/);
   assert.match(dashboardRenderer, /automation-flow-target-tabs/);
-  assert.match(dashboardRenderer, /automation-flow-jump/);
+  assert.match(dashboardRenderer, /automationFlowStatus = "running";/);
+  assert.doesNotMatch(dashboardRenderer, /flowOptions/);
+  assert.doesNotMatch(dashboardRenderer, /automation-flow-jump/);
   assert.match(dashboardRenderer, /automation-flow-timeline/);
   assert.match(dashboardRenderer, /displayFlow\.status === "running" && displayFlow\.currentStepId === plannedStep\.stepId/);
   assert.match(dashboardRenderer, /data-tooltip=/);

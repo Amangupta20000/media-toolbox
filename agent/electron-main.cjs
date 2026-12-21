@@ -365,6 +365,10 @@ if (!app.requestSingleInstanceLock()) {
       if (!pageAutomationRunner.active) await requireAdminAutomation();
       return pageAutomationRunner.cancel();
     });
+    ipcMain.handle("agent:skip-page-automation-flow", async (_event, targetId = "", flowId = "") => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.skipFlow(targetId, flowId);
+    });
     ipcMain.handle("agent:get-page-flow-catalog", async () => {
       await requireAdminAutomation();
       return pageAutomationRunner.getPageFlowCatalog();

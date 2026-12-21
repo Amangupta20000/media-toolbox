@@ -360,7 +360,10 @@ button:not(:disabled) { cursor: pointer; }
   border-radius: 11px;
   background: #171c19;
 }
-.automation-web-vitals-chart-shell { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #6e6045 #202622; }
+.automation-web-vitals-chart-shell { min-width: 0; overflow: hidden; }
+.automation-web-vitals-chart-body { display: flex; min-width: 0; }
+.automation-web-vitals-y-axis { display: block; flex: 0 0 auto; background: #171c19; }
+.automation-web-vitals-chart-scroll { min-width: 0; flex: 1 1 auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #6e6045 #202622; }
 .automation-web-vitals-chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 0 2px 12px; color: #bbb8ad; font-size: 12px; }
 .automation-web-vitals-chart-legend > span:not(.automation-web-vitals-chart-scale) { display: inline-flex; align-items: center; gap: 6px; color: #f4efe4; font-weight: 750; }
 .automation-web-vitals-chart-scale { margin-left: auto; color: #aaa59b; }
@@ -373,11 +376,10 @@ button:not(:disabled) { cursor: pointer; }
 .automation-web-vitals-axis-line { stroke: #6e6045; stroke-width: 1.2; }
 .automation-web-vitals-axis-label { fill: #aaa59b; font: 500 11px "DM Mono", monospace; }
 .automation-web-vitals-page-axis { fill: #f4efe4; font: 700 11px "DM Sans", sans-serif; }
-.automation-web-vitals-target-axis { fill: #aaa59b; font: 500 10px "DM Mono", monospace; }
 .automation-web-vitals-bar { transition: opacity .18s ease, filter .18s ease; }
-.automation-web-vitals-bar.mint { fill: #9ed6bd; }
-.automation-web-vitals-bar.amber { fill: #d8b46f; }
-.automation-web-vitals-bar.coral { fill: #ff9f94; }
+.automation-web-vitals-bar.good { fill: #00c875; }
+.automation-web-vitals-bar.needs-improvement { fill: #d8b46f; }
+.automation-web-vitals-bar.poor { fill: #ff746f; }
 .automation-web-vitals-bar.unavailable { fill: none; stroke: #aaa59b; stroke-width: 3; stroke-dasharray: 2 3; }
 .automation-web-vitals-bar-group:hover .automation-web-vitals-bar,
 .automation-web-vitals-bar-group:focus-within .automation-web-vitals-bar { filter: brightness(1.18); opacity: .9; }

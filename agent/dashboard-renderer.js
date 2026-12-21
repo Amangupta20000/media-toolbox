@@ -58,6 +58,14 @@
     { key: "speedIndexMs", label: "Speed Index", color: "coral", max: 8700 },
     { key: "pltMs", label: "PLT", color: "coral", max: 6000 },
   ];
+  const automationWebVitalsDefinitions = {
+    fcpMs: { label: "First Contentful Paint", thresholds: [1800, 3000] },
+    lcpMs: { label: "Largest Contentful Paint", thresholds: [2500, 4000] },
+    tbtMs: { label: "Total Blocking Time", thresholds: [200, 600] },
+    cls: { label: "Cumulative Layout Shift", thresholds: [0.1, 0.25] },
+    speedIndexMs: { label: "Speed Index", thresholds: [3400, 5800] },
+    pltMs: { label: "Page Load Time", thresholds: [2500, 4000] },
+  };
   const automationRouteSortFields = [
     ["target", "Target"],
     ["method", "Method"],
@@ -306,21 +314,20 @@
     return `${Math.round(Number(value))} ms`;
   }
 
-  function renderAutomationVitalMetric(metric = {}, key) {
-    const definitions = {
-      fcpMs: { label: "First Contentful Paint", thresholds: [1800, 3000] },
-      lcpMs: { label: "Largest Contentful Paint", thresholds: [2500, 4000] },
-      tbtMs: { label: "Total Blocking Time", thresholds: [200, 600] },
-      cls: { label: "Cumulative Layout Shift", thresholds: [0.1, 0.25] },
-      speedIndexMs: { label: "Speed Index", thresholds: [3400, 5800] },
-      pltMs: { label: "Page Load Time", thresholds: [2500, 4000] },
-    };
-    const definition = definitions[key] || definitions.pltMs;
-    const thresholds = definition.thresholds;
+  function automationVitalRating(metric = {}, key) {
+    const definition = automationWebVitalsDefinitions[key] || automationWebVitalsDefinitions.pltMs;
     const raw = metric?.[key];
     const value = raw === null || raw === undefined || raw === "" ? null : Number(raw);
+    if (metric?.[`${key}Rating`]) return metric[`${key}Rating`];
+    if (!Number.isFinite(value)) return "unavailable";
+    return value <= definition.thresholds[0] ? "good" : value <= definition.thresholds[1] ? "needs-improvement" : "poor";
+  }
+
+  function renderAutomationVitalMetric(metric = {}, key) {
+    const definition = automationWebVitalsDefinitions[key] || automationWebVitalsDefinitions.pltMs;
+    const thresholds = definition.thresholds;
     const label = definition.label;
-    const rating = metric?.[`${key}Rating`] || (Number.isFinite(value) ? value <= thresholds[0] ? "good" : value <= thresholds[1] ? "needs-improvement" : "poor" : "unavailable");
+    const rating = automationVitalRating(metric, key);
     const thresholdValue = (threshold) => key === "cls" ? threshold.toFixed(2) : `${threshold} ms`;
     return `<div class="automation-web-vital automation-web-vital-metric"><div class="automation-web-vital-heading"><span class="automation-web-vital-name"><i class="automation-web-vital-status-dot ${rating}" aria-hidden="true"></i><strong>${label}</strong></span><span class="${rating}">${escapeHtml(formatAutomationVital(metric, key))}</span></div><small>Good ≤ ${thresholdValue(thresholds[0])} · Needs improvement ≤ ${thresholdValue(thresholds[1])}</small></div>`;
   }
@@ -329,7 +336,10 @@
     const series = [automationWebVitalsSeries.find((item) => item.key === metricKey) || automationWebVitalsSeries[1]];
     const metric = series[0];
     const profileLabel = profile[0].toUpperCase() + profile.slice(1);
-    const groupWidth = 220;
+    // Keep six page groups visible in the initial plot viewport when the
+    // dashboard has enough horizontal space. Additional pages remain
+    // available through the plot's horizontal scroller.
+    const groupWidth = 132;
     const plotLeft = 76;
     const plotTop = 36;
     const plotHeight = 320;
@@ -345,7 +355,7 @@
     const paddedMax = observedMax > 0 ? observedMax * 1.15 : 1;
     const magnitude = 10 ** Math.floor(Math.log10(paddedMax));
     const chartMax = Math.max(magnitude, Math.ceil(paddedMax / magnitude) * magnitude);
-    const chartWidth = Math.max(plotLeft + plotWidth + 44, 860);
+    const chartWidth = Math.max(plotWidth + 18, groupWidth * 6 + 18);
     const plotBottom = plotTop + plotHeight;
     const chartHeight = plotBottom + 92;
     const barWidth = 32;
@@ -355,11 +365,16 @@
     const grid = ticks.map((fraction) => {
       const y = plotBottom - (fraction * plotHeight);
       const value = chartMax * fraction;
-      return `<line class="automation-web-vitals-grid-line" x1="${plotLeft}" y1="${y}" x2="${chartWidth - 18}" y2="${y}"></line><text class="automation-web-vitals-axis-label" x="${plotLeft - 10}" y="${y + 4}" text-anchor="end">${formatAutomationVitalAxis(value, metric.key)}</text>`;
+      return `<line class="automation-web-vitals-grid-line" x1="0" y1="${y}" x2="${chartWidth}" y2="${y}"></line>`;
+    }).join("");
+    const axis = ticks.map((fraction) => {
+      const y = plotBottom - (fraction * plotHeight);
+      const value = chartMax * fraction;
+      return `<text class="automation-web-vitals-axis-label" x="${plotLeft - 10}" y="${y + 4}" text-anchor="end">${formatAutomationVitalAxis(value, metric.key)}</text>`;
     }).join("");
     const groups = pages.map((page, pageIndex) => {
       const metric = page?.[profile] || {};
-      const center = plotLeft + (pageIndex * groupWidth) + (groupWidth / 2);
+      const center = (pageIndex * groupWidth) + (groupWidth / 2);
       const pageLabel = `${page.targetId || "target"} ${page.path || ""}`.trim();
       const bars = series.map((item, seriesIndex) => {
         const raw = metric?.[item.key];
@@ -370,13 +385,14 @@
         const y = plotBottom - height;
         const formatted = formatAutomationVital(metric, item.key);
         const title = `${pageLabel} · ${profileLabel} · ${item.label}: ${formatted}`;
-        return `<g class="automation-web-vitals-bar-group"><title>${escapeHtml(title)}</title>${Number.isFinite(value) ? `<rect class="automation-web-vitals-bar ${item.color}" x="${x}" y="${y}" width="${barWidth}" height="${height}" rx="5"></rect>` : `<path class="automation-web-vitals-bar unavailable" d="M ${x} ${plotBottom - 1} h ${barWidth}"></path>`}</g>`;
+        const rating = automationVitalRating(metric, item.key);
+        return `<g class="automation-web-vitals-bar-group"><title>${escapeHtml(title)}</title>${Number.isFinite(value) ? `<rect class="automation-web-vitals-bar ${rating}" x="${x}" y="${y}" width="${barWidth}" height="${height}" rx="5"></rect>` : `<path class="automation-web-vitals-bar unavailable" d="M ${x} ${plotBottom - 1} h ${barWidth}"></path>`}</g>`;
       }).join("");
       const labelY = plotBottom + 30;
-      return `<g class="automation-web-vitals-page-group">${bars}<text class="automation-web-vitals-page-axis" x="${center}" y="${labelY}" text-anchor="end" transform="rotate(-38 ${center} ${labelY})">${escapeHtml(page.path || "/")}</text><text class="automation-web-vitals-target-axis" x="${center}" y="${plotBottom + 72}" text-anchor="middle">${escapeHtml(page.targetId || "target")}</text></g>`;
+      return `<g class="automation-web-vitals-page-group">${bars}<text class="automation-web-vitals-page-axis" x="${center}" y="${labelY}" text-anchor="end" transform="rotate(-38 ${center} ${labelY})">${escapeHtml(page.path || "/")}</text></g>`;
     }).join("");
     const legend = `<span><i class="automation-web-vitals-legend-swatch ${metric.color}"></i>${metric.label}</span>`;
-    return `<div class="automation-web-vitals-chart-shell"><div class="automation-web-vitals-chart-legend" aria-hidden="true">${legend}<span class="automation-web-vitals-chart-scale">Y-axis: auto scale</span></div><svg class="automation-web-vitals-chart" style="width:${chartWidth}px; min-width:${chartWidth}px; height:${chartHeight}px" viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-labelledby="${chartId}-title ${chartId}-description"><title id="${chartId}-title">${profileLabel} ${metric.label} by page</title><desc id="${chartId}-description">${metric.label} is shown as one bar per page using ${metric.key === "cls" ? "unitless CLS values" : "milliseconds"} on an automatically scaled vertical axis. The chart can be scrolled horizontally to view every page label and bar.</desc>${grid}<line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}"></line><line class="automation-web-vitals-axis-line" x1="${plotLeft}" y1="${plotBottom}" x2="${chartWidth - 18}" y2="${plotBottom}"></line>${groups || `<text class="automation-web-vitals-empty" x="${chartWidth / 2}" y="${plotTop + (plotHeight / 2)}" text-anchor="middle">Performance measurements will appear as page checks finish.</text>`}</svg></div>`;
+    return `<div class="automation-web-vitals-chart-shell"><div class="automation-web-vitals-chart-legend" aria-hidden="true">${legend}<span class="automation-web-vitals-chart-scale">Y-axis: auto scale</span></div><div class="automation-web-vitals-chart-body"><svg class="automation-web-vitals-y-axis" style="width:${plotLeft}px; min-width:${plotLeft}px; height:${chartHeight}px" viewBox="0 0 ${plotLeft} ${chartHeight}" aria-hidden="true"><line class="automation-web-vitals-axis-line" x1="${plotLeft - 1}" y1="${plotTop}" x2="${plotLeft - 1}" y2="${plotBottom}"></line>${axis}</svg><div class="automation-web-vitals-chart-scroll"><svg class="automation-web-vitals-chart" style="width:${chartWidth}px; min-width:${chartWidth}px; height:${chartHeight}px" viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-labelledby="${chartId}-title ${chartId}-description"><title id="${chartId}-title">${profileLabel} ${metric.label} by page</title><desc id="${chartId}-description">${metric.label} is shown as one bar per page using ${metric.key === "cls" ? "unitless CLS values" : "milliseconds"} on an automatically scaled vertical axis. The y-axis stays fixed while the page bars and labels can be scrolled horizontally.</desc>${grid}<line class="automation-web-vitals-axis-line" x1="0" y1="${plotBottom}" x2="${chartWidth}" y2="${plotBottom}"></line>${groups || `<text class="automation-web-vitals-empty" x="${chartWidth / 2}" y="${plotTop + (plotHeight / 2)}" text-anchor="middle">Performance measurements will appear as page checks finish.</text>`}</svg></div></div></div>`;
   }
 
   function renderAutomationWebVitals(webVitals = {}) {
@@ -675,6 +691,11 @@
         ? `<div class="automation-flow-timeline" style="--flow-columns:${columns}" role="list" aria-label="${escapeHtml(label)}">${items}</div>`
         : '<p class="empty">No step details are available for this flow.</p>';
     };
+    const renderSkipFlowButton = (item, flow) => {
+      if (!automationRunning || flow.status !== "running") return "";
+      const targetId = item.id || item.baseUrl || "target";
+      return `<button class="button warning automation-skip-flow" type="button" data-skip-flow-target="${escapeHtml(targetId)}" data-skip-flow-id="${escapeHtml(flow.flowId || "")}">Skip flow</button>`;
+    };
     const targetFlows = visibleFlowEntries.map(({ item, flow }) => {
       const targetFlowIndex = targetFlowEntries.findIndex((entry) => entry.flow === flow);
       const displayFlow = showRunningTimeline ? flow : flowForActiveStatus(flow);
@@ -689,7 +710,7 @@
         ? renderFlowTimeline(timelineSteps, `${displayFlow.name || displayFlow.flowId || "Flow"} progress`)
         : "";
       if (showRunningTimeline) {
-        return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card" tabindex="-1"><div class="automation-flow-card-heading"><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-card-actions"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div>${timeline}</article>`;
+        return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card" tabindex="-1"><div class="automation-flow-card-heading"><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-card-actions"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span>${renderSkipFlowButton(item, displayFlow)}<button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div>${timeline}</article>`;
       }
       const detailSteps = Array.isArray(displayFlow.stepPlan) && displayFlow.stepPlan.length
         ? displayFlow.stepPlan.map((plannedStep) => {
@@ -707,14 +728,13 @@
       const detailStepCount = detailSteps.length;
       const detailKey = `${item.id || item.baseUrl || "target"}::${displayFlow.flowId || displayFlow.name || targetFlowIndex}`;
       const openAttribute = automationFlowOpenDisclosures.has(detailKey) ? " open" : "";
-      return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card automation-flow-card-dropdown" tabindex="-1"><div class="automation-flow-card-heading"><details class="automation-flow-card-disclosure" data-flow-key="${escapeHtml(detailKey)}"${openAttribute}><summary><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-disclosure-meta"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><span class="automation-flow-step-count">${detailStepCount} ${detailStepCount === 1 ? "step" : "steps"}</span><span class="automation-flow-chevron" aria-hidden="true"></span></div></summary><div class="automation-flow-dropdown-content">${resultTimeline}</div></details><div class="automation-flow-card-actions"><button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div></article>`;
+      return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card automation-flow-card-dropdown" tabindex="-1"><div class="automation-flow-card-heading"><details class="automation-flow-card-disclosure" data-flow-key="${escapeHtml(detailKey)}"${openAttribute}><summary><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-disclosure-meta"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><span class="automation-flow-step-count">${detailStepCount} ${detailStepCount === 1 ? "step" : "steps"}</span><span class="automation-flow-chevron" aria-hidden="true"></span></div></summary><div class="automation-flow-dropdown-content">${resultTimeline}</div></details><div class="automation-flow-card-actions">${renderSkipFlowButton(item, displayFlow)}<button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div></article>`;
     }).join("");
     const targetSection = targetFlows ? `<section class="automation-chart"><h3>${escapeHtml(selectedTarget?.label || "Target")}</h3>${targetFlows}</section>` : "";
     const targetTabs = flowTargets.map(({ key, label, item }) => `<button class="automation-issue-tab${automationFlowTarget === key ? " active" : ""}" type="button" data-flow-target="${escapeHtml(key)}" aria-selected="${automationFlowTarget === key}">${escapeHtml(label)}<span>${(item.flows || []).length}</span></button>`).join("");
     const flowTabs = [{ status: "all", label: "All", count: targetFlowEntries.length }, ...automationFlowStatuses.map((status) => ({ status, label: status[0].toUpperCase() + status.slice(1), count: flowCounts[status] }))]
       .map(({ status, label, count }) => `<button class="automation-issue-tab${automationFlowStatus === status ? " active" : ""}" type="button" data-flow-status="${status}" aria-selected="${automationFlowStatus === status}">${label}<span>${count}</span></button>`).join("");
-    const flowOptions = targetFlowEntries.map(({ flow }, index) => `<option value="${index}">${escapeHtml(flow.name || flow.flowId || "Flow")} · ${escapeHtml(flow.status || "unknown")}</option>`).join("");
-    target.innerHTML = `<section class="automation-chart"><div class="automation-route-details-heading"><h3>Page health preflight</h3><span class="panel-description">${healthSummary.total} route check(s)</span></div><div class="automation-summary">${[["Routes checked", healthSummary.total], ["Passed", healthSummary.passed], ["Failed", healthSummary.failed], ["Warnings", healthSummary.warnings], ["Skipped", healthSummary.skipped]].map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-table-wrap"><table class="automation-route-table"><thead><tr><th>Target</th><th>Method</th><th>Route</th><th>Status</th><th>HTTP</th><th>Details</th></tr></thead><tbody>${healthRows || '<tr><td colspan="6">No page health preflight result yet.</td></tr>'}</tbody></table></div></section><section class="automation-chart"><div class="automation-route-details-heading"><h3>Page flow results</h3><button class="button secondary automation-copy-flows" type="button"${visibleFlowEntries.length ? "" : " disabled"}>Copy visible JSON</button></div><div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-flow-report-toolbar"><nav class="automation-issue-tabs automation-flow-target-tabs" aria-label="Page flow target folders">${targetTabs}</nav><nav class="automation-issue-tabs automation-flow-status-tabs" aria-label="Page flow status folders">${flowTabs}</nav><label class="automation-flow-jump"><span>Flow</span><select aria-label="Select a flow"${flowOptions ? "" : " disabled"}><option value="">Choose a flow</option>${flowOptions}</select></label></div><div class="automation-chart-grid automation-flow-target-grid">${targetSection || '<section class="automation-chart"><div class="empty">No flow results match this status.</div></section>'}</div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as steps finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}</p>`;
+    target.innerHTML = `<section class="automation-chart"><div class="automation-route-details-heading"><h3>Page health preflight</h3><span class="panel-description">${healthSummary.total} route check(s)</span></div><div class="automation-summary">${[["Routes checked", healthSummary.total], ["Passed", healthSummary.passed], ["Failed", healthSummary.failed], ["Warnings", healthSummary.warnings], ["Skipped", healthSummary.skipped]].map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-table-wrap"><table class="automation-route-table"><thead><tr><th>Target</th><th>Method</th><th>Route</th><th>Status</th><th>HTTP</th><th>Details</th></tr></thead><tbody>${healthRows || '<tr><td colspan="6">No page health preflight result yet.</td></tr>'}</tbody></table></div></section><section class="automation-chart"><div class="automation-route-details-heading"><h3>Page flow results</h3><button class="button secondary automation-copy-flows" type="button"${visibleFlowEntries.length ? "" : " disabled"}>Copy visible JSON</button></div><div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-flow-report-toolbar"><nav class="automation-issue-tabs automation-flow-target-tabs" aria-label="Page flow target folders">${targetTabs}</nav><nav class="automation-issue-tabs automation-flow-status-tabs" aria-label="Page flow status folders">${flowTabs}</nav></div><div class="automation-chart-grid automation-flow-target-grid">${targetSection || '<section class="automation-chart"><div class="empty">No flow results match this status.</div></section>'}</div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as steps finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}</p>`;
     const pageHealthPreflight = [...target.querySelectorAll(".automation-chart")].find((section) => section.querySelector("h3")?.textContent?.trim() === "Page health preflight");
     pageHealthPreflight?.remove();
     bindAutomationDetailToggles(target);
@@ -732,15 +752,20 @@
       automationFlowStatus = button.dataset.flowStatus || "all";
       renderAutomationFlowReport(report, target);
     }));
-    target.querySelector(".automation-flow-jump select")?.addEventListener("change", (event) => {
-      const selectedIndex = Number(event.target.value);
-      if (!Number.isInteger(selectedIndex) || selectedIndex < 0) return;
-      automationFlowStatus = "all";
-      renderAutomationFlowReport(report, target);
-      const card = target.querySelector(`#automation-flow-card-${selectedIndex}`);
-      card?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-      card?.focus?.({ preventScroll: true });
-    });
+    target.querySelectorAll("[data-skip-flow-target]").forEach((button) => button.addEventListener("click", async () => {
+      if (button.disabled || typeof api.skipPageAutomationFlow !== "function") return;
+      button.disabled = true;
+      button.textContent = "Skipping…";
+      showNotice("Skipping the selected flow…");
+      try {
+        const result = await api.skipPageAutomationFlow(button.dataset.skipFlowTarget || "", button.dataset.skipFlowId || "");
+        if (!result?.ok) throw new Error(result?.message || "The selected flow could not be skipped.");
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = "Skip flow";
+        showNotice(error.message || "The selected flow could not be skipped.");
+      }
+    }));
     target.querySelector(".automation-copy-flows")?.addEventListener("click", () => copyJsonPayload(flowPayloads, `${flowPayloads.length} page flow result(s) copied as JSON.`, "The page flow results could not be copied."));
     target.querySelectorAll(".automation-copy-flow").forEach((button) => button.addEventListener("click", () => {
       const payload = flowPayloads[Number(button.dataset.flowIndex)];
@@ -1913,6 +1938,7 @@
     }
     const button = el("start-page-flow-automation");
     const cancel = el("cancel-page-flow-automation");
+    automationFlowStatus = "running";
     automationRunning = true;
     automationReport = null;
     button.disabled = true;

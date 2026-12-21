@@ -177,7 +177,7 @@ test("image converter journeys cover browser, mobile, Local agent, and explicit 
   assert.match(automationSource, /continueFormatMatrix/);
   assert.match(automationSource, /\.preview-unavailable, \.history-preview-error/);
   assert.match(automationSource, /verifyImageConverterResultWithRetry/);
-  assert.match(automationSource, /requestedIndex!==null\)return \{ok:true,resultCount:links\.length,results,preview:\[\],downloadVerified:true\}/);
+  assert.match(automationSource, /requestedIndex!==null\|\|rows\.length\)return \{ok:true,resultCount:links\.length,results,preview:\[\],downloadVerified:true\}/);
   assert.doesNotMatch(automationSource, /\}, 120000\);/);
 });
 
@@ -614,6 +614,8 @@ test("image conversion verification reports visible preview limitations", async 
   assert.match(verification, /result\?\.previewErrors\?\.length && !allowPreviewErrors/);
   assert.match(source, /async verifyImageConverterHistoryPreview\(filename\)/);
   assert.match(source, /historyPreviewFormatsChecked\.has\(previewKey\)/);
+  assert.match(verification, /requestedIndex!==null\|\|rows\.length/);
+  assert.match(verification, /downloadVerified:true/);
 });
 
 test("image preview errors fail fast instead of waiting for the full result timeout", async () => {
@@ -738,6 +740,45 @@ test("batch verification uses separate dots, retries once, and continues after a
   ]);
   assert.deepEqual(attempts.map((attempt) => attempt.options.resultIndex), [0, 1, 1, 2]);
   assert.ok(result.steps.every((step) => step.status !== "skipped"));
+});
+
+test("a successful retry updates only the failed result step and records one warning", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-image-batch-retry-warning", dialog: {} });
+  const definition = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-batch-shared");
+  const page = { path: "/image-converter" };
+  const target = { id: "production", baseUrl: "https://native-media-agent.vercel.app" };
+  const attempts = [];
+  let failedResultAttempts = 0;
+  runner.navigate = async () => ({ httpStatus: 200, loadError: null, resourceErrors: [], inspection: { finalUrl: target.baseUrl } });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 1, fallbackVisible: false });
+  runner.selectProcessingMode = async () => ({ available: true, selected: true, ready: true });
+  runner.injectImageConverterFiles = async () => ({ names: ["fixture-1.jpeg", "fixture-2.png", "fixture-3.gif"], count: 3 });
+  runner.selectImageConverterOutput = async () => ({ ok: true });
+  runner.enableSharedImageSetting = async () => ({ ok: true });
+  runner.setImageConverterTarget = async () => ({ ok: true });
+  runner.inspectImageConverter = async () => ({ ok: true });
+  runner.clickAutomationControl = async () => ({ ok: true });
+  runner.cleanupImageConverterAutomationHistory = async () => ({ ok: true });
+  runner.waitForImageConverterResults = async (expected, inputs, options) => {
+    attempts.push({ expected, inputs, options });
+    if (options.resultIndex === 1 && failedResultAttempts++ === 0) throw new Error("Downloadable image result 2 was not ready.");
+    return { ok: true, resultCount: 3, results: [{ format: expected[0] }] };
+  };
+  const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+
+  const result = await runner.runImageConverterJourney(target, page, definition, "local-connected", { status: "passed", httpStatus: 200, errors: [], warnings: [] }, new AbortController().signal, flow, async () => {});
+
+  assert.equal(result.status, "warning");
+  assert.deepEqual(result.steps.slice(-3).map((step) => [step.stepId, step.status]), [
+    ["verify-result-1", "passed"],
+    ["verify-result-2", "warning"],
+    ["verify-result-3", "passed"],
+  ]);
+  assert.equal(result.steps.filter((step) => step.stepId === "verify-result-2").length, 1);
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.warnings[0].message, /succeeded after one retry/i);
+  assert.deepEqual(attempts.map((attempt) => attempt.options.resultIndex), [0, 1, 1, 2]);
 });
 
 test("usable pages ignore same-origin app.css aborts after a successful render", async () => {
@@ -1092,6 +1133,93 @@ test("cancelling without an active run is a no-op", () => {
   assert.deepEqual(runner.cancel(), { ok: false, active: false, requested: false });
 });
 
+test("skipping an active flow aborts only that flow and records user-skipped steps", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-skip-flow", dialog: {} });
+  const runController = new AbortController();
+  const flowController = new AbortController();
+  const flow = {
+    flowId: "flow-a",
+    stepPlan: [
+      { stepId: "first", name: "First step" },
+      { stepId: "second", name: "Second step" },
+    ],
+    steps: [{ stepId: "first", name: "First step", status: "passed", errors: [], warnings: [] }],
+    errors: [],
+    warnings: [],
+    status: "running",
+  };
+  runner.active = {
+    runId: "skip-test",
+    controller: runController,
+    currentFlow: { targetId: "production", flowId: "flow-a", controller: flowController, skipRequested: false },
+  };
+
+  assert.deepEqual(runner.skipFlow("production", "flow-a"), {
+    ok: true,
+    active: true,
+    requested: true,
+    targetId: "production",
+    flowId: "flow-a",
+  });
+  assert.equal(flowController.signal.aborted, true);
+  assert.equal(runController.signal.aborted, false);
+  assert.equal(runner.active.currentFlow.skipRequested, true);
+
+  const emitted = [];
+  await runner.markFlowSkipped(flow, { steps: flow.stepPlan }, async (_updatedFlow, step) => emitted.push(step));
+  assert.equal(flow.status, "skipped");
+  assert.equal(flow.skipReason, "User skipped this flow.");
+  assert.deepEqual(emitted.map((step) => step.stepId), ["second"]);
+  assert.equal(emitted[0].status, "skipped");
+  assert.equal(emitted[0].skipReason, "User skipped this flow.");
+});
+
+test("skipping one flow lets the following selected flow continue", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-skip-continue", dialog: {} });
+  runner.createWindow = async () => { runner.window = { isDestroyed: () => false }; };
+  runner.closeWindow = async () => { runner.window = null; };
+  runner.runPage = async () => ({ kind: "page", path: "/pdf-editor", method: "GET", status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] });
+  runner.selectProcessingMode = async () => ({ selected: true, available: true, ready: true });
+  runner.runSmokeFlow = async (_target, _page, _definition, _mode, _preflight, signal, flow, onStep) => {
+    const step = { stepId: "open-page", name: "Open page", status: "passed", errors: [], warnings: [] };
+    flow.steps.push(step);
+    await onStep(flow, step);
+    if (signal.aborted) throw new Error("Automation flow skipped.");
+    flow.status = "passed";
+    return flow;
+  };
+  runner.runPdfEditorJourney = async (_target, _page, definition, _mode, _preflight, _signal, flow, onStep) => {
+    for (const definitionStep of definition.steps) {
+      const step = { stepId: definitionStep.id, name: definitionStep.name, status: "passed", errors: [], warnings: [] };
+      flow.steps.push(step);
+      await onStep(flow, step);
+    }
+    flow.status = "passed";
+    return flow;
+  };
+  let skipRequested = false;
+  const result = await runner.run({
+    runKind: "flows",
+    pagePath: "/pdf-editor",
+    flowIds: ["pdf-editor-smoke", "pdf-editor-blank-page-export"],
+    processingMode: "browser",
+    targetMode: "production",
+    saveReport: false,
+  }, (value) => {
+    if (!skipRequested && value.phase === "flow-step" && value.flowId === "pdf-editor-smoke") {
+      skipRequested = true;
+      runner.skipFlow("production", "pdf-editor-smoke");
+    }
+  });
+  const flows = result.report.flows[0].flows;
+  assert.deepEqual(flows.map((flow) => flow.status), ["skipped", "passed"]);
+  assert.equal(result.report.cancelled, false);
+  assert.equal(result.report.flowSummary.skipped, 1);
+  assert.equal(result.report.flowSummary.passed, 1);
+  assert.match(flows[0].skipReason, /User skipped this flow/);
+  assert.equal(flows[1].steps.length, flows[1].stepPlan.length);
+});
+
 test("local-connected flows establish the agent session inside the automation browser", async () => {
   const runner = new PageAutomationRunner({
     BrowserWindow: null,
@@ -1439,6 +1567,8 @@ test("Web Vitals graph axes use metric units instead of percentages", async () =
   assert.match(source, /formatAutomationVitalAxis\(value, metric\.key\)/);
   assert.match(source, /Y-axis: auto scale/);
   assert.match(source, /automatically scaled vertical axis/);
+  assert.match(source, /automationVitalRating/);
+  assert.match(source, /automation-web-vitals-bar \$\{rating\}/);
   assert.doesNotMatch(source, /\$\{tick\}%/);
 });
 

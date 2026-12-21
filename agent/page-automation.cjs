@@ -1058,6 +1058,19 @@ function summarizeFlows(report) {
   return summary;
 }
 
+function upsertFlowStep(result, step) {
+  const steps = Array.isArray(result.steps) ? result.steps : [];
+  const existingIndex = steps.findIndex((entry) => entry.stepId === step.stepId);
+  if (existingIndex >= 0) steps[existingIndex] = step;
+  else steps.push(step);
+  result.steps = steps;
+  // Rebuild issue lists from the authoritative step list. This prevents a
+  // failed first attempt from remaining as a second failed/skipped/passed
+  // entry when the same step is retried and updated in place.
+  result.errors = steps.flatMap((entry) => entry.errors || []);
+  result.warnings = steps.flatMap((entry) => entry.warnings || []);
+}
+
 function issueRecords(report, now = new Date().toISOString()) {
   // A cancelled run can tear down the hidden BrowserWindow while a navigation
   // is still unwinding. Electron then reports shutdown messages such as
@@ -1563,7 +1576,10 @@ class PageAutomationRunner {
   }
 
   async executeAutomationBrowserScript(script, args = {}) {
-    const activeSignal = this.active?.controller?.signal || this.abortController?.signal;
+    const currentFlow = this.active?.currentFlow;
+    const activeSignal = currentFlow?.cleaningUp
+      ? this.active?.controller?.signal || this.abortController?.signal
+      : currentFlow?.controller?.signal || this.active?.controller?.signal || this.abortController?.signal;
     if (activeSignal?.aborted) throw new Error("Automation cancelled.");
     const mobileClient = this.mobileClient;
     const window = this.window;
@@ -2039,7 +2055,13 @@ class PageAutomationRunner {
       // separate batch dots therefore verify the link, response, and file
       // signature only. Preview checks remain enabled for single-result and
       // format/history flows that actually render preview cards.
-      if(requestedIndex!==null)return {ok:true,resultCount:links.length,results,preview:[],downloadVerified:true};
+      // Browser and Android browser conversions render completed results as
+      // batch rows with download links, including the one-image case. Those
+      // rows intentionally do not contain ResultImagePreview cards, so a
+      // valid downloadable response and file signature are the complete
+      // verification for this surface. Preview rendering is checked by the
+      // dedicated single-result and History preview flows.
+      if(requestedIndex!==null||rows.length)return {ok:true,resultCount:links.length,results,preview:[],downloadVerified:true};
       const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
       const previewCards=[...document.querySelectorAll(".result-image-preview")].filter(visible);
       if(previewCards.length<(requestedIndex===null?expected.length:requestedIndex+1))return {ok:false,message:"The generated image preview is still rendering.",resultCount:results.length};
@@ -2078,7 +2100,17 @@ class PageAutomationRunner {
       try {
         const result = await this.waitForImageConverterResults([expectedFormat], [inputFormat], { resultIndex, timeoutMs: 10000 });
         if (!result?.ok) throw new Error(result?.message || `Downloadable image result ${resultIndex + 1} was not ready.`);
-        return { ...result, verificationAttempt: attempt, resultIndex };
+        return {
+          ...result,
+          verificationAttempt: attempt,
+          resultIndex,
+          ...(attempt > 1 ? {
+            warnings: [{
+              category: "retry",
+              message: `Downloadable image result ${resultIndex + 1} succeeded after one retry; only that result was checked again.`,
+            }],
+          } : {}),
+        };
       } catch (error) {
         lastError = error;
         if (attempt < 2) await sleep(150);
@@ -2209,13 +2241,13 @@ class PageAutomationRunner {
   async runImageConverterJourney(target, page, definition, mode, preflight, signal, flow, onStep, modeState = {}) {
     const started = Date.now();
     const result = flow;
-    const addStep = async (step) => { result.steps.push(step); result.errors.push(...(step.errors || [])); result.warnings.push(...(step.warnings || [])); await onStep?.(result, step); };
+    const addStep = async (step) => { upsertFlowStep(result, step); await onStep?.(result, step); };
     const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
     const failRemaining = async (message) => { const completed = new Set(result.steps.map((step) => step.stepId)); for (const definitionStep of definition.steps || []) if (!completed.has(definitionStep.id)) await skip(definitionStep, message); };
     const runStep = async (definitionStep, action) => {
       if (signal.aborted) throw new Error("Automation cancelled.");
       const stepStarted = Date.now();
-      try { const data = await action(); const payload = data && typeof data === "object" ? data : {}; await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload }); return true; }
+      try { const data = await action(); if (signal.aborted) throw new Error("Automation flow skipped."); const payload = data && typeof data === "object" ? data : {}; await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload }); return true; }
       catch (error) { if (signal.aborted) throw error; await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "failed", durationMs: Date.now() - stepStarted, errors: [{ category: "flow", message: sanitize(error.message || `The ${definitionStep.name} step failed.`) }], warnings: [] }); return false; }
     };
     if (!definition.modes.includes(mode)) { await failRemaining(`Skipped because ${definition.label} does not support ${mode}.`); result.status = "skipped"; result.durationMs = Date.now() - started; return result; }
@@ -2438,7 +2470,7 @@ class PageAutomationRunner {
       }
     } finally {
       if (historyCleanupNeeded) {
-        try { await this.cleanupImageConverterAutomationHistory(); historyCleanupNeeded = false; }
+        try { await this.runFlowCleanup(() => this.cleanupImageConverterAutomationHistory()); historyCleanupNeeded = false; }
         catch (error) { result.cleanup = "failed"; result.errors.push({ category: "fixture", message: sanitize(error.message || "The generated image history results could not be cleaned up.") }); }
       }
     }
@@ -2480,9 +2512,7 @@ class PageAutomationRunner {
     const started = Date.now();
     const result = flow;
     const addStep = async (step) => {
-      result.steps.push(step);
-      result.errors.push(...(step.errors || []));
-      result.warnings.push(...(step.warnings || []));
+      upsertFlowStep(result, step);
       await onStep?.(result, step);
     };
     const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
@@ -2497,6 +2527,7 @@ class PageAutomationRunner {
       const stepStarted = Date.now();
       try {
         const data = await action();
+        if (signal.aborted) throw new Error("Automation flow skipped.");
         const payload = data && typeof data === "object" ? data : {};
         await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload });
         return true;
@@ -2644,9 +2675,7 @@ class PageAutomationRunner {
     const result = flow;
     if (definition.journey === "font-export") this.pdfEditorFontEvidence = null;
     const addStep = async (step) => {
-      result.steps.push(step);
-      result.errors.push(...(step.errors || []));
-      result.warnings.push(...(step.warnings || []));
+      upsertFlowStep(result, step);
       await onStep?.(result, step);
     };
     const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
@@ -2661,6 +2690,7 @@ class PageAutomationRunner {
       const stepStarted = Date.now();
       try {
         const data = await action();
+        if (signal.aborted) throw new Error("Automation flow skipped.");
         const payload = data && typeof data === "object" ? data : {};
         await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload });
         return true;
@@ -3113,7 +3143,7 @@ class PageAutomationRunner {
     } finally {
       if (historyResultPending) {
         try {
-          await this.cleanupPdfEditorHistory(historyFilename);
+          await this.runFlowCleanup(() => this.cleanupPdfEditorHistory(historyFilename));
           historyResultPending = false;
         } catch (error) {
           result.cleanup = "failed";
@@ -3257,14 +3287,21 @@ class PageAutomationRunner {
     if (disconnected?.changed && typeof this.startAgent === "function") await this.startAgent();
   }
 
+  async runFlowCleanup(task) {
+    const currentFlow = this.active?.currentFlow;
+    if (!currentFlow?.skipRequested) return task();
+    // A user skip aborts the active flow signal so long waits stop promptly,
+    // but cleanup still needs the page session to remove any retained fixture.
+    currentFlow.cleaningUp = true;
+    try { return await task(); } finally { currentFlow.cleaningUp = false; }
+  }
+
   async runSmokeFlow(target, page, flowDefinition, mode, preflight, signal, flow = null, onStep, modeState = {}) {
     const started = Date.now();
     const result = flow || { flowId: flowDefinition.id, name: flowDefinition.label, pagePath: page.path, mode, status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
     result.status = "running";
     const addStep = async (step) => {
-      result.steps.push(step);
-      result.errors.push(...(step.errors || []));
-      result.warnings.push(...(step.warnings || []));
+      upsertFlowStep(result, step);
       await onStep?.(result, step);
     };
     await addStep({ stepId: "open-page", name: "Open page", status: preflight.status, durationMs: preflight.durationMs || 0, httpStatus: preflight.httpStatus || 0, errors: preflight.errors || [], warnings: preflight.warnings || [] });
@@ -3329,6 +3366,31 @@ class PageAutomationRunner {
       completedFlow,
       report: { ...report, targets: pageHealth, pageHealth, flows: report.flows.map((item) => ({ ...item, flows: item.flows.map((entry) => ({ ...entry, stepPlan: [...(entry.stepPlan || [])], steps: [...(entry.steps || [])], errors: [...(entry.errors || [])], warnings: [...(entry.warnings || [])] })) })), summary: summarize(report), flowSummary: summarizeFlows(report) },
     });
+  }
+
+  async markFlowSkipped(flow, definition, onStep, reason = "User skipped this flow.") {
+    const plannedSteps = Array.isArray(flow.stepPlan) && flow.stepPlan.length
+      ? flow.stepPlan
+      : (definition.steps || []).map((step) => ({ stepId: step.id || step.stepId, name: step.name || step.id || step.stepId }));
+    const completed = new Set((flow.steps || []).map((step) => step.stepId));
+    for (const plannedStep of plannedSteps) {
+      if (completed.has(plannedStep.stepId)) continue;
+      const step = {
+        stepId: plannedStep.stepId,
+        name: plannedStep.name,
+        status: "skipped",
+        durationMs: 0,
+        errors: [],
+        warnings: [],
+        skipReason: reason,
+      };
+      upsertFlowStep(flow, step);
+      await onStep?.(flow, step);
+    }
+    flow.currentStepId = null;
+    flow.status = "skipped";
+    flow.skipReason = reason;
+    return flow;
   }
 
   async runFlows(config = {}, progress) {
@@ -3427,6 +3489,9 @@ class PageAutomationRunner {
             : (definition.steps || []).map((step) => ({ stepId: step.id || step.stepId, name: step.name || step.id || step.stepId }));
           const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: processingMode, status: "running", stepPlan, currentStepId: stepPlan[0]?.stepId || null, steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
           flowTarget.flows.push(flow);
+          const flowController = new AbortController();
+          const flowContext = { targetId: target.id, flowId: definition.id, controller: flowController, skipRequested: false, startedAt: Date.now() };
+          this.active.currentFlow = flowContext;
           this.publishFlowSnapshot(report, target, flowTarget, flow, progress, runId, "flow-start", current, total, flow.currentStepId);
           const runFlow = definition.journey === "smoke"
             ? this.runSmokeFlow.bind(this)
@@ -3435,12 +3500,24 @@ class PageAutomationRunner {
               : page.path === "/image-converter" && (String(definition.journey || "").startsWith("image-converter") || ["single-export", "batch-shared", "batch-per-image", "format-matrix", "size-method", "history-preview"].includes(definition.journey))
                 ? this.runImageConverterJourney.bind(this)
                 : this.runPdfEditorJourney.bind(this);
-          const completedFlow = await runFlow(target, page, definition, processingMode, preflight, controller.signal, flow, async (updatedFlow, step) => {
-            current += 1;
-            const completedStepIds = new Set((updatedFlow.steps || []).map((entry) => entry.stepId));
-            updatedFlow.currentStepId = (updatedFlow.stepPlan || []).find((entry) => !completedStepIds.has(entry.stepId))?.stepId || null;
-            this.publishFlowSnapshot(report, target, flowTarget, updatedFlow, progress, runId, "flow-step", current, total, step.stepId);
-          }, modeState);
+          let completedFlow;
+          try {
+            completedFlow = await runFlow(target, page, definition, processingMode, preflight, flowController.signal, flow, async (updatedFlow, step) => {
+              current += 1;
+              const completedStepIds = new Set((updatedFlow.steps || []).map((entry) => entry.stepId));
+              updatedFlow.currentStepId = (updatedFlow.stepPlan || []).find((entry) => !completedStepIds.has(entry.stepId))?.stepId || null;
+              this.publishFlowSnapshot(report, target, flowTarget, updatedFlow, progress, runId, "flow-step", current, total, step.stepId);
+            }, modeState);
+          } catch (error) {
+            if (!flowContext.skipRequested) throw error;
+            completedFlow = await this.markFlowSkipped(flow, definition, async (updatedFlow, step) => {
+              current += 1;
+              this.publishFlowSnapshot(report, target, flowTarget, updatedFlow, progress, runId, "flow-step", current, total, step.stepId);
+            });
+            completedFlow.durationMs = Date.now() - flowContext.startedAt;
+          } finally {
+            if (this.active?.currentFlow === flowContext) this.active.currentFlow = null;
+          }
           completedFlow.currentStepId = null;
           this.publishFlowSnapshot(report, target, flowTarget, completedFlow, progress, runId, "flow-complete", current, total, completedFlow.steps?.[completedFlow.steps.length - 1]?.stepId || null);
         }
@@ -3475,12 +3552,27 @@ class PageAutomationRunner {
     return { report, saved, storageError };
   }
 
+  skipFlow(targetId = "", flowId = "") {
+    const active = this.active;
+    const currentFlow = active?.currentFlow;
+    if (!active || !currentFlow) return { ok: false, active: Boolean(active), requested: false, message: "No page flow is currently running." };
+    if (String(targetId || "") !== String(currentFlow.targetId || "") || String(flowId || "") !== String(currentFlow.flowId || "")) {
+      return { ok: false, active: true, requested: false, message: "That page flow is not currently running." };
+    }
+    currentFlow.skipRequested = true;
+    currentFlow.controller.abort();
+    return { ok: true, active: true, requested: true, targetId: currentFlow.targetId, flowId: currentFlow.flowId };
+  }
+
   cancel() {
     const active = this.active;
     const controller = active?.controller || this.abortController;
     if (!controller) return { ok: false, active: false, requested: false };
 
-    if (active) active.cancelRequested = true;
+    if (active) {
+      active.cancelRequested = true;
+      active.currentFlow?.controller?.abort();
+    }
     controller.abort();
 
     // Aborting the signal alone does not interrupt Electron's pending
