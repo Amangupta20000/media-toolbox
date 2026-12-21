@@ -811,6 +811,35 @@ function calculateTotalBlockingTime(entries = [], startTime = 0, endTime = Numbe
   }, 0);
 }
 
+// CLS is the largest cumulative layout-shift score in a session window, not
+// the sum of every shift observed during the page lifetime. A session closes
+// after a one-second gap or once it reaches five seconds.
+function calculateCumulativeLayoutShift(entries = []) {
+  if (!Array.isArray(entries)) return 0;
+  const shifts = entries
+    .filter((entry) => !entry?.hadRecentInput)
+    .map((entry) => ({ startTime: metricNumber(entry?.startTime), value: metricNumber(entry?.value) }))
+    .filter((entry) => entry.startTime !== null && entry.value !== null && entry.value > 0)
+    .sort((left, right) => left.startTime - right.startTime);
+  let sessionStart = null;
+  let previousStart = null;
+  let sessionValue = 0;
+  let maximum = 0;
+  for (const shift of shifts) {
+    const startsNewSession = sessionStart === null
+      || shift.startTime - previousStart > 1000
+      || shift.startTime - sessionStart > 5000;
+    if (startsNewSession) {
+      sessionStart = shift.startTime;
+      sessionValue = 0;
+    }
+    sessionValue += shift.value;
+    maximum = Math.max(maximum, sessionValue);
+    previousStart = shift.startTime;
+  }
+  return maximum;
+}
+
 function getTotalBlockingTimeWindow(fcpMs, measurementEndMs, windowMs = WEB_VITAL_TBT_WINDOW_MS) {
   const measuredFcp = metricNumber(fcpMs);
   if (measuredFcp === null) return null;
@@ -3941,9 +3970,28 @@ class PageAutomationRunner {
         const lcpCandidate = lcpEntries.reduce((latest, entry) => Math.max(latest, Number(entry.renderTime) || Number(entry.loadTime) || Number(entry.startTime) || 0), 0);
         const fcpMs = fcpEntry > 0 ? fcpEntry : null;
         const lcpMs = lcpCandidate > 0 ? lcpCandidate : null;
-        const cls = supportedTypes.has("layout-shift") || layoutShifts.length
-          ? layoutShifts.reduce((total, entry) => total + (entry.hadRecentInput ? 0 : Number(entry.value) || 0), 0)
-          : null;
+        const clsEntries = layoutShifts
+          .filter((entry) => !entry.hadRecentInput)
+          .map((entry) => ({ startTime: Number(entry.startTime), value: Number(entry.value) }))
+          .filter((entry) => Number.isFinite(entry.startTime) && Number.isFinite(entry.value) && entry.value > 0)
+          .sort((left, right) => left.startTime - right.startTime);
+        let clsSessionStart = null;
+        let clsPreviousStart = null;
+        let clsSessionValue = 0;
+        let clsMaximum = 0;
+        for (const entry of clsEntries) {
+          const startsNewSession = clsSessionStart === null
+            || entry.startTime - clsPreviousStart > 1000
+            || entry.startTime - clsSessionStart > 5000;
+          if (startsNewSession) {
+            clsSessionStart = entry.startTime;
+            clsSessionValue = 0;
+          }
+          clsSessionValue += entry.value;
+          clsMaximum = Math.max(clsMaximum, clsSessionValue);
+          clsPreviousStart = entry.startTime;
+        }
+        const cls = supportedTypes.has("layout-shift") || layoutShifts.length ? clsMaximum : null;
         const pltCandidate = navigation?.loadEventEnd || navigation?.domComplete || navigation?.responseEnd || null;
         const pltMs = Number.isFinite(Number(pltCandidate)) && Number(pltCandidate) > 0 ? Number(pltCandidate) : null;
         // TBT follows the Lighthouse definition: measure blocking work from
@@ -4142,6 +4190,7 @@ module.exports = {
   WEB_VITAL_CPU_THROTTLE_RATES,
   WEB_VITAL_NETWORK_PROFILES,
   calculateTotalBlockingTime,
+  calculateCumulativeLayoutShift,
   getTotalBlockingTimeWindow,
   extractTraceLongTasks,
   normalizeBaseUrl,

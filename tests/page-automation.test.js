@@ -23,6 +23,7 @@ const {
   AUTOMATION_PNG_FIXTURE_BASE64,
   compareReports,
   calculateTotalBlockingTime,
+  calculateCumulativeLayoutShift,
   getTotalBlockingTimeWindow,
   extractTraceLongTasks,
   WEB_VITAL_CPU_THROTTLE_RATES,
@@ -1339,6 +1340,24 @@ test("TBT can recover long tasks from the Chromium performance trace", () => {
     { name: "ThreadControllerImpl::RunTask", ts: 1_500_000, dur: 40_000 },
   ], 1_050_000, 50);
   assert.deepEqual(entries, [{ startTime: 0, duration: 140 }]);
+});
+
+test("CLS uses the largest five-second session window", () => {
+  assert.equal(calculateCumulativeLayoutShift([
+    { startTime: 100, value: 0.06 },
+    { startTime: 900, value: 0.04 },
+    { startTime: 2100, value: 0.08 },
+  ]), 0.1);
+  assert.ok(Math.abs(calculateCumulativeLayoutShift([
+    { startTime: 100, value: 0.06 },
+    { startTime: 900, value: 0.04 },
+    { startTime: 1800, value: 0.08 },
+    { startTime: 2700, value: 0.01 },
+    { startTime: 3600, value: 0.01 },
+    { startTime: 4500, value: 0.01 },
+    { startTime: 5101, value: 0.02 },
+  ]) - 0.21) < 1e-9);
+  assert.equal(calculateCumulativeLayoutShift([{ startTime: 100, value: 0.4, hadRecentInput: true }]), 0);
 });
 
 test("Web Vitals profiles use deterministic Lighthouse-style lab conditions", () => {
