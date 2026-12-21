@@ -2793,6 +2793,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 .pdf-retention-name { min-width: 0; flex: 1 1 320px; }
 .pdf-retention-name .result-filename-field { margin: 12px 0; }
 .agent-status-card, .agent-pair-card, .agent-capabilities-card, .agent-install-card, .agent-sessions-card { display: flex; gap: 18px; margin-bottom: 16px; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 24px rgba(110, 96, 69, .04); }
+.agent-connection-state { display: flow-root; min-height: 550px; }
 .agent-status-card { align-items: center; }
 .agent-status-card.connected { border-color: #9ed6bd; background: #d0cbbf; }
 .agent-status-icon { display: grid; flex: 0 0 auto; width: 50px; height: 50px; place-items: center; color: #9ed6bd; background: #d0cbbf; border-radius: 14px; }
@@ -2929,6 +2930,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
   .history-source-note span { flex-basis: 100%; order: 3; }
   .agent-status-card { align-items: flex-start; flex-wrap: wrap; }
   .agent-status-card .secondary-button { width: 100%; }
+  .agent-connection-state { min-height: 870px; }
   .agent-capabilities-grid { grid-template-columns: repeat(2, 1fr); }
   .agent-session-row { align-items: flex-start; flex-direction: column; }
   .agent-session-row .secondary-button { width: 100%; }
