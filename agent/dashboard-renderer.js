@@ -29,10 +29,16 @@
   let pageFlowPath = "";
   let pageFlowTarget = "production";
   let pageFlowMode = "browser";
-  let androidDeviceState = { connected: false, platform: "android", message: "No Android Studio device connected." };
+  let androidDeviceState = { connected: false, connecting: false, platform: "android", connectionStage: "idle", message: "No Android Studio device connected." };
+  let androidDeviceRefreshTimer = null;
+  let androidDeviceRefreshing = false;
+  let androidDeviceCheckInFlight = false;
   let selectedPageFlowIds = new Set();
+  let pageFlowSelectionInitialized = false;
   let automationFlowStatus = "all";
   let automationFlowTarget = "";
+  let automationFlowDisclosureRunId = "";
+  const automationFlowOpenDisclosures = new Set();
   const automationFlowStatuses = ["failed", "warning", "passed", "skipped", "running"];
   let automationComparison = null;
   let automationIssueBucket = "all";
@@ -132,6 +138,17 @@
     return pageFlowCatalog.find((page) => page.path === pageFlowPath) || pageFlowCatalog[0] || null;
   }
 
+  function updatePageFlowSelectAllButton(page = selectedPageFlowPage()) {
+    const button = el("select-all-page-flows");
+    if (!button) return;
+    const flowIds = (page?.flows || []).map((flow) => flow.id);
+    const allSelected = flowIds.length > 0 && flowIds.every((flowId) => selectedPageFlowIds.has(flowId));
+    button.disabled = flowIds.length === 0;
+    button.textContent = allSelected ? "Deselect all flows" : "Select all flows";
+    button.setAttribute("aria-pressed", String(allSelected));
+    button.setAttribute("aria-label", allSelected ? "Deselect all page flows" : "Select all page flows");
+  }
+
   function renderPageFlowList() {
     const page = selectedPageFlowPage();
     const select = el("page-flow-page");
@@ -140,12 +157,17 @@
     if (select && page && select.value !== page.path) select.value = page.path;
     if (targetSelect && targetSelect.value !== pageFlowTarget) targetSelect.value = pageFlowTarget;
     if (!list) return;
-    if (!page) { list.innerHTML = '<div class="empty">No page flows are available.</div>'; return; }
-    if (!selectedPageFlowIds.size) page.flows.forEach((flow) => selectedPageFlowIds.add(flow.id));
+    if (!page) { list.innerHTML = '<div class="empty">No page flows are available.</div>'; updatePageFlowSelectAllButton(null); return; }
+    if (!pageFlowSelectionInitialized) {
+      page.flows.forEach((flow) => selectedPageFlowIds.add(flow.id));
+      pageFlowSelectionInitialized = true;
+    }
+    updatePageFlowSelectAllButton(page);
     list.innerHTML = page.flows.map((flow) => `<label class="automation-flow-option"><input type="checkbox" data-page-flow-id="${escapeHtml(flow.id)}"${selectedPageFlowIds.has(flow.id) ? " checked" : ""}><span><strong>${escapeHtml(flow.label)}</strong><small>${escapeHtml(flow.description || "")}</small></span></label>`).join("");
     list.querySelectorAll("[data-page-flow-id]").forEach((checkbox) => checkbox.addEventListener("change", () => {
       if (checkbox.checked) selectedPageFlowIds.add(checkbox.dataset.pageFlowId);
       else selectedPageFlowIds.delete(checkbox.dataset.pageFlowId);
+      updatePageFlowSelectAllButton(page);
     }));
     const warning = el("page-flow-mode-warning");
     if (warning) warning.classList.toggle("hidden", pageFlowMode !== "local-disconnected");
@@ -173,14 +195,21 @@
     panel.querySelector("i").style.width = `${total ? Math.min(100, Math.round((current / total) * 100)) : 0}%`;
   }
 
+  function scrollToPageFlowResults() {
+    const widget = el("automation-flow-report") || el("page-flow-progress");
+    widget?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
+
   function renderAndroidDeviceState(state = {}) {
-    const nextState = state || { connected: false, platform: "android" };
+    const nextState = state || { connected: false, connecting: false, platform: "android", connectionStage: "idle" };
     androidDeviceState = nextState;
     const panel = el("automation-android-device");
     const status = el("android-device-status");
     const details = el("android-device-details");
     const button = el("connect-android-device");
-    if (!panel || !status || !details || !button) return;
+    const refreshButton = el("refresh-android-device");
+    const progress = el("android-device-progress");
+    if (!panel || !status || !details || !button || !refreshButton || !progress) return;
     const mobile = pageFlowMode === "mobile-browser";
     panel.classList.toggle("hidden", !mobile);
     status.textContent = nextState.connected ? "Android device connected" : "Android device not connected";
@@ -189,6 +218,30 @@
       : (nextState.message || "Connect the first available Android Studio emulator before running mobile flows.");
     button.disabled = Boolean(nextState.connecting) || Boolean(nextState.connected);
     button.textContent = nextState.connected ? "Device connected" : nextState.connecting ? "Connecting…" : "Connect Android device";
+    refreshButton.disabled = Boolean(nextState.connecting) || androidDeviceRefreshing;
+    refreshButton.textContent = androidDeviceRefreshing ? "Refreshing…" : "Refresh connection";
+
+    const stages = [
+      ["open-studio", "Open Android Studio"],
+      ["studio-opened", "Android Studio opened"],
+      ["check-devices", "Check for devices"],
+      ["open-device", "Open selected device"],
+      ["connect-device", "Connect to device"],
+    ];
+    const stage = nextState.connectionStage || "idle";
+    const failureStage = nextState.connectionFailureStage || "check-devices";
+    const stageIndex = stages.findIndex(([id]) => id === stage);
+    const failureIndex = stages.findIndex(([id]) => id === failureStage);
+    const completedCount = stage === "connected" ? stages.length : stage === "studio-opened" ? 2 : stage === "check-devices" ? 2 : stage === "open-device" ? 3 : stage === "connect-device" ? 4 : 0;
+    progress.innerHTML = stages.map(([id, label], index) => {
+      let stepStatus = "pending";
+      if (stage === "failed") stepStatus = index < Math.max(0, failureIndex) ? "passed" : index === failureIndex ? "failed" : "pending";
+      else if (stage === "connected" || index < completedCount) stepStatus = "passed";
+      else if (index === stageIndex) stepStatus = "running";
+      const statusLabel = stepStatus === "passed" ? "Done" : stepStatus === "running" ? "In progress" : stepStatus === "failed" ? "Failed" : "Waiting";
+      const current = stepStatus === "running" ? ' aria-current="step"' : "";
+      return `<div class="automation-android-device-step ${stepStatus}" role="listitem"${current}><span class="automation-android-device-step-dot" aria-hidden="true"></span><strong>${escapeHtml(label)}</strong><small>${statusLabel}</small></div>`;
+    }).join("");
   }
 
   function renderAutomationAccess(state = {}) {
@@ -422,6 +475,42 @@
     });
   }
 
+  function renderAutomationDetailMarkup(details) {
+    const text = String(details || "—");
+    const hasDetails = text.trim() && text.trim() !== "—";
+    return `<div class="automation-route-detail${hasDetails ? " is-collapsed" : ""}"><span class="automation-route-detail-text">${escapeHtml(text)}</span>${hasDetails ? '<button class="automation-detail-toggle" type="button" aria-expanded="false" hidden>Read more</button>' : ""}</div>`;
+  }
+
+  function syncAutomationDetailToggles(container) {
+    if (!container) return;
+    container.querySelectorAll(".automation-route-detail").forEach((detail) => {
+      const text = detail.querySelector(".automation-route-detail-text");
+      const button = detail.querySelector(".automation-detail-toggle");
+      if (!text || !button) return;
+      const expanded = detail.classList.contains("expanded");
+      detail.classList.add("expanded");
+      const fullHeight = text.scrollHeight;
+      detail.classList.toggle("expanded", expanded);
+      const collapsedHeight = text.clientHeight;
+      const overflows = fullHeight > collapsedHeight + 1;
+      button.hidden = !expanded && !overflows;
+      detail.classList.toggle("is-collapsed", !expanded && overflows);
+    });
+  }
+
+  function bindAutomationDetailToggles(container) {
+    if (!container) return;
+    container.querySelectorAll(".automation-detail-toggle").forEach((button) => button.addEventListener("click", () => {
+      const detail = button.closest(".automation-route-detail");
+      const expanded = detail?.classList.toggle("expanded") || false;
+      detail?.classList.toggle("is-collapsed", !expanded);
+      button.textContent = expanded ? "Show less" : "Read more";
+      button.setAttribute("aria-expanded", String(expanded));
+      syncAutomationDetailToggles(container);
+    }));
+    syncAutomationDetailToggles(container);
+  }
+
   function updateAutomationRouteDetails(report) {
     const container = el("automation-route-details");
     const body = el("automation-route-details-body");
@@ -436,8 +525,7 @@
         target: { id: item.id || null, baseUrl: item.baseUrl || null },
         route,
       }) - 1;
-      const collapsible = details.length > 220 || details.split(/\r?\n/).length > 3;
-      const detailMarkup = `<div class="automation-route-detail${collapsible ? " is-collapsed" : ""}"><span class="automation-route-detail-text">${escapeHtml(details)}</span>${collapsible ? '<button class="automation-detail-toggle" type="button" aria-expanded="false">Read more</button>' : ""}</div>`;
+      const detailMarkup = renderAutomationDetailMarkup(details);
       return `<tr><td>${escapeHtml(entry.target)}</td><td>${escapeHtml(entry.method)}</td><td>${escapeHtml(entry.path)}</td><td class="${escapeHtml(route.status || "")}">${escapeHtml(route.status || "")}</td><td>${entry.http || "—"}</td><td>${detailMarkup}</td><td class="automation-route-actions"><button class="button secondary automation-copy-route" type="button" data-route-index="${routeIndex}">Copy JSON</button></td></tr>`;
     }).join("") : '<tr><td colspan="7" class="automation-route-empty">No routes match this search.</td></tr>';
     if (count) count.textContent = automationRouteSearch.trim() ? `${visibleEntries.length} of ${allEntries.length} routes` : `${allEntries.length} route${allEntries.length === 1 ? "" : "s"}`;
@@ -450,12 +538,7 @@
       const indicator = button.querySelector("span");
       if (indicator) indicator.textContent = active ? (automationRouteSortDirection === "asc" ? "↑" : "↓") : "↕";
     });
-    container.querySelectorAll(".automation-detail-toggle").forEach((button) => button.addEventListener("click", () => {
-      const detail = button.closest(".automation-route-detail");
-      const expanded = detail?.classList.toggle("expanded") || false;
-      button.textContent = expanded ? "Show less" : "Read more";
-      button.setAttribute("aria-expanded", String(expanded));
-    }));
+    bindAutomationDetailToggles(container);
     container.querySelectorAll(".automation-copy-route").forEach((button) => button.addEventListener("click", async () => {
       const payload = routePayloads[Number(button.dataset.routeIndex)];
       if (!payload) return;
@@ -515,6 +598,17 @@
   }
 
   function renderAutomationFlowReport(report, target) {
+    const runId = String(report.runId || "");
+    if (runId && runId !== automationFlowDisclosureRunId) {
+      automationFlowOpenDisclosures.clear();
+      automationFlowDisclosureRunId = runId;
+    }
+    target.querySelectorAll(".automation-flow-card-disclosure[data-flow-key]").forEach((details) => {
+      const key = details.dataset.flowKey;
+      if (!key) return;
+      if (details.open) automationFlowOpenDisclosures.add(key);
+      else automationFlowOpenDisclosures.delete(key);
+    });
     const summary = report.flowSummary || {};
     const cards = [["Flows checked", summary.total], ["Passed", summary.passed], ["Failed", summary.failed], ["Warnings", summary.warnings], ["Skipped", summary.skipped], ["Running", summary.running ?? 0], ["Cleanup failures", summary.cleanupFailures]];
     const healthTargets = report.pageHealth || report.targets || [];
@@ -527,7 +621,7 @@
       else result.skipped += 1;
       return result;
     }, { total: 0, passed: 0, failed: 0, warnings: 0, skipped: 0 });
-    const healthRows = healthRoutes.map(({ item, route }) => `<tr><td>${escapeHtml(item.id || item.baseUrl || "target")}</td><td>${escapeHtml(route.method || "GET")}</td><td>${escapeHtml(route.path || "")}</td><td class="${escapeHtml(route.status || "")}">${escapeHtml(route.status || "unknown")}</td><td>${route.httpStatus || "—"}</td><td>${escapeHtml([...(route.errors || []), ...(route.warnings || [])].map((issue) => issue.message).join(" · ") || route.skipReason || "—")}</td></tr>`).join("");
+    const healthRows = healthRoutes.map(({ item, route }) => `<tr><td>${escapeHtml(item.id || item.baseUrl || "target")}</td><td>${escapeHtml(route.method || "GET")}</td><td>${escapeHtml(route.path || "")}</td><td class="${escapeHtml(route.status || "")}">${escapeHtml(route.status || "unknown")}</td><td>${route.httpStatus || "—"}</td><td>${renderAutomationDetailMarkup([...(route.errors || []), ...(route.warnings || [])].map((issue) => issue.message).join(" · ") || route.skipReason || "—")}</td></tr>`).join("");
     const flowTargets = (report.flows || []).map((item, index) => ({ item, key: String(item.id || item.baseUrl || `target-${index}`), label: String(item.id || item.baseUrl || "Target").replace(/^./, (character) => character.toUpperCase()) }));
     if (!flowTargets.some(({ key }) => key === automationFlowTarget)) automationFlowTarget = flowTargets[0]?.key || "";
     const selectedTarget = flowTargets.find(({ key }) => key === automationFlowTarget) || null;
@@ -539,39 +633,97 @@
     });
     const visibleFlowEntries = automationFlowStatus === "all" ? targetFlowEntries : targetFlowEntries.filter(({ flow }) => flow.status === automationFlowStatus);
     const flowPayloads = [];
-    const flowForActiveStatus = (flow) => {
-      if (automationFlowStatus === "all") return flow;
-      const matchesStatus = (step) => automationFlowStatus === "warning"
-        ? step.status !== "skipped" && (step.status === "warning" || (step.warnings || []).length > 0)
-        : automationFlowStatus === "failed"
-          ? step.status === "failed" || (step.errors || []).length > 0
-          : step.status === automationFlowStatus;
-      const steps = (flow.steps || []).filter(matchesStatus).map((step) => ({
-        ...step,
-        status: automationFlowStatus === "warning" && step.status !== "failed" && step.status !== "skipped" ? "warning" : step.status,
-      }));
-      return {
-        ...flow,
-        steps,
-        errors: automationFlowStatus === "failed" ? [...(flow.errors || [])] : [],
-        warnings: automationFlowStatus === "warning" ? [...(flow.warnings || [])] : [],
-      };
+    const flowForActiveStatus = (flow) => flow;
+    const showRunningTimeline = automationFlowStatus === "running";
+    const isCompleteStep = (status) => ["passed", "warning", "skipped"].includes(status);
+    const renderFlowTimeline = (steps, label) => {
+      const columns = Math.min(5, Math.max(1, steps.length));
+      const items = steps.map((step, stepIndex) => {
+        const status = String(step.status || "pending").toLowerCase();
+        const rowIndex = Math.floor(stepIndex / columns);
+        const slotIndex = stepIndex % columns;
+        const reversedRow = rowIndex % 2 === 1;
+        const gridColumn = reversedRow ? columns - slotIndex : slotIndex + 1;
+        const previousStep = stepIndex > 0 ? steps[stepIndex - 1] : null;
+        const previousRowIndex = previousStep ? Math.floor((stepIndex - 1) / columns) : -1;
+        const previousStatus = String(previousStep?.status || "pending").toLowerCase();
+        const connectorColor = previousStatus === "failed" ? " connector-failed"
+          : previousStatus === "warning" ? " connector-warning"
+            : previousStatus === "skipped" ? " connector-skipped"
+              : previousStatus === "passed" ? " connector-complete" : "";
+        const crossesRow = Boolean(previousStep && previousRowIndex !== rowIndex);
+        const connectorDirection = previousStep && !crossesRow ? ` has-connector ${reversedRow ? "connector-reverse" : "connector-forward"}${connectorColor}` : "";
+        const turnsToNextRow = stepIndex < steps.length - 1 && (stepIndex + 1) % columns === 0;
+        const turnClass = turnsToNextRow ? ` turn-down-center turn-from-${status}` : "";
+        const messages = [
+          ...(step.errors || []).map((entry) => entry.message),
+          ...(step.warnings || []).map((entry) => entry.message),
+          step.skipReason,
+        ].filter(Boolean);
+        const detail = messages.join(" · ") || (step.httpStatus ? `HTTP ${step.httpStatus}`
+          : status === "passed" ? "No issues"
+            : status === "running" ? "This step is running; no issue has been reported."
+              : status === "pending" ? "Waiting for this step to run."
+                : status === "skipped" ? "This step was skipped."
+                  : "No additional details.");
+        const duration = Number(step.durationMs) > 0 ? ` · ${Math.round(Number(step.durationMs))} ms` : "";
+        const name = step.name || step.stepId || "Step";
+        const detailText = `${detail}${duration}`;
+        return `<div class="automation-flow-timeline-item ${escapeHtml(status)}${isCompleteStep(status) ? " is-complete" : ""}${connectorDirection}${turnClass}" style="grid-column:${gridColumn};grid-row:${rowIndex + 1}" role="listitem"${status === "running" ? ' aria-current="step"' : ""}><span class="automation-flow-timeline-dot" aria-hidden="true"></span><span class="automation-flow-step-label"><strong>${escapeHtml(name)}</strong><span class="automation-flow-step-issue" role="img" tabindex="0" data-tooltip="${escapeHtml(detailText)}" aria-label="${escapeHtml(`Details for ${name}: ${detailText}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></span></span><small>${escapeHtml(status)}</small></div>`;
+      }).join("");
+      return steps.length
+        ? `<div class="automation-flow-timeline" style="--flow-columns:${columns}" role="list" aria-label="${escapeHtml(label)}">${items}</div>`
+        : '<p class="empty">No step details are available for this flow.</p>';
     };
     const targetFlows = visibleFlowEntries.map(({ item, flow }) => {
-        const displayFlow = flowForActiveStatus(flow);
-        const flowIndex = flowPayloads.push({ target: { id: item.id || null, baseUrl: item.baseUrl || null }, flow: displayFlow }) - 1;
-        const flowStepDetails = (step) => {
-          const details = [...(step.errors || []), ...(step.warnings || [])].map((issue) => issue.message).join(" · ") || step.skipReason || "No issues";
-          const collapsible = details.length > 120 || details.split(/\r?\n/).length > 2;
-          return `<div class="automation-flow-step-detail${collapsible ? " is-collapsed" : ""}"><span class="automation-flow-step-detail-text">${escapeHtml(details)}</span>${collapsible ? '<button class="automation-flow-detail-toggle" type="button" aria-expanded="false">Read more</button>' : ""}</div>`;
-        };
-        return `<article class="automation-flow-card"><div class="automation-flow-card-heading"><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-card-actions"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div><div class="automation-flow-steps">${(displayFlow.steps || []).map((step) => `<div class="automation-flow-step"><span class="${escapeHtml(step.status || "")}">${escapeHtml(step.status || "unknown")}</span><strong>${escapeHtml(step.name || step.stepId || "Step")}</strong>${flowStepDetails(step)}</div>`).join("")}</div></article>`;
-      }).join("");
+      const targetFlowIndex = targetFlowEntries.findIndex((entry) => entry.flow === flow);
+      const displayFlow = showRunningTimeline ? flow : flowForActiveStatus(flow);
+      const flowIndex = flowPayloads.push({ target: { id: item.id || null, baseUrl: item.baseUrl || null }, flow: displayFlow }) - 1;
+      const timelineSteps = showRunningTimeline && Array.isArray(flow.stepPlan) && flow.stepPlan.length
+        ? flow.stepPlan.map((plannedStep) => {
+          const actualStep = (flow.steps || []).find((step) => step.stepId === plannedStep.stepId);
+          return actualStep || { ...plannedStep, status: flow.currentStepId === plannedStep.stepId ? "running" : "pending" };
+        })
+        : (flow.steps || []);
+      const timeline = showRunningTimeline
+        ? renderFlowTimeline(timelineSteps, `${displayFlow.name || displayFlow.flowId || "Flow"} progress`)
+        : "";
+      if (showRunningTimeline) {
+        return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card" tabindex="-1"><div class="automation-flow-card-heading"><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-card-actions"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div>${timeline}</article>`;
+      }
+      const detailSteps = Array.isArray(displayFlow.stepPlan) && displayFlow.stepPlan.length
+        ? displayFlow.stepPlan.map((plannedStep) => {
+          const actualStep = (displayFlow.steps || []).find((step) => step.stepId === plannedStep.stepId);
+          if (actualStep) return actualStep;
+          const status = displayFlow.status === "skipped"
+            ? "skipped"
+            : displayFlow.status === "running" && displayFlow.currentStepId === plannedStep.stepId
+              ? "running"
+              : "pending";
+          return { ...plannedStep, status, ...(status === "skipped" ? { skipReason: displayFlow.skipReason || "The flow stopped before this step ran." } : {}) };
+        })
+        : (displayFlow.steps || []);
+      const resultTimeline = renderFlowTimeline(detailSteps, `${displayFlow.name || displayFlow.flowId || "Flow"} step details`);
+      const detailStepCount = detailSteps.length;
+      const detailKey = `${item.id || item.baseUrl || "target"}::${displayFlow.flowId || displayFlow.name || targetFlowIndex}`;
+      const openAttribute = automationFlowOpenDisclosures.has(detailKey) ? " open" : "";
+      return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card automation-flow-card-dropdown" tabindex="-1"><div class="automation-flow-card-heading"><details class="automation-flow-card-disclosure" data-flow-key="${escapeHtml(detailKey)}"${openAttribute}><summary><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-disclosure-meta"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><span class="automation-flow-step-count">${detailStepCount} ${detailStepCount === 1 ? "step" : "steps"}</span><span class="automation-flow-chevron" aria-hidden="true"></span></div></summary><div class="automation-flow-dropdown-content">${resultTimeline}</div></details><div class="automation-flow-card-actions"><button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div></article>`;
+    }).join("");
     const targetSection = targetFlows ? `<section class="automation-chart"><h3>${escapeHtml(selectedTarget?.label || "Target")}</h3>${targetFlows}</section>` : "";
     const targetTabs = flowTargets.map(({ key, label, item }) => `<button class="automation-issue-tab${automationFlowTarget === key ? " active" : ""}" type="button" data-flow-target="${escapeHtml(key)}" aria-selected="${automationFlowTarget === key}">${escapeHtml(label)}<span>${(item.flows || []).length}</span></button>`).join("");
     const flowTabs = [{ status: "all", label: "All", count: targetFlowEntries.length }, ...automationFlowStatuses.map((status) => ({ status, label: status[0].toUpperCase() + status.slice(1), count: flowCounts[status] }))]
       .map(({ status, label, count }) => `<button class="automation-issue-tab${automationFlowStatus === status ? " active" : ""}" type="button" data-flow-status="${status}" aria-selected="${automationFlowStatus === status}">${label}<span>${count}</span></button>`).join("");
-    target.innerHTML = `<section class="automation-chart"><div class="automation-route-details-heading"><h3>Page health preflight</h3><span class="panel-description">${healthSummary.total} route check(s)</span></div><div class="automation-summary">${[["Routes checked", healthSummary.total], ["Passed", healthSummary.passed], ["Failed", healthSummary.failed], ["Warnings", healthSummary.warnings], ["Skipped", healthSummary.skipped]].map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-table-wrap"><table class="automation-route-table"><thead><tr><th>Target</th><th>Method</th><th>Route</th><th>Status</th><th>HTTP</th><th>Details</th></tr></thead><tbody>${healthRows || '<tr><td colspan="6">No page health preflight result yet.</td></tr>'}</tbody></table></div></section><section class="automation-chart"><div class="automation-route-details-heading"><h3>Page flow results</h3><button class="button secondary automation-copy-flows" type="button"${visibleFlowEntries.length ? "" : " disabled"}>Copy visible JSON</button></div><div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-flow-report-toolbar"><nav class="automation-issue-tabs automation-flow-target-tabs" aria-label="Page flow target folders">${targetTabs}</nav><nav class="automation-issue-tabs automation-flow-status-tabs" aria-label="Page flow status folders">${flowTabs}</nav></div><div class="automation-chart-grid automation-flow-target-grid">${targetSection || '<section class="automation-chart"><div class="empty">No flow results match this status.</div></section>'}</div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as steps finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}</p>`;
+    const flowOptions = targetFlowEntries.map(({ flow }, index) => `<option value="${index}">${escapeHtml(flow.name || flow.flowId || "Flow")} · ${escapeHtml(flow.status || "unknown")}</option>`).join("");
+    target.innerHTML = `<section class="automation-chart"><div class="automation-route-details-heading"><h3>Page health preflight</h3><span class="panel-description">${healthSummary.total} route check(s)</span></div><div class="automation-summary">${[["Routes checked", healthSummary.total], ["Passed", healthSummary.passed], ["Failed", healthSummary.failed], ["Warnings", healthSummary.warnings], ["Skipped", healthSummary.skipped]].map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-table-wrap"><table class="automation-route-table"><thead><tr><th>Target</th><th>Method</th><th>Route</th><th>Status</th><th>HTTP</th><th>Details</th></tr></thead><tbody>${healthRows || '<tr><td colspan="6">No page health preflight result yet.</td></tr>'}</tbody></table></div></section><section class="automation-chart"><div class="automation-route-details-heading"><h3>Page flow results</h3><button class="button secondary automation-copy-flows" type="button"${visibleFlowEntries.length ? "" : " disabled"}>Copy visible JSON</button></div><div class="automation-summary">${cards.map(([label, value]) => `<div class="automation-summary-card"><small>${escapeHtml(label)}</small><strong>${Number(value) || 0}</strong></div>`).join("")}</div><div class="automation-flow-report-toolbar"><nav class="automation-issue-tabs automation-flow-target-tabs" aria-label="Page flow target folders">${targetTabs}</nav><nav class="automation-issue-tabs automation-flow-status-tabs" aria-label="Page flow status folders">${flowTabs}</nav><label class="automation-flow-jump"><span>Flow</span><select aria-label="Select a flow"${flowOptions ? "" : " disabled"}><option value="">Choose a flow</option>${flowOptions}</select></label></div><div class="automation-chart-grid automation-flow-target-grid">${targetSection || '<section class="automation-chart"><div class="empty">No flow results match this status.</div></section>'}</div></section><p class="panel-description">Run ${escapeHtml(report.runId || "")} · ${escapeHtml(report.startedAt || "")}${automationRunning ? " · updating as steps finish" : report.finishedAt ? ` · completed ${escapeHtml(report.finishedAt)}` : ""}${report.cancelled ? " · cancelled" : ""}</p>`;
+    const pageHealthPreflight = [...target.querySelectorAll(".automation-chart")].find((section) => section.querySelector("h3")?.textContent?.trim() === "Page health preflight");
+    pageHealthPreflight?.remove();
+    bindAutomationDetailToggles(target);
+    target.querySelectorAll(".automation-flow-card-disclosure[data-flow-key]").forEach((details) => details.addEventListener("toggle", () => {
+      const key = details.dataset.flowKey;
+      if (!key) return;
+      if (details.open) automationFlowOpenDisclosures.add(key);
+      else automationFlowOpenDisclosures.delete(key);
+    }));
     target.querySelectorAll("[data-flow-target]").forEach((button) => button.addEventListener("click", () => {
       automationFlowTarget = button.dataset.flowTarget || "";
       renderAutomationFlowReport(report, target);
@@ -580,12 +732,15 @@
       automationFlowStatus = button.dataset.flowStatus || "all";
       renderAutomationFlowReport(report, target);
     }));
-    target.querySelectorAll(".automation-flow-detail-toggle").forEach((button) => button.addEventListener("click", () => {
-      const detail = button.closest(".automation-flow-step-detail");
-      const expanded = detail?.classList.toggle("expanded") || false;
-      button.textContent = expanded ? "Show less" : "Read more";
-      button.setAttribute("aria-expanded", String(expanded));
-    }));
+    target.querySelector(".automation-flow-jump select")?.addEventListener("change", (event) => {
+      const selectedIndex = Number(event.target.value);
+      if (!Number.isInteger(selectedIndex) || selectedIndex < 0) return;
+      automationFlowStatus = "all";
+      renderAutomationFlowReport(report, target);
+      const card = target.querySelector(`#automation-flow-card-${selectedIndex}`);
+      card?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      card?.focus?.({ preventScroll: true });
+    });
     target.querySelector(".automation-copy-flows")?.addEventListener("click", () => copyJsonPayload(flowPayloads, `${flowPayloads.length} page flow result(s) copied as JSON.`, "The page flow results could not be copied."));
     target.querySelectorAll(".automation-copy-flow").forEach((button) => button.addEventListener("click", () => {
       const payload = flowPayloads[Number(button.dataset.flowIndex)];
@@ -753,9 +908,32 @@
     }
   }
 
-  async function refreshAndroidDeviceState() {
-    if (currentState?.authorization?.mode !== "admin" || typeof api.getAndroidDeviceState !== "function") return;
-    try { renderAndroidDeviceState(await api.getAndroidDeviceState()); } catch (error) { renderAndroidDeviceState({ connected: false, platform: "android", message: error.message || "Android device state is unavailable." }); }
+  async function refreshAndroidDeviceState({ manual = false } = {}) {
+    const readState = typeof api.refreshAndroidDeviceState === "function" ? api.refreshAndroidDeviceState : api.getAndroidDeviceState;
+    if (currentState?.authorization?.mode !== "admin" || typeof readState !== "function") return;
+    if (androidDeviceCheckInFlight) return androidDeviceState;
+    androidDeviceCheckInFlight = true;
+    if (manual) {
+      androidDeviceRefreshing = true;
+      renderAndroidDeviceState(androidDeviceState);
+    }
+    try {
+      const state = await readState();
+      renderAndroidDeviceState(state);
+      if (manual) showNotice(state.connected ? `Android device is connected: ${state.model || state.serial || "device"}.` : (state.message || "No Android device is connected."));
+      return state;
+    } catch (error) {
+      const state = { connected: false, connecting: false, platform: "android", connectionStage: "failed", connectionFailureStage: "check-devices", message: error.message || "Android device state is unavailable." };
+      renderAndroidDeviceState(state);
+      if (manual) showNotice(state.message);
+      return state;
+    } finally {
+      androidDeviceCheckInFlight = false;
+      if (manual) {
+        androidDeviceRefreshing = false;
+        renderAndroidDeviceState(androidDeviceState);
+      }
+    }
   }
 
   brand?.addEventListener("click", (event) => {
@@ -1595,6 +1773,7 @@
   el("page-flow-page")?.addEventListener("change", (event) => {
     pageFlowPath = event.currentTarget.value;
     selectedPageFlowIds = new Set();
+    pageFlowSelectionInitialized = false;
     renderPageFlowList();
   });
   el("page-flow-target")?.addEventListener("change", (event) => {
@@ -1609,24 +1788,38 @@
     if (currentState?.authorization?.mode !== "admin" || typeof api.connectAndroidDevice !== "function") return;
     const button = el("connect-android-device");
     button.disabled = true;
-    renderAndroidDeviceState({ ...androidDeviceState, connecting: true, message: "Opening Android Studio and finding the first available device…" });
+    renderAndroidDeviceState({ ...androidDeviceState, connecting: true, connectionStage: "open-studio", connectionFailureStage: "", message: "Opening Android Studio…" });
+    if (androidDeviceRefreshTimer) window.clearInterval(androidDeviceRefreshTimer);
+    androidDeviceRefreshTimer = window.setInterval(() => { refreshAndroidDeviceState().catch(() => {}); }, 350);
     try {
       const state = await api.connectAndroidDevice();
       renderAndroidDeviceState(state);
       showNotice(`Connected to ${state.model || state.serial || "the Android device"}.`);
     } catch (error) {
-      renderAndroidDeviceState({ connected: false, platform: "android", message: error.message || "The Android device could not be connected." });
+      renderAndroidDeviceState({ connected: false, connecting: false, platform: "android", connectionStage: "failed", connectionFailureStage: androidDeviceState.connectionFailureStage || "check-devices", message: error.message || "The Android device could not be connected." });
       showNotice(error.message || "The Android device could not be connected.");
+    } finally {
+      if (androidDeviceRefreshTimer) window.clearInterval(androidDeviceRefreshTimer);
+      androidDeviceRefreshTimer = null;
+      await refreshAndroidDeviceState();
     }
+  });
+  el("refresh-android-device")?.addEventListener("click", async () => {
+    if (currentState?.authorization?.mode !== "admin" || (typeof api.refreshAndroidDeviceState !== "function" && typeof api.getAndroidDeviceState !== "function") || androidDeviceRefreshing) return;
+    await refreshAndroidDeviceState({ manual: true });
   });
   el("select-all-page-flows")?.addEventListener("click", () => {
     const page = selectedPageFlowPage();
-    selectedPageFlowIds = new Set((page?.flows || []).map((flow) => flow.id));
+    const flowIds = (page?.flows || []).map((flow) => flow.id);
+    const allSelected = flowIds.length > 0 && flowIds.every((flowId) => selectedPageFlowIds.has(flowId));
+    selectedPageFlowIds = allSelected ? new Set() : new Set(flowIds);
+    pageFlowSelectionInitialized = true;
     renderPageFlowList();
   });
   el("run-all-page-flows")?.addEventListener("click", () => {
     const page = selectedPageFlowPage();
     selectedPageFlowIds = new Set((page?.flows || []).map((flow) => flow.id));
+    pageFlowSelectionInitialized = true;
     renderPageFlowList();
     el("start-page-flow-automation")?.click();
   });
@@ -1729,6 +1922,7 @@
     if (healthSaveButton) healthSaveButton.disabled = true;
     renderPageFlowProgress({ phase: "Starting", current: 0, total: 0 });
     el("automation-flow-report").innerHTML = '<div class="empty">Page flows are running…</div>';
+    window.requestAnimationFrame(() => scrollToPageFlowResults());
     showNotice("");
     try {
       const result = await api.startPageAutomation({

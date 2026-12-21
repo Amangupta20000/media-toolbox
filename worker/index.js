@@ -456,8 +456,24 @@ async function processImage(job) {
       metadata = await sharpMetadata(job.source_path);
     }
   }
-  const inputFormat = normalizeImageFormat(metadata.format, job.source_name);
-  const targetFormat = options.format === "original" ? inputFormat : options.format;
+  let inputFormat = normalizeImageFormat(metadata.format, job.source_name);
+  let targetFormat = options.format === "original" ? inputFormat : options.format;
+  // macOS sips can inspect some JPEG-compressed TIFFs but emit a truncated
+  // output when converting them. Keep explicit SIPS requests unchanged, but
+  // let Auto mode use the bundled engine for standard TIFF conversions.
+  if (
+    requestedMethod === "auto"
+    && processingTool === "sips"
+    && inputFormat === "tiff"
+    && options.format !== "original"
+    && sharpTool
+    && ["jpeg", "png", "tiff", "gif"].includes(targetFormat)
+  ) {
+    processingTool = "sharp";
+    metadata = await sharpMetadata(job.source_path);
+    inputFormat = normalizeImageFormat(metadata.format, job.source_name);
+    targetFormat = options.format === "original" ? inputFormat : options.format;
+  }
   const targetExtension = outputExtension(targetFormat);
   const outputName = `${stem(job.source_name)}_converted.${targetExtension}`;
   const outputPath = path.join(path.dirname(job.source_path), outputName);

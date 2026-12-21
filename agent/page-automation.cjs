@@ -227,6 +227,24 @@ const PDF_EDITOR_FLOW_DEFINITIONS = Object.freeze([
     ],
   },
   {
+    id: "pdf-editor-history-pin-edit",
+    label: "Pin, edit, save, and verify PDF history",
+    description: "Pin a saved PDF, edit and save it again, then verify the replacement remains pinned in History.",
+    journey: "history-pin-edit",
+    modes: ["local-connected"],
+    steps: [
+      { id: "open-editor", name: "Open PDF editor", localOnly: true },
+      { id: "start-blank-page", name: "Start with a blank page", localOnly: true },
+      { id: "save-initial-history", name: "Save the initial PDF to history", localOnly: true },
+      { id: "open-history", name: "Open History", localOnly: true },
+      { id: "pin-history", name: "Pin the saved PDF", localOnly: true },
+      { id: "reopen-history", name: "Reopen the pinned PDF", localOnly: true },
+      { id: "edit-document", name: "Edit the PDF", localOnly: true },
+      { id: "save-edited-history", name: "Save the edited PDF to history", localOnly: true },
+      { id: "verify-pinned-history", name: "Verify the edited PDF remains pinned", localOnly: true },
+    ],
+  },
+  {
     id: "pdf-editor-font-export",
     label: "Text box font export",
     description: "Create one matching text box for every supported font, export the PDF, and verify the rendered preview.",
@@ -246,6 +264,137 @@ const PDF_EDITOR_FLOW_DEFINITIONS = Object.freeze([
       { id: "export-pdf", name: "Export the PDF", localOnly: true },
       { id: "verify-export", name: "Verify the generated PDF", localOnly: true },
       { id: "verify-font-preview", name: "Verify the font preview", localOnly: true },
+    ],
+  },
+]);
+
+const IMAGE_CONVERTER_FORMATS = Object.freeze([
+  { value: "original", label: "Original", extension: "png", mime: "image/png", browser: true },
+  { value: "jpeg", label: "JPG", extension: "jpg", mime: "image/jpeg", browser: true },
+  { value: "png", label: "PNG", extension: "png", mime: "image/png", browser: true },
+  { value: "heic", label: "HEIC", extension: "heic", mime: "image/heic", localOnly: true },
+  { value: "tiff", label: "TIFF", extension: "tiff", mime: "image/tiff", localOnly: true },
+  { value: "gif", label: "GIF", extension: "gif", mime: "image/gif", localOnly: true },
+  { value: "bmp", label: "BMP", extension: "bmp", mime: "image/bmp", localOnly: true },
+]);
+
+const IMAGE_CONVERTER_INPUT_FIXTURES = Object.freeze([
+  { value: "jpeg", label: "JPG", extension: "jpg", mime: "image/jpeg", browser: true },
+  { value: "png", label: "PNG", extension: "png", mime: "image/png", browser: true },
+  // HEIF input is Local-agent-only because browser decoding is not reliable
+  // across Chromium builds. The fixture is a real HEVC still-image container;
+  // the capability check still skips it on agents without HEIF support.
+  { value: "heif", label: "HEIF", extension: "heif", mime: "image/heif", localOnly: true, requiresCapability: "heic" },
+  { value: "tiff", label: "TIFF", extension: "tiff", mime: "image/tiff", localOnly: true },
+  { value: "gif", label: "GIF", extension: "gif", mime: "image/gif", browser: true },
+  { value: "bmp", label: "BMP", extension: "bmp", mime: "image/bmp", browser: true },
+]);
+
+const IMAGE_CONVERTER_BROWSER_INPUTS = new Set(IMAGE_CONVERTER_INPUT_FIXTURES.filter((fixture) => fixture.browser).map((fixture) => fixture.value));
+const IMAGE_CONVERTER_BROWSER_OUTPUTS = new Set(IMAGE_CONVERTER_FORMATS.filter((format) => format.browser).map((format) => format.value));
+
+function imageConverterMatrixSteps() {
+  return IMAGE_CONVERTER_INPUT_FIXTURES.flatMap((input) => IMAGE_CONVERTER_FORMATS.map((output) => ({
+    id: `convert-${input.value}-${output.value}`,
+    name: `Convert ${input.label} to ${output.label}`,
+    inputFormat: input.value,
+    outputFormat: output.value,
+    browser: input.browser && output.browser,
+    requiresCapability: output.localOnly ? output.value : input.requiresCapability || "",
+  })));
+}
+
+const IMAGE_CONVERTER_FLOW_DEFINITIONS = Object.freeze([
+  {
+    id: "image-converter-smoke",
+    label: "Image converter smoke check",
+    description: "Open the page, verify the converter is usable, and check its visible mode state.",
+    journey: "smoke",
+    modes: PAGE_FLOW_MODES,
+  },
+  {
+    id: "image-converter-single-export",
+    label: "Single image export",
+    description: "Upload one deterministic image, choose a browser-safe output, export it, and validate the result.",
+    journey: "single-export",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-converter", name: "Open image converter" },
+      { id: "upload-image", name: "Upload the image fixture", browser: true },
+      { id: "choose-output", name: "Choose PNG output", browser: true },
+      { id: "convert-image", name: "Convert the image", browser: true },
+      { id: "verify-result", name: "Verify the generated image", browser: true },
+    ],
+  },
+  {
+    id: "image-converter-batch-shared",
+    label: "Batch conversion with shared settings",
+    description: "Convert three images with one shared output format and size target.",
+    journey: "batch-shared",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-converter", name: "Open image converter" },
+      { id: "upload-batch", name: "Upload the image batch", browser: true },
+      { id: "configure-shared-settings", name: "Apply shared conversion and size settings", browser: true },
+      { id: "convert-batch", name: "Convert the image batch", browser: true },
+      { id: "verify-batch", name: "Verify every generated image", browser: true },
+    ],
+  },
+  {
+    id: "image-converter-batch-per-image",
+    label: "Batch conversion with per-image settings",
+    description: "Set a different output for each image through the rendered per-image controls.",
+    journey: "batch-per-image",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-converter", name: "Open image converter" },
+      { id: "upload-batch", name: "Upload the image batch", browser: true },
+      { id: "configure-per-image", name: "Configure each image separately", browser: true },
+      { id: "convert-batch", name: "Convert the image batch", browser: true },
+      { id: "verify-batch", name: "Verify each selected output", browser: true },
+    ],
+  },
+  {
+    id: "image-converter-format-matrix",
+    label: "Image format matrix",
+    description: "Exercise every supported input/output format combination with explicit capability skips.",
+    journey: "format-matrix",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-converter", name: "Open image converter" },
+      ...imageConverterMatrixSteps(),
+    ],
+  },
+  {
+    id: "image-converter-size-and-method",
+    label: "Size targeting and processing methods",
+    description: "Apply a size target and exercise the Local agent method selector when available.",
+    journey: "size-method",
+    modes: PAGE_FLOW_MODES,
+    steps: [
+      { id: "open-converter", name: "Open image converter" },
+      { id: "upload-image", name: "Upload the image fixture", browser: true },
+      { id: "configure-size", name: "Set a target size", browser: true },
+      { id: "choose-method", name: "Choose the processing method", localOnly: true },
+      { id: "convert-image", name: "Convert the image", browser: true },
+      { id: "verify-target", name: "Verify size and dimensions", browser: true },
+    ],
+  },
+  {
+    id: "image-converter-history-preview",
+    label: "History preview and actions",
+    description: "Save a conversion to Local agent history, preview it, and verify the available actions.",
+    journey: "history-preview",
+    modes: ["local-connected"],
+    steps: [
+      { id: "open-converter", name: "Open image converter", localOnly: true },
+      { id: "upload-image", name: "Upload the image fixture", localOnly: true },
+      { id: "choose-output", name: "Choose PNG output", localOnly: true },
+      { id: "convert-image", name: "Convert the image", localOnly: true },
+      { id: "open-history", name: "Open History", localOnly: true },
+      { id: "view-history-preview", name: "View the saved image preview", localOnly: true },
+      { id: "verify-history-preview", name: "Verify the image preview", localOnly: true },
+      { id: "check-history-actions", name: "Check History actions", localOnly: true },
     ],
   },
 ]);
@@ -294,7 +443,11 @@ function smokeFlowDefinition(page) {
 const PAGE_FLOW_CATALOG = Object.freeze(PAGE_FLOW_PAGES.map((page) => ({
   ...page,
   flows: [
-    ...(page.path === "/pdf-editor" ? PDF_EDITOR_FLOW_DEFINITIONS : [smokeFlowDefinition(page)]),
+    ...(page.path === "/pdf-editor"
+      ? PDF_EDITOR_FLOW_DEFINITIONS
+      : page.path === "/image-converter"
+        ? IMAGE_CONVERTER_FLOW_DEFINITIONS
+        : [smokeFlowDefinition(page)]),
     ...(AD_FLOW_PAGE_PATHS.has(page.path) ? [adRenderingFlowDefinition(page)] : []),
   ],
 })));
@@ -320,7 +473,7 @@ function sameOriginResource(resourceUrl, pageUrl) {
   }
 }
 
-function filterNonBlockingResourceWarnings(resourceErrors, { pageIsUsable = false, pageUrl = "", fontsReady = false, pdfWorkerReady = false } = {}) {
+function filterNonBlockingResourceWarnings(resourceErrors, { pageIsUsable = false, pageUrl = "", fontsReady = false, pdfWorkerReady = false, ignoreLocalAgentDiscovery = false } = {}) {
   return (resourceErrors || []).filter((warning) => {
     const message = warning?.message || "";
     const resourceUrl = warning?.url || "";
@@ -339,6 +492,14 @@ function filterNonBlockingResourceWarnings(resourceErrors, { pageIsUsable = fals
       && /ERR_ABORTED/i.test(message)
       && resourceUrl
       && !sameOriginResource(resourceUrl, pageUrl);
+    const cancelledUsablePageResource = pageIsUsable
+      && warning?.category === "resource"
+      && /ERR_ABORTED/i.test(message);
+    const unavailableLocalAgentDiscovery = pageIsUsable
+      && ignoreLocalAgentDiscovery
+      && warning?.category === "resource"
+      && /ERR_(?:CONNECTION_REFUSED|FAILED|ABORTED)/i.test(message)
+      && isLocalAgentDiscoveryUrl(resourceUrl);
     const verifiedPdfWorkerFailure = pdfWorkerReady
       && pageIsUsable
       && warning?.category === "resource"
@@ -347,7 +508,7 @@ function filterNonBlockingResourceWarnings(resourceErrors, { pageIsUsable = fals
       && (() => {
         try { return new URL(resourceUrl).pathname === "/api/pdf/worker"; } catch { return false; }
       })();
-    return !fontCacheMiss && !abortedSameOriginAppCss && !abortedExternalResource && !verifiedPdfWorkerFailure;
+    return !fontCacheMiss && !abortedSameOriginAppCss && !abortedExternalResource && !cancelledUsablePageResource && !unavailableLocalAgentDiscovery && !verifiedPdfWorkerFailure;
   }).map(({ category, url: resourceUrl, message }) => ({ category, url: resourceUrl, message }));
 }
 
@@ -380,6 +541,52 @@ function buildAutomationPdfFixture() {
 
 const AUTOMATION_PDF_FIXTURE_BASE64 = buildAutomationPdfFixture();
 const AUTOMATION_PNG_FIXTURE_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+// Use a standard uncompressed TIFF so macOS sips can both inspect it and
+// convert it. A JPEG-compressed 1 × 1 TIFF is valid, but sips emits a
+// truncated JPEG for that edge case.
+const AUTOMATION_UNCOMPRESSED_TIFF_FIXTURE_BASE64 = "SUkqAAwAAABAgP8ADwAAAQMAAQAAAAEAAAABAQMAAQAAAAEAAAACAQMAAwAAANYAAAADAQMAAQAAAAEAAAAGAQMAAQAAAAIAAAARAQQAAQAAAAgAAAASAQMAAQAAAAEAAAAVAQMAAQAAAAMAAAAWAQMAAQAAAAABAAAXAQQAAQAAAAMAAAAaAQUAAQAAAMYAAAAbAQUAAQAAAM4AAAAcAQMAAQAAAAEAAAAoAQMAAQAAAAIAAABTAQMAAwAAANwAAAAAAAAAMzPLAAAACAAzM8sAAAAIAAgACAAIAAEAAQABAA==";
+const AUTOMATION_JPEG_FIXTURE_BASE64 = '/9j/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCAAYACADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCfAWRFQAAAAAH/2Q==';
+
+function buildAutomationBmpFixture() {
+  const output = Buffer.alloc(58);
+  output.write("BM", 0, "ascii");
+  output.writeUInt32LE(58, 2);
+  output.writeUInt32LE(54, 10);
+  output.writeUInt32LE(40, 14);
+  output.writeInt32LE(1, 18);
+  output.writeInt32LE(1, 22);
+  output.writeUInt16LE(1, 26);
+  output.writeUInt16LE(24, 28);
+  output.writeUInt32LE(4, 34);
+  output[54] = 0x40;
+  output[55] = 0x80;
+  output[56] = 0xff;
+  return output.toString("base64");
+}
+
+function buildAutomationGifFixture() {
+  return Buffer.from("GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff\x21\xf9\x04\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00\x3b", "binary").toString("base64");
+}
+
+function buildAutomationTiffFixture() {
+  // Keep this fixture encoded from a TIFF produced by the bundled image
+  // engine. A hand-built short TIFF was accepted by the file signature check
+  // but rejected by macOS sips because its BitsPerSample/strip metadata was
+  // not laid out in a reader-compatible form.
+  return "SUkqADYAAAD/2P/AABEIAAEAAQMBIgACEQEDEQH/2gAMAwEAAhEDEQA/AIKKKK/VT48//9kAEQAAAQMAAQAAAAEAAAABAQMAAQAAAAEAAAACAQMAAwAAABgBAAADAQMAAQAAAAcAAAAGAQMAAQAAAAYAAAARAQQAAQAAAAgAAAASAQMAAQAAAAEAAAAVAQMAAQAAAAMAAAAWAQMAAQAAAAABAAAXAQQAAQAAAC0AAAAaAQUAAQAAAAgBAAAbAQUAAQAAABABAAAcAQMAAQAAAAEAAAAoAQMAAQAAAAIAAABTAQMAAwAAAB4BAABbAQcAPgIAAFQBAAAUAgUABgAAACQBAAAAAAAAMzPLAAAACAAzM8sAAAAIAAgACAAIAAEAAQABAAAAAAABAAAA/wAAAAEAAACAAAAAAQAAAP8AAAABAAAAgAAAAAEAAAD/AAAAAQAAAP/Y/9sAQwAGBAUGBQQGBgUGBwcGCAoQCgoJCQoUDg8MEBcUGBgXFBYWGh0lHxobIxwWFiAsICMmJykqKRkfLTAtKDAlKCko/9sAQwEHBwcKCAoTCgoTKBoWGigoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9k=";
+}
+
+const AUTOMATION_IMAGE_FIXTURES = Object.freeze({
+  jpeg: Object.freeze({ base64: AUTOMATION_JPEG_FIXTURE_BASE64, filename: "automation-image-fixture.jpg", mime: "image/jpeg" }),
+  png: Object.freeze({ base64: AUTOMATION_PNG_FIXTURE_BASE64, filename: "automation-image-fixture.png", mime: "image/png" }),
+  gif: Object.freeze({ base64: buildAutomationGifFixture(), filename: "automation-image-fixture.gif", mime: "image/gif" }),
+  bmp: Object.freeze({ base64: buildAutomationBmpFixture(), filename: "automation-image-fixture.bmp", mime: "image/bmp" }),
+  tiff: Object.freeze({ base64: AUTOMATION_UNCOMPRESSED_TIFF_FIXTURE_BASE64, filename: "automation-image-fixture.tiff", mime: "image/tiff" }),
+  // Keep a real HEIF payload so Local-agent mode can exercise every matrix
+  // input. Agents without HEIF support still fail with their actual tool
+  // capability error instead of silently skipping the input.
+  heif: Object.freeze({ base64: "AAAAGGZ0eXBoZWljAAAAAGhlaWNtaWYxAAATOG1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAEphpcHJwAAASd2lwY28AABGoY29scnByb2YAABGcYXBwbAIAAABtbnRyR1JBWVhZWiAH3AAIABcADwAuAA9hY3NwQVBQTAAAAABub25lAAAAAAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWFwcGwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVkZXNjAAAAwAAAAHlkc2NtAAABPAAACBpjcHJ0AAAJWAAAACN3dHB0AAAJfAAAABRrVFJDAAAJkAAACAxkZXNjAAAAAAAAAB9HZW5lcmljIEdyYXkgR2FtbWEgMi4yIFByb2ZpbGUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbWx1YwAAAAAAAAAfAAAADHNrU0sAAAAuAAABhGRhREsAAAA6AAABsmNhRVMAAAA4AAAB7HZpVk4AAABAAAACJHB0QlIAAABKAAACZHVrVUEAAAAsAAACrmZyRlUAAAA+AAAC2mh1SFUAAAA0AAADGHpoVFcAAAAaAAADTGtvS1IAAAAiAAADZm5iTk8AAAA6AAADiGNzQ1oAAAAoAAADwmhlSUwAAAAkAAAD6nJvUk8AAAAqAAAEDmRlREUAAABOAAAEOGl0SVQAAABOAAAEhnN2U0UAAAA4AAAE1HpoQ04AAAAaAAAFDGphSlAAAAAmAAAFJmVsR1IAAAAqAAAFTHB0UE8AAABSAAAFdm5sTkwAAABAAAAFyGVzRVMAAABMAAAGCHRoVEgAAAAyAAAGVHRyVFIAAAAkAAAGhmZpRkkAAABGAAAGqmhySFIAAAA+AAAG8HBsUEwAAABKAAAHLmFyRUcAAAAsAAAHeHJ1UlUAAAA6AAAHpGVuVVMAAAA8AAAH3gBWAWEAZQBvAGIAZQBjAG4A4QAgAHMAaQB2AOEAIABnAGEAbQBhACAAMgAsADIARwBlAG4AZQByAGkAcwBrACAAZwByAOUAIAAyACwAMgAgAGcAYQBtAG0AYQAtAHAAcgBvAGYAaQBsAEcAYQBtAG0AYQAgAGQAZQAgAGcAcgBpAHMAbwBzACAAZwBlAG4A6AByAGkAYwBhACAAMgAuADIAQx6lAHUAIABoAOwAbgBoACAATQDgAHUAIAB4AOEAbQAgAEMAaAB1AG4AZwAgAEcAYQBtAG0AYQAgADIALgAyAFAAZQByAGYAaQBsACAARwBlAG4A6QByAGkAYwBvACAAZABhACAARwBhAG0AYQAgAGQAZQAgAEMAaQBuAHoAYQBzACAAMgAsADIEFwQwBDMEMAQ7BEwEPQQwACAARwByAGEAeQAtBDMEMAQ8BDAAIAAyAC4AMgBQAHIAbwBmAGkAbAAgAGcA6QBuAOkAcgBpAHEAdQBlACAAZwByAGkAcwAgAGcAYQBtAG0AYQAgADIALAAyAMEAbAB0AGEAbADhAG4AbwBzACAAcwB6APwAcgBrAGUAIABnAGEAbQBtAGEAIAAyAC4AMpAadShwcJaOUUlepgAyAC4AMoJyX2ljz4/wx3y8GAAg1ozAyQAgrBC5yAAgADIALgAyACDVBLhc0wzHfABHAGUAbgBlAHIAaQBzAGsAIABnAHIA5QAgAGcAYQBtAG0AYQAgADIALAAyAC0AcAByAG8AZgBpAGwATwBiAGUAYwBuAOEAIAFhAGUAZADhACAAZwBhAG0AYQAgADIALgAyBdIF0AXeBdQAIAXQBeQF1QXoACAF2wXcBdwF2QAgADIALgAyAEcAYQBtAGEAIABnAHIAaQAgAGcAZQBuAGUAcgBpAGMBAwAgADIALAAyAEEAbABsAGcAZQBtAGUAaQBuAGUAcwAgAEcAcgBhAHUAcwB0AHUAZgBlAG4ALQBQAHIAbwBmAGkAbAAgAEcAYQBtAG0AYQAgADIALAAyAFAAcgBvAGYAaQBsAG8AIABnAHIAaQBnAGkAbwAgAGcAZQBuAGUAcgBpAGMAbwAgAGQAZQBsAGwAYQAgAGcAYQBtAG0AYQAgADIALAAyAEcAZQBuAGUAcgBpAHMAawAgAGcAcgDlACAAMgAsADIAIABnAGEAbQBtAGEAcAByAG8AZgBpAGxmbpAacHBepnz7ZXAAMgAuADJjz4/wZYdO9k4AgiwwsDDsMKQwrDDzMN4AIAAyAC4AMgAgMNcw7TDVMKEwpDDrA5MDtQO9A7kDugPMACADkwO6A8EDuQAgA5MDrAO8A7wDsQAgADIALgAyAFAAZQByAGYAaQBsACAAZwBlAG4A6QByAGkAYwBvACAAZABlACAAYwBpAG4AegBlAG4AdABvAHMAIABkAGEAIABHAGEAbQBtAGEAIAAyACwAMgBBAGwAZwBlAG0AZQBlAG4AIABnAHIAaQBqAHMAIABnAGEAbQBtAGEAIAAyACwAMgAtAHAAcgBvAGYAaQBlAGwAUABlAHIAZgBpAGwAIABnAGUAbgDpAHIAaQBjAG8AIABkAGUAIABnAGEAbQBtAGEAIABkAGUAIABnAHIAaQBzAGUAcwAgADIALAAyDiMOMQ4HDioONQ5BDgEOIQ4hDjIOQA4BDiMOIg5MDhcOMQ5IDicORA4bACAAMgAuADIARwBlAG4AZQBsACAARwByAGkAIABHAGEAbQBhACAAMgAsADIAWQBsAGUAaQBuAGUAbgAgAGgAYQByAG0AYQBhAG4AIABnAGEAbQBtAGEAIAAyACwAMgAgAC0AcAByAG8AZgBpAGkAbABpAEcAZQBuAGUAcgBpAQ0AawBpACAARwByAGEAeQAgAEcAYQBtAG0AYQAgADIALgAyACAAcAByAG8AZgBpAGwAVQBuAGkAdwBlAHIAcwBhAGwAbgB5ACAAcAByAG8AZgBpAGwAIABzAHoAYQByAG8BWwBjAGkAIABnAGEAbQBtAGEAIAAyACwAMgY6BicGRQYnACAAMgAuADIAIAZEBkgGRgAgBjEGRQYnBi8GSgAgBjkGJwZFBB4EMQRJBDAETwAgBEEENQRABDAETwAgBDMEMAQ8BDwEMAAgADIALAAyAC0EPwRABD4ERAQ4BDsETABHAGUAbgBlAHIAaQBjACAARwByAGEAeQAgAEcAYQBtAG0AYQAgADIALgAyACAAUAByAG8AZgBpAGwAZQAAdGV4dAAAAABDb3B5cmlnaHQgQXBwbGUgSW5jLiwgMjAxMgAAWFlaIAAAAAAAAPNRAAEAAAABFsxjdXJ2AAAAAAAABAAAAAAFAAoADwAUABkAHgAjACgALQAyADcAOwBAAEUASgBPAFQAWQBeAGMAaABtAHIAdwB8AIEAhgCLAJAAlQCaAJ8ApACpAK4AsgC3ALwAwQDGAMsA0ADVANsA4ADlAOsA8AD2APsBAQEHAQ0BEwEZAR8BJQErATIBOAE+AUUBTAFSAVkBYAFnAW4BdQF8AYMBiwGSAZoBoQGpAbEBuQHBAckB0QHZAeEB6QHyAfoCAwIMAhQCHQImAi8COAJBAksCVAJdAmcCcQJ6AoQCjgKYAqICrAK2AsECywLVAuAC6wL1AwADCwMWAyEDLQM4A0MDTwNaA2YDcgN+A4oDlgOiA64DugPHA9MD4APsA/kEBgQTBCAELQQ7BEgEVQRjBHEEfgSMBJoEqAS2BMQE0wThBPAE/gUNBRwFKwU6BUkFWAVnBXcFhgWWBaYFtQXFBdUF5QX2BgYGFgYnBjcGSAZZBmoGewaMBp0GrwbABtEG4wb1BwcHGQcrBz0HTwdhB3QHhgeZB6wHvwfSB+UH+AgLCB8IMghGCFoIbgiCCJYIqgi+CNII5wj7CRAJJQk6CU8JZAl5CY8JpAm6Cc8J5Qn7ChEKJwo9ClQKagqBCpgKrgrFCtwK8wsLCyILOQtRC2kLgAuYC7ALyAvhC/kMEgwqDEMMXAx1DI4MpwzADNkM8w0NDSYNQA1aDXQNjg2pDcMN3g34DhMOLg5JDmQOfw6bDrYO0g7uDwkPJQ9BD14Peg+WD7MPzw/sEAkQJhBDEGEQfhCbELkQ1xD1ERMRMRFPEW0RjBGqEckR6BIHEiYSRRJkEoQSoxLDEuMTAxMjE0MTYxODE6QTxRPlFAYUJxRJFGoUixStFM4U8BUSFTQVVhV4FZsVvRXgFgMWJhZJFmwWjxayFtYW+hcdF0EXZReJF64X0hf3GBsYQBhlGIoYrxjVGPoZIBlFGWsZkRm3Gd0aBBoqGlEadxqeGsUa7BsUGzsbYxuKG7Ib2hwCHCocUhx7HKMczBz1HR4dRx1wHZkdwx3sHhYeQB5qHpQevh7pHxMfPh9pH5Qfvx/qIBUgQSBsIJggxCDwIRwhSCF1IaEhziH7IiciVSKCIq8i3SMKIzgjZiOUI8Ij8CQfJE0kfCSrJNolCSU4JWgllyXHJfcmJyZXJocmtyboJxgnSSd6J6sn3CgNKD8ocSiiKNQpBik4KWspnSnQKgIqNSpoKpsqzysCKzYraSudK9EsBSw5LG4soizXLQwtQS12Last4S4WLkwugi63Lu4vJC9aL5Evxy/+MDUwbDCkMNsxEjFKMYIxujHyMioyYzKbMtQzDTNGM38zuDPxNCs0ZTSeNNg1EzVNNYc1wjX9Njc2cjauNuk3JDdgN5w31zgUOFA4jDjIOQU5Qjl/Obw5+To2OnQ6sjrvOy07azuqO+g8JzxlPKQ84z0iPWE9oT3gPiA+YD6gPuA/IT9hP6I/4kAjQGRApkDnQSlBakGsQe5CMEJyQrVC90M6Q31DwEQDREdEikTORRJFVUWaRd5GIkZnRqtG8Ec1R3tHwEgFSEtIkUjXSR1JY0mpSfBKN0p9SsRLDEtTS5pL4kwqTHJMuk0CTUpNk03cTiVObk63TwBPSU+TT91QJ1BxULtRBlFQUZtR5lIxUnxSx1MTU19TqlP2VEJUj1TbVShVdVXCVg9WXFapVvdXRFeSV+BYL1h9WMtZGllpWbhaB1pWWqZa9VtFW5Vb5Vw1XIZc1l0nXXhdyV4aXmxevV8PX2Ffs2AFYFdgqmD8YU9homH1YklinGLwY0Njl2PrZEBklGTpZT1lkmXnZj1mkmboZz1nk2fpaD9olmjsaUNpmmnxakhqn2r3a09rp2v/bFdsr20IbWBtuW4SbmtuxG8eb3hv0XArcIZw4HE6cZVx8HJLcqZzAXNdc7h0FHRwdMx1KHWFdeF2Pnabdvh3VnezeBF4bnjMeSp5iXnnekZ6pXsEe2N7wnwhfIF84X1BfaF+AX5ifsJ/I3+Ef+WAR4CogQqBa4HNgjCCkoL0g1eDuoQdhICE44VHhauGDoZyhteHO4efiASIaYjOiTOJmYn+imSKyoswi5aL/IxjjMqNMY2Yjf+OZo7OjzaPnpAGkG6Q1pE/kaiSEZJ6kuOTTZO2lCCUipT0lV+VyZY0lp+XCpd1l+CYTJi4mSSZkJn8mmia1ZtCm6+cHJyJnPedZJ3SnkCerp8dn4uf+qBpoNihR6G2oiailqMGo3aj5qRWpMelOKWpphqmi6b9p26n4KhSqMSpN6mpqhyqj6sCq3Wr6axcrNCtRK24ri2uoa8Wr4uwALB1sOqxYLHWskuywrM4s660JbSctRO1irYBtnm28Ldot+C4WbjRuUq5wro7urW7LrunvCG8m70VvY++Cr6Evv+/er/1wHDA7MFnwePCX8Lbw1jD1MRRxM7FS8XIxkbGw8dBx7/IPci8yTrJuco4yrfLNsu2zDXMtc01zbXONs62zzfPuNA50LrRPNG+0j/SwdNE08bUSdTL1U7V0dZV1tjXXNfg2GTY6Nls2fHadtr724DcBdyK3RDdlt4c3qLfKd+v4DbgveFE4cziU+Lb42Pj6+Rz5PzlhOYN5pbnH+ep6DLovOlG6dDqW+rl63Dr++yG7RHtnO4o7rTvQO/M8Fjw5fFy8f/yjPMZ86f0NPTC9VD13vZt9vv3ivgZ+Kj5OPnH+lf65/t3/Af8mP0p/br+S/7c/23//wAAABRpc3BlAAAAAAAAAAIAAAACAAAAKGNsYXAAAAABAAAAAQAAAAEAAAAB/8AAAACAAAD/wAAAAIAAAAAAAAlpcm90AAAAABBwaXhpAAAAAAMICAgAAAByaHZjQwEDcAAAALAAAAAAAB7wAPz9+PgAAAsDoAABABdAAQwB//8DcAAAAwCwAAADAAADAB5wJKEAAQAkQgEBA3AAAAMAsAAAAwAAAwAeoBQgQcChBBiHuRZVNwICAgCAogABAAlEAcBhcshAUyQAAAAZaXBtYQAAAAAAAAABAAEGgQIFhoOEAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAE2AAAAArAAAAAW1kYXQAAAAAAAAAOwAAACcoAa+ixkft2//+JRWypaJ+oHto45lf0CI62Cx9i6Hm1EaQ+PQI/mw=", filename: "automation-image-fixture.heif", mime: "image/heif" }),
+});
 
 function awaitableInspectScript() {
   return `(()=>{
@@ -413,6 +620,30 @@ function adSlotInspectionScript() {
     };
     return {ok:true,slots:slots.map(inspect),slotCount:slots.length};
   })()`;
+}
+
+function imageConverterOutputExtension(format, inputFormat = "png") {
+  if (format === "original") return inputFormat === "jpeg" ? "jpg" : inputFormat;
+  return format === "jpeg" ? "jpg" : format;
+}
+
+function imageConverterFormatLabel(format) {
+  return IMAGE_CONVERTER_FORMATS.find((entry) => entry.value === format)?.label || String(format || "").toUpperCase();
+}
+
+function imageConverterExpectedMagic(format) {
+  if (format === "original") return "original";
+  if (format === "jpeg") return "jpeg";
+  if (format === "png") return "png";
+  if (format === "gif") return "gif";
+  if (format === "bmp") return "bmp";
+  if (format === "tiff") return "tiff";
+  if (format === "heic") return "heic";
+  return "unknown";
+}
+
+function imageConverterFixture(value) {
+  return AUTOMATION_IMAGE_FIXTURES[String(value || "").toLowerCase()] || null;
 }
 
 function flowIssueFingerprint(issue) {
@@ -1120,6 +1351,11 @@ class PageAutomationRunner {
     return this.androidDeviceManager?.getState?.() || { connected: false, platform: "android", message: "Android device automation is not available in this agent build." };
   }
 
+  async refreshAndroidDeviceState() {
+    if (!this.androidDeviceManager) return this.getAndroidDeviceState();
+    return this.androidDeviceManager.refreshConnection?.() || this.getAndroidDeviceState();
+  }
+
   async disconnectAndroidDevice() {
     this.mobileClient = null;
     return this.androidDeviceManager?.disconnect?.() || this.getAndroidDeviceState();
@@ -1217,9 +1453,13 @@ class PageAutomationRunner {
   }
 
   async selectProcessingMode(mode, { waitForAvailability = true } = {}) {
-    if (mode === "mobile-browser") return { selected: true, available: true, ready: true, mobile: true };
-    if (!this.window || this.window.isDestroyed()) return { selected: false, available: false };
-    const requested = mode === "browser" ? "browser" : "local";
+    const mobile = mode === "mobile-browser";
+    if (!this.mobileClient && (!this.window || this.window.isDestroyed())) return { selected: false, available: false };
+    // Mobile browser flows run the same browser-safe converter path as
+    // desktop Browser mode. Do not report success without changing the
+    // rendered page state: a stale Local-agent selection otherwise reaches
+    // submit() and produces the misleading activation-required error.
+    const requested = mode === "browser" || mobile ? "browser" : "local";
     const result = await this.executeAutomationBrowserScript(`return (() => {
       const {requested, waitForAvailability} = ${JSON.stringify({ requested, waitForAvailability })};
       const findButton = () => [...document.querySelectorAll('button[aria-pressed]')].find((button) => {
@@ -1241,7 +1481,7 @@ class PageAutomationRunner {
       })();
     })()`);
     await sleep(40);
-    return result || { selected: false, available: false };
+    return result ? { ...result, ...(mobile ? { mobile: true } : {}) } : { selected: false, available: false, ...(mobile ? { mobile: true } : {}) };
   }
 
   async executeAutomationBrowserScript(script, args = {}) {
@@ -1414,19 +1654,28 @@ class PageAutomationRunner {
     }
     await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
     const deleted = await this.waitForAutomationCondition(`async(args)=>{
-      const expected=String(args.filename||"").toLocaleLowerCase();
-      const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+      const expected=String(args.filename||"").trim().toLocaleLowerCase();
+      const stem=expected.replace(/\.[^.]+$/,"").trim();
+      const matches=(candidate)=>{
+        const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();
+        return actual===expected||actual.startsWith(stem+"_edited");
+      };
+      const item=[...document.querySelectorAll("article.history-item")].find(matches);
       if(!item)return {ok:false,message:"The generated automation history result is not visible yet."};
       const button=item.querySelector("button.history-delete-button");
       if(!button)return {ok:false,message:"The generated automation history result has no delete control."};
       window.confirm=()=>true;
       button.click();
-      return {ok:true};
+      return {ok:true,filename:String(item.querySelector(".history-item-copy strong")?.textContent||"").trim()};
     }`, { filename: expectedFilename }, 15000);
     if (!deleted.ok) throw new Error(deleted.message || "The generated automation history result could not be deleted.");
     const removed = await this.waitForAutomationCondition(`async(args)=>{
-      const expected=String(args.filename||"").toLocaleLowerCase();
-      const present=[...document.querySelectorAll("article.history-item")].some((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+      const expected=String(args.filename||"").trim().toLocaleLowerCase();
+      const stem=expected.replace(/\.[^.]+$/,"").trim();
+      const present=[...document.querySelectorAll("article.history-item")].some((candidate)=>{
+        const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();
+        return actual===expected||actual.startsWith(stem+"_edited");
+      });
       return {ok:!present};
     }`, { filename: expectedFilename }, 15000);
     if (!removed.ok) throw new Error("The generated automation history result could not be confirmed as deleted.");
@@ -1507,6 +1756,440 @@ class PageAutomationRunner {
     }`, {}, 30000);
     if (!preview.ok) throw new Error(preview.last?.message || "The exported PDF preview was not rendered with the selected fonts.");
     return { ...preview, expectedFonts: fontEvidence.expected.map((font) => font.value), observedFonts: fontEvidence.observed, verification: "pre-export font evidence and rendered PDF preview" };
+  }
+
+  async injectImageConverterFiles(values, { filenamePrefix = "" } = {}) {
+    const requested = (Array.isArray(values) ? values : [values]).map((value) => String(value || "").toLowerCase());
+    const files = requested.map((value, index) => {
+      const fixture = imageConverterFixture(value);
+      if (!fixture?.base64) return { value, unavailable: true };
+      const extension = fixture.filename.split(".").pop();
+      return {
+        value,
+        base64: fixture.base64,
+        mime: fixture.mime,
+        filename: filenamePrefix ? `${filenamePrefix}${requested.length === 1 ? "" : `-${index + 1}`}.${extension}` : fixture.filename,
+      };
+    });
+    const unavailable = files.find((file) => file.unavailable);
+    if (unavailable) throw new Error(`No deterministic in-memory ${imageConverterFormatLabel(unavailable.value)} fixture is available in this agent build.`);
+    const result = await this.executeAutomationBrowserScript(`
+      const files=${JSON.stringify(files)};
+      const input=[...document.querySelectorAll('input[type="file"]')].find((candidate)=>/image|\\.(?:jpg|jpeg|png|heic|heif|tif|tiff|gif|bmp)/i.test(String(candidate.accept||"")));
+      if(!input)return {ok:false,message:"The image converter file input was not found."};
+      const transfer=new DataTransfer();
+      for(const item of files){const binary=Uint8Array.from(atob(item.base64),(character)=>character.charCodeAt(0));transfer.items.add(new File([binary],item.filename,{type:item.mime}));}
+      input.files=transfer.files;
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+      return {ok:true,names:[...transfer.files].map((file)=>file.name),count:transfer.files.length};
+    `);
+    if (!result?.ok) throw new Error(result?.message || "The image fixtures could not be injected.");
+    const ready = await this.waitForAutomationCondition(`async(args)=>{
+      const settings=document.querySelector(".image-batch-settings-card");
+      const options=[...(settings?.querySelectorAll(".format-option")||[])];
+      const imageTabs=[...(settings?.querySelectorAll('.image-settings-page-button[role="tab"]')||[])];
+      const renderedFiles=[...(document.querySelectorAll(".primary-card .selected-file")||[])];
+      const count=Math.max(imageTabs.length, renderedFiles.length);
+      return count>=Number(args.count||1)&&options.length
+        ? {ok:true,fileCount:count,formatCount:options.length}
+        : {ok:false,message:count<Number(args.count||1)?"The injected image files have not reached the converter yet.":"The image output settings have not finished rendering."};
+    }`, { count: files.length }, 10000);
+    if (!ready.ok) throw new Error(ready.last?.message || ready.message || "The image output settings did not finish rendering.");
+    return { ...result, settingsReady: true, formatCount: ready.formatCount };
+  }
+
+  async inspectImageConverter() {
+    return this.executeAutomationBrowserScript(`(()=>{
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const files=[...document.querySelectorAll('input[type="file"]')].flatMap((input)=>[...input.files||[]]).map((file)=>({name:file.name,size:file.size,type:file.type}));
+      const rows=[...document.querySelectorAll(".batch-job-row")].filter(visible);
+      const settings=[...document.querySelectorAll(".format-option.selected")].map((node)=>node.querySelector("strong")?.textContent?.trim()||"");
+      const methods=[...document.querySelectorAll(".method-option.selected")].map((node)=>node.querySelector("strong")?.textContent?.trim()||"");
+      const target=document.querySelector("#active-image-size");
+      return {ok:true,files,settings,methods,target:target?.value||"",rowCount:rows.length,rowStates:rows.map((row)=>({complete:row.classList.contains("complete"),failed:row.classList.contains("failed"),text:(row.innerText||"").slice(0,300)})),bodyText:(document.body?.innerText||"").slice(-1200)};
+    })()`);
+  }
+
+  async selectImageConverterOutput(format, index = 0) {
+    const label = imageConverterFormatLabel(format);
+    const requestedIndex = Math.max(0, Number.isInteger(Number(index)) ? Number(index) : 0);
+    const tab = await this.waitForAutomationCondition(`async(args)=>{
+      const card=document.querySelector(".image-batch-settings-card");
+      const tabs=[...(card?.querySelectorAll('.image-settings-page-button[role="tab"]')||[])];
+      const expectedIndex=Number(args.index);
+      const button=tabs[expectedIndex];
+      if(!button)return {ok:false,message:"The requested image settings tab has not finished rendering."};
+      if(button.disabled)return {ok:false,message:"The requested image settings tab is disabled."};
+      if(button.getAttribute("aria-selected")!=="true"){
+        if(!window.__pageAutomationImageTabRequested||window.__pageAutomationImageTabRequested.index!==expectedIndex){
+          window.__pageAutomationImageTabRequested={index:expectedIndex};
+          button.click();
+        }
+        return {ok:false,message:"The image settings tab has not finished selecting."};
+      }
+      const summary=String(card.querySelector(".image-settings-current-file span")?.textContent||"");
+      return summary.includes("Image "+(expectedIndex+1)+" of ")
+        ? {ok:true,index:expectedIndex,summary}
+        : {ok:false,message:"The selected image settings have not finished updating."};
+    }`, { index: requestedIndex }, 10000);
+    await this.executeAutomationBrowserScript("(()=>{delete window.__pageAutomationImageTabRequested;return {ok:true};})()").catch(() => undefined);
+    if (!tab?.ok) throw new Error(tab?.last?.message || tab?.message || "The image settings tab could not be selected.");
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const expected=String(args.label||"").replace(/\\s+/g," ").trim().toLocaleLowerCase();
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const settings=document.querySelector(".image-batch-settings-card");
+      const button=[...(settings?.querySelectorAll(".format-option")||[])].find((node)=>visible(node)&&String(node.querySelector("strong")?.textContent||"").replace(/\\s+/g," ").trim().toLocaleLowerCase()===expected);
+      if(!button)return {ok:false,message:"The "+args.label+" output control has not finished rendering."};
+      if(button.disabled)return {ok:false,message:"The "+args.label+" output control is disabled in this processing mode."};
+      button.click();
+      return {ok:true,label:args.label};
+    }`, { label }, 10000);
+    if (!result?.ok) throw new Error(result?.last?.message || result?.message || `The ${label} output could not be selected.`);
+    const selected = await this.waitForAutomationCondition(`async(args)=>{
+      const settings=document.querySelector(".image-batch-settings-card");
+      const expected=String(args.label||"").replace(/\\s+/g," ").trim().toLocaleLowerCase();
+      const node=[...(settings?.querySelectorAll(".format-option.selected")||[])].find((candidate)=>String(candidate.querySelector("strong")?.textContent||"").replace(/\\s+/g," ").trim().toLocaleLowerCase()===expected);
+      return {ok:Boolean(node),label:args.label};
+    }`, { label }, 5000);
+    if (!selected.ok) throw new Error(`The ${label} output selection did not persist.`);
+    return selected;
+  }
+
+  async setImageConverterTarget(value) {
+    const expected = String(value || "");
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const input=document.querySelector("#active-image-size");
+      if(!input)return {ok:false,message:"The image target-size field has not finished rendering."};
+      if(input.value!==String(args.value||"")){
+        const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+        setter?.call(input,String(args.value||""));
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+        input.dispatchEvent(new Event("change",{bubbles:true}));
+      }
+      return input.value===String(args.value||"")
+        ? {ok:true,value:input.value}
+        : {ok:false,message:"The image target-size field did not accept the requested value yet."};
+    }`, { value: expected }, 10000);
+    if (!result?.ok) throw new Error(result?.last?.message || result?.message || "The image target size could not be set.");
+    return result;
+  }
+
+  async enableSharedImageSetting(label) {
+    const expected = String(label || "").trim().toLocaleLowerCase();
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const labelNode=[...document.querySelectorAll(".image-settings-sync label")].find((node)=>String(node.querySelector("strong")?.textContent||"").trim().toLocaleLowerCase()===args.label);
+      const input=labelNode?.querySelector('input[type="checkbox"]');
+      if(!input)return {ok:false,message:"The shared "+args.label+" setting control has not finished rendering."};
+      if(!input.checked)input.click();
+      return input.checked
+        ? {ok:true,checked:true}
+        : {ok:false,message:"The shared "+args.label+" setting did not become enabled yet."};
+    }`, { label: expected }, 10000);
+    if (!result?.ok) throw new Error(result?.last?.message || result?.message || `The shared ${label} setting could not be enabled.`);
+    return result;
+  }
+
+  async confirmImageConverterJpegTransparency() {
+    const confirmation = await this.waitForAutomationCondition(`async()=>{
+      const card=document.querySelector(".image-batch-settings-card");
+      const selected=[...(card?.querySelectorAll(".format-option.selected")||[])].some((node)=>/jpg|jpeg/i.test(node.querySelector("strong")?.textContent||""));
+      if(!selected)return {ok:false,message:"The selected JPEG output has not finished rendering."};
+      const input=card.querySelector('.warning-check input[type="checkbox"]');
+      if(!input)return {ok:false,message:"The JPG transparency confirmation has not finished rendering."};
+      if(!input.checked)input.click();
+      return input.checked?{ok:true,checked:true}:{ok:false,message:"The JPG transparency confirmation did not persist yet."};
+    }`, {}, 10000);
+    if (!confirmation?.ok) throw new Error(confirmation?.last?.message || confirmation?.message || "The JPG transparency confirmation could not be set.");
+    return confirmation;
+  }
+
+  async chooseImageConverterMethod() {
+    const result = await this.waitForAutomationCondition(`async()=>{
+      const list=document.querySelector(".image-batch-settings-card .method-list");
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      if(!list||!visible(list))return {ok:false,message:"The Local agent processing methods have not finished rendering."};
+      const buttons=[...list.querySelectorAll(".method-option")].filter((node)=>visible(node)&&!node.disabled&&node.getAttribute("aria-disabled")!=="true");
+      if(!buttons.length)return {ok:false,message:"No enabled Local agent image-processing method was rendered."};
+      const selected=buttons.find((node)=>node.classList.contains("selected")||node.getAttribute("aria-pressed")==="true");
+      if(selected)return {ok:true,method:selected.querySelector("strong")?.textContent?.trim()||"",selected:true};
+      const button=buttons.find((node)=>/auto/i.test(node.querySelector("strong")?.textContent||""))||buttons[0];
+      if(!window.__pageAutomationImageMethodRequested){window.__pageAutomationImageMethodRequested=true;button.click();}
+      return {ok:false,message:"The Local agent processing method has not finished selecting."};
+    }`, {}, 10000);
+    await this.executeAutomationBrowserScript("(()=>{delete window.__pageAutomationImageMethodRequested;return {ok:true};})()").catch(() => undefined);
+    if (!result?.ok) throw new Error(result?.last?.message || result?.message || "The Local agent image-processing method could not be selected.");
+    return result;
+  }
+
+  async waitForImageConverterResults(expectedFormats, inputFormats = []) {
+    const expected = (Array.isArray(expectedFormats) ? expectedFormats : [expectedFormats]).map(String);
+    const inputs = (Array.isArray(inputFormats) ? inputFormats : [inputFormats]).map(String);
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const expected=args.expected||[];
+      const inputs=args.inputs||[];
+      const rows=[...document.querySelectorAll(".batch-job-row")];
+      const failed=rows.filter((row)=>row.classList.contains("failed"));
+      if(failed.length){
+        const details=failed.map((row,index)=>{
+          const imageNumber=String(row.querySelector(".batch-job-row-status span")?.textContent||index+1).trim();
+          const message=String(row.querySelector(".batch-job-row-copy span")?.textContent||"Conversion failed.").replace(/\\s+/g," ").trim();
+          return "Image "+imageNumber+": "+message;
+        });
+        return {ok:true,terminalError:details.join(" "),failedCount:failed.length};
+      }
+      const pageError=document.querySelector(".error-banner");
+      const pageErrorText=String(pageError?.innerText||pageError?.textContent||"").replace(/\\s+/g," ").trim();
+      if(pageErrorText)return {ok:true,terminalError:"The image conversion page reported: "+pageErrorText};
+      const failedCard=document.querySelector(".job-card.failed");
+      if(failedCard){
+        const message=String(failedCard.querySelector(".job-message")?.textContent||"The image conversion failed.").replace(/\\s+/g," ").trim();
+        return {ok:true,terminalError:message};
+      }
+      const links=rows.length
+        ? rows.map((row)=>row.querySelector('a[download][href]')).filter(Boolean)
+        : [...document.querySelectorAll('.job-card.success a[download][href]')];
+      if(links.length<expected.length)return {ok:false,message:"The image conversion results are still processing.",resultCount:links.length};
+      const results=[];
+      const readBytes=async(link)=>{try{const response=await fetch(link.href,{cache:"no-store"});if(!response.ok)return {ok:false,message:"The generated image returned HTTP "+response.status+"."};const bytes=new Uint8Array(await response.arrayBuffer());return {ok:true,bytes,contentType:response.headers.get("content-type")||""};}catch(error){return {ok:false,message:"The generated image could not be read: "+(error?.message||"unknown error")+"."};}};
+      const magic=(format,bytes)=>{const head=[...bytes.slice(0,12)];if(format==="jpeg")return head[0]===255&&head[1]===216&&head[2]===255;if(format==="png")return head.slice(0,8).join(",")==="137,80,78,71,13,10,26,10";if(format==="gif")return String.fromCharCode(...head.slice(0,3))==="GIF";if(format==="bmp")return String.fromCharCode(...head.slice(0,2))==="BM";if(format==="tiff")return (head[0]===73&&head[1]===73&&head[2]===42&&head[3]===0)||(head[0]===77&&head[1]===77&&head[2]===0&&head[3]===42);if(format==="heic")return String.fromCharCode(...head.slice(4,8))==="ftyp";return true;};
+      for(let index=0;index<expected.length;index+=1){const desired=expected[index]==="original"?(inputs[index]||"png"):expected[index];const read=await readBytes(links[index]);if(!read.ok)return {ok:false,message:read.message,resultCount:links.length};if(!magic(desired,read.bytes))return {ok:true,terminalError:"Generated image "+(index+1)+" did not have a valid "+desired+" file signature.",resultCount:links.length};results.push({format:desired,filename:String(links[index].getAttribute("download")||links[index].closest(".batch-job-row")?.querySelector(".batch-job-row-copy strong")?.textContent||"").trim(),bytes:read.bytes.length,contentType:read.contentType});}
+      return {ok:true,resultCount:results.length,results};
+    }`, { expected, inputs }, 120000);
+    if (result?.terminalError) throw new Error(result.terminalError);
+    if (!result?.ok) {
+      throw new Error(result?.last?.message || result?.message || "The generated image results could not be verified.");
+    }
+    return result;
+  }
+
+  async cleanupImageConverterHistory(filename) {
+    const expectedFilename = String(filename || "").trim().toLocaleLowerCase();
+    if (!expectedFilename) return { ok: true, skipped: true };
+    if (this.window && !this.window.isDestroyed()) {
+      await this.executeAutomationBrowserScript(`(()=>{const close=document.querySelector("button.history-preview-close");if(close&&!close.disabled)close.click();return {ok:true};})()`).catch(() => undefined);
+      await sleep(120);
+    }
+    await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
+    const deleted = await this.waitForAutomationCondition(`async(args)=>{
+      const matches=(candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===args.filename||actual.startsWith(args.filename.replace(/\.[^.]+$/,""));};
+      const item=[...document.querySelectorAll("article.history-item")].find(matches);
+      const button=item?.querySelector("button.history-delete-button");
+      if(!button)return {ok:false,message:"The generated image history result is not visible yet."};
+      window.confirm=()=>true;button.click();return {ok:true};
+    }`, { filename: expectedFilename }, 15000);
+    if (!deleted.ok) throw new Error(deleted.message || "The generated image history result could not be deleted.");
+    const removed = await this.waitForAutomationCondition(`async(args)=>{const present=[...document.querySelectorAll("article.history-item")].some((candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===args.filename||actual.startsWith(args.filename.replace(/\.[^.]+$/,""));});return {ok:!present};}`, { filename: expectedFilename }, 15000);
+    if (!removed.ok) throw new Error("The generated image history result could not be confirmed as deleted.");
+    return { ok: true, filename: expectedFilename };
+  }
+
+  async cleanupImageConverterAutomationHistory() {
+    if (!this.window || this.window.isDestroyed()) return { ok: true, skipped: true };
+    await this.executeAutomationBrowserScript(`(()=>{const close=document.querySelector("button.history-preview-close");if(close&&!close.disabled)close.click();return {ok:true};})()`).catch(() => undefined);
+    await sleep(120);
+    await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
+    await this.waitForAutomationCondition(`async()=>({ok:Boolean(document.querySelector(".history-panel"))})`, {}, 5000);
+    await this.executeAutomationBrowserScript(`(()=>{const refresh=[...document.querySelectorAll("button")].find((node)=>/^refresh$/i.test((node.textContent||"").trim())&&!node.disabled);if(refresh)refresh.click();return {ok:true};})()`).catch(() => undefined);
+
+    let deletedCount = 0;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const candidate = await this.waitForAutomationCondition(`async()=>{
+        const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+        const isAutomationResult=(node)=>/^automation-image(?:[-_]|$)/i.test(String(node.querySelector(".history-item-copy strong")?.textContent||"").trim());
+        const item=[...document.querySelectorAll("article.history-item")].find((node)=>visible(node)&&isAutomationResult(node));
+        if(!item)return {ok:true,done:true,deletedCount:0};
+        const filename=String(item.querySelector(".history-item-copy strong")?.textContent||"").trim();
+        const button=item.querySelector("button.history-delete-button");
+        if(!button||button.disabled||button.getAttribute("aria-disabled")==="true")return {ok:false,message:"An automation image history result could not be deleted because its delete control was unavailable."};
+        window.confirm=()=>true;button.click();return {ok:true,deleted:true,filename};
+      }`, {}, 15000);
+      if (!candidate?.ok) throw new Error(candidate?.last?.message || candidate?.message || "The automation image history cleanup could not be completed.");
+      if (candidate.done) return { ok: true, deletedCount };
+      const filename = String(candidate.filename || "").trim().toLocaleLowerCase();
+      if (!filename) throw new Error("The automation image history cleanup did not identify the deleted result.");
+      const removed = await this.waitForAutomationCondition(`async(args)=>{
+        const present=[...document.querySelectorAll("article.history-item")].some((node)=>String(node.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase()===args.filename);
+        return {ok:!present};
+      }`, { filename }, 15000);
+      if (!removed.ok) throw new Error(`The automation image history result “${filename}” could not be confirmed as deleted.`);
+      deletedCount += 1;
+    }
+    throw new Error("The automation image history cleanup exceeded its safety limit.");
+  }
+
+  async runImageConverterJourney(target, page, definition, mode, preflight, signal, flow, onStep, modeState = {}) {
+    const started = Date.now();
+    const result = flow;
+    const addStep = async (step) => { result.steps.push(step); result.errors.push(...(step.errors || [])); result.warnings.push(...(step.warnings || [])); await onStep?.(result, step); };
+    const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
+    const failRemaining = async (message) => { const completed = new Set(result.steps.map((step) => step.stepId)); for (const definitionStep of definition.steps || []) if (!completed.has(definitionStep.id)) await skip(definitionStep, message); };
+    const runStep = async (definitionStep, action) => {
+      if (signal.aborted) throw new Error("Automation cancelled.");
+      const stepStarted = Date.now();
+      try { const data = await action(); const payload = data && typeof data === "object" ? data : {}; await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload }); return true; }
+      catch (error) { if (signal.aborted) throw error; await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "failed", durationMs: Date.now() - stepStarted, errors: [{ category: "flow", message: sanitize(error.message || `The ${definitionStep.name} step failed.`) }], warnings: [] }); return false; }
+    };
+    if (!definition.modes.includes(mode)) { await failRemaining(`Skipped because ${definition.label} does not support ${mode}.`); result.status = "skipped"; result.durationMs = Date.now() - started; return result; }
+    const historySourceFilename = `automation-${definition.id}-${target.id}-${Date.now()}.png`;
+    let historyOutputFilename = historySourceFilename.replace(/\.png$/i, "_converted.png");
+    let historyCleanupNeeded = false;
+    try {
+      for (const definitionStep of definition.steps || []) {
+        if (signal.aborted) throw new Error("Automation cancelled.");
+        if (mode === "local-disconnected" && definitionStep.id !== "open-converter") { await skip(definitionStep, "Skipped because processing requires a connected Local agent; disconnected mode only verifies fallback messaging."); continue; }
+        if (definitionStep.localOnly && mode !== "local-connected") { await skip(definitionStep, mode === "mobile-browser" ? "Skipped in Mobile browser mode because this step requires Local agent processing." : "Skipped in Browser mode because this step requires Local agent processing."); continue; }
+        if (definitionStep.browser === false && mode !== "local-connected") { await skip(definitionStep, mode === "mobile-browser" ? "Skipped in Mobile browser mode because this step is not supported by the browser converter." : "Skipped in Browser mode because this step is not supported by the browser converter."); continue; }
+        if (definitionStep.inputFormat && mode !== "local-connected" && !IMAGE_CONVERTER_BROWSER_INPUTS.has(definitionStep.inputFormat)) { await skip(definitionStep, mode === "mobile-browser" ? "Skipped in Mobile browser mode because this input format requires Local agent processing." : "Skipped in Browser mode because this input format requires Local agent processing."); continue; }
+        if (definitionStep.outputFormat && mode !== "local-connected" && !IMAGE_CONVERTER_BROWSER_OUTPUTS.has(definitionStep.outputFormat)) { await skip(definitionStep, mode === "mobile-browser" ? "Skipped in Mobile browser mode because this output format requires Local agent processing." : "Skipped in Browser mode because this output format requires Local agent processing."); continue; }
+        if (definitionStep.inputFormat && imageConverterFixture(definitionStep.inputFormat)?.unavailable) { await skip(definitionStep, "Skipped because this agent build has no deterministic in-memory fixture for the requested input format."); continue; }
+        let ok = true;
+        switch (definitionStep.id) {
+          case "open-converter":
+            ok = await runStep(definitionStep, async () => {
+              const navigation = await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
+              if (navigation.loadError || navigation.httpStatus >= 400) throw new Error(navigation.loadError || `The page returned HTTP ${navigation.httpStatus}.`);
+              const inspected = await this.inspectPageFlow(page, mode);
+              if (!inspected.rootPresent || inspected.controls < 1) throw new Error("The image converter did not expose a usable application root.");
+              if (mode === "local-disconnected" && !inspected.fallbackVisible) throw new Error("Disconnected mode did not expose a visible Browser mode or Local agent fallback message.");
+              const selection = mode === "local-disconnected" ? { available: false } : await this.selectProcessingMode(mode, { waitForAvailability: true });
+              if (mode === "local-connected" && !selection.available) throw new Error(selection.message || "The page does not expose a ready Local agent processing mode.");
+              if (mode === "mobile-browser" && (!selection.selected || !selection.available)) throw new Error(selection.message || "The page does not expose a ready Browser mode for Android mobile automation.");
+              return { httpStatus: navigation.httpStatus || 200, warnings: [...filterNonBlockingResourceWarnings(navigation.resourceErrors, { pageIsUsable: navigation.httpStatus === 200 && inspected.rootPresent === true, pageUrl: navigation.inspection?.finalUrl || urlFor(target.baseUrl, page.path), fontsReady: true }), ...(mode === "local-disconnected" ? [{ category: "capability", message: "Disconnected mode fallback was visible; processing steps were skipped." }] : [])] };
+            });
+            if (ok && mode === "local-connected") historyCleanupNeeded = true;
+            break;
+          case "upload-image":
+            ok = await runStep(definitionStep, async () => { const uploaded = await this.injectImageConverterFiles("png", { filenamePrefix: definition.journey === "history-preview" ? historySourceFilename.replace(/\.png$/i, "") : "automation-image" }); return { files: uploaded.names, count: uploaded.count }; });
+            break;
+          case "upload-batch":
+            ok = await runStep(definitionStep, async () => { const values = mode === "local-connected" ? ["jpeg", "png", "gif"] : ["jpeg", "png", "png"]; const uploaded = await this.injectImageConverterFiles(values); return { files: uploaded.names, count: uploaded.count, inputFormats: values }; });
+            break;
+          case "choose-output":
+            ok = await runStep(definitionStep, async () => this.selectImageConverterOutput("png"));
+            break;
+          case "configure-shared-settings":
+            ok = await runStep(definitionStep, async () => { await this.selectImageConverterOutput("png", 0); await this.enableSharedImageSetting("Conversion"); await this.enableSharedImageSetting("Size"); await this.setImageConverterTarget("2"); return this.inspectImageConverter(); });
+            break;
+          case "configure-per-image":
+            ok = await runStep(definitionStep, async () => { const formats = ["jpeg", "png", "original"]; for (const [index, format] of formats.entries()) { await this.selectImageConverterOutput(format, index); if (format === "jpeg") await this.confirmImageConverterJpegTransparency(); } return this.inspectImageConverter(); });
+            break;
+          case "configure-size":
+            ok = await runStep(definitionStep, async () => { await this.selectImageConverterOutput("jpeg"); await this.confirmImageConverterJpegTransparency(); await this.setImageConverterTarget("2"); return this.inspectImageConverter(); });
+            break;
+          case "choose-method":
+            ok = await runStep(definitionStep, async () => this.chooseImageConverterMethod());
+            break;
+          case "convert-image":
+          case "convert-batch":
+            ok = await runStep(definitionStep, async () => {
+              // Arm cleanup before clicking Convert. A worker can create a
+              // retained result and then report a verification/flow failure.
+              if (mode === "local-connected") historyCleanupNeeded = true;
+              await this.clickAutomationControl({ text: "Convert image", exact: true });
+              if (definition.journey === "history-preview") {
+                const completed = await this.waitForImageConverterResults(["png"], ["png"]);
+                const actualFilename = completed.results?.[0]?.filename;
+                if (actualFilename) historyOutputFilename = actualFilename;
+                return { conversionStarted: true, ...completed };
+              }
+              return { conversionStarted: true };
+            });
+            break;
+          case "verify-result":
+            ok = await runStep(definitionStep, async () => this.waitForImageConverterResults(["png"], ["png"]));
+            break;
+          case "verify-batch":
+            ok = await runStep(definitionStep, async () => { const inputs = mode === "local-connected" ? ["jpeg", "png", "gif"] : ["jpeg", "png", "png"]; const formats = definition.journey === "batch-per-image" ? ["jpeg", "png", "original"] : ["png", "png", "png"]; return this.waitForImageConverterResults(formats, inputs); });
+            break;
+          case "verify-target":
+            ok = await runStep(definitionStep, async () => { const verified = await this.waitForImageConverterResults(["jpeg"], ["png"]); return { ...verified, targetRequestedKb: 2, state: await this.inspectImageConverter() }; });
+            break;
+          case "open-history":
+            ok = await runStep(definitionStep, async () => {
+              await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
+              await this.waitForAutomationCondition(`async()=>({ok:Boolean(document.querySelector(".history-panel"))})`, {}, 5000);
+              await this.executeAutomationBrowserScript(`(()=>{const refresh=[...document.querySelectorAll("button")].find((node)=>/^refresh$/i.test((node.textContent||"").trim())&&!node.disabled);if(refresh)refresh.click();return {ok:true};})()`).catch(() => undefined);
+              const history = await this.waitForAutomationCondition(`async(args)=>{
+                const matches=(candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===args.filename||actual.startsWith(args.filename.replace(/\.[^.]+$/,""));};
+                const item=[...document.querySelectorAll("article.history-item")].find(matches);
+                if(item)return {ok:true,historyItemVisible:true};
+                const refresh=[...document.querySelectorAll("button")].find((node)=>/^refresh$/i.test((node.textContent||"").trim())&&!node.disabled);
+                const now=Date.now();
+                if(refresh&&(!window.__pageAutomationHistoryRefreshAt||now-window.__pageAutomationHistoryRefreshAt>1000)){window.__pageAutomationHistoryRefreshAt=now;refresh.click();}
+                return {ok:false,message:"The generated image result is not visible in History yet."};
+              }`, { filename: historyOutputFilename.toLocaleLowerCase() }, 15000);
+              if (!history.ok) throw new Error(history.last?.message || history.message || "The generated image result was not available in History.");
+              return history;
+            });
+            break;
+          case "view-history-preview":
+            ok = await runStep(definitionStep, async () => {
+              const preview = await this.waitForAutomationCondition(`async(args)=>{
+                const matches=(candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===args.filename||actual.startsWith(args.filename.replace(/\.[^.]+$/,""));};
+                const item=[...document.querySelectorAll("article.history-item")].find(matches);
+                const button=item?.querySelector("button.history-preview-button");
+                if(!button)return {ok:false,message:"The saved image result has no preview control."};
+                button.click();return {ok:true};
+              }`, { filename: historyOutputFilename.toLocaleLowerCase() }, 15000);
+              if (!preview.ok) throw new Error(preview.last?.message || preview.message || "The saved image preview could not be opened.");
+              return preview;
+            });
+            break;
+          case "verify-history-preview":
+            ok = await runStep(definitionStep, async () => {
+              const preview = await this.waitForAutomationCondition(`async()=>{
+                const dialog=document.querySelector(".history-preview-dialog");
+                const image=dialog?.querySelector("img.history-preview-image");
+                const error=dialog?.querySelector(".preview-unavailable");
+                const style=(node)=>node&&getComputedStyle(node).display!=="none"&&getComputedStyle(node).visibility!=="hidden"&&node.getBoundingClientRect().width>0&&node.getBoundingClientRect().height>0;
+                if(error&&style(error))return {ok:false,message:String(error.textContent||"The saved image preview reported an error.").trim()};
+                if(!dialog||!style(dialog)||!image||!style(image)||!image.complete||!image.naturalWidth)return {ok:false,message:"The saved image preview is blank or has not finished loading."};
+                return {ok:true,width:image.naturalWidth,height:image.naturalHeight};
+              }`, {}, 15000);
+              if (!preview.ok) throw new Error(preview.last?.message || preview.message || "The saved image preview was blank or unavailable.");
+              return preview;
+            });
+            break;
+          case "check-history-actions":
+            ok = await runStep(definitionStep, async () => {
+              const actions = await this.waitForAutomationCondition(`async(args)=>{
+                const matches=(candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===args.filename||actual.startsWith(args.filename.replace(/\.[^.]+$/,""));};
+                const item=[...document.querySelectorAll("article.history-item")].find(matches);
+                const dialog=document.querySelector(".history-preview-dialog");
+                const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+                const enabled=(node)=>Boolean(node&&visible(node)&&!node.disabled&&node.getAttribute("aria-disabled")!=="true");
+                const labels={openResultsFolder:[...document.querySelectorAll("button")].some((node)=>/open results folder/i.test(node.textContent||"")&&enabled(node)),refresh:[...document.querySelectorAll("button")].some((node)=>/^refresh$/i.test((node.textContent||"").trim())&&enabled(node)),preview:enabled(item?.querySelector("button.history-preview-button")),download:enabled(item?.querySelector('a[download]')),edit:enabled(item?.querySelector("button.history-edit-button")),delete:enabled(item?.querySelector("button.history-delete-button")),modalDelete:enabled(dialog?.querySelector("button.history-modal-delete")),modalDownload:enabled(dialog?.querySelector('a[download]')),modalEdit:[...(dialog?.querySelectorAll("button")||[])].some((node)=>/^edit file$/i.test((node.textContent||"").trim())&&enabled(node))};
+                if(!item||!visible(item))return {ok:false,message:"The saved image History item is not visible while checking its actions."};
+                const missing=Object.entries(labels).filter(([,present])=>!present).map(([name])=>name);
+                return missing.length?{ok:false,message:"Image History actions are missing or disabled: "+missing.join(", ")+".",actions:labels}:{ok:true,actions:labels};
+              }`, { filename: historyOutputFilename.toLocaleLowerCase() }, 15000);
+              if (!actions.ok) throw new Error(actions.last?.message || actions.message || "The image History actions could not be verified.");
+              return actions;
+            });
+            break;
+          case "convert-jpeg-png":
+            ok = await runStep(definitionStep, async () => { await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true }); await this.selectProcessingMode(mode, { waitForAvailability: true }); await this.injectImageConverterFiles(definitionStep.inputFormat); await this.selectImageConverterOutput(definitionStep.outputFormat); await this.clickAutomationControl({ text: "Convert image", exact: true }); return this.waitForImageConverterResults([definitionStep.outputFormat], [definitionStep.inputFormat]); });
+            break;
+          default:
+            if (definitionStep.inputFormat && definitionStep.outputFormat) {
+              ok = await runStep(definitionStep, async () => { await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true }); await this.selectProcessingMode(mode, { waitForAvailability: true }); await this.injectImageConverterFiles(definitionStep.inputFormat); await this.selectImageConverterOutput(definitionStep.outputFormat); if (definitionStep.outputFormat === "jpeg") await this.confirmImageConverterJpegTransparency(); await this.clickAutomationControl({ text: "Convert image", exact: true }); const input = definitionStep.inputFormat === "heif" ? "heic" : definitionStep.inputFormat; return this.waitForImageConverterResults([definitionStep.outputFormat], [input]); });
+            } else await skip(definitionStep, "Skipped because this flow step has no browser implementation.");
+        }
+        if (!ok) { await failRemaining("Skipped because a previous flow step failed."); break; }
+        if (definitionStep.id === "open-history") {
+          // History is intentionally opened only after the retained result has
+          // completed; the preview flow verifies the real rendered image.
+        }
+      }
+    } finally {
+      if (historyCleanupNeeded) {
+        try { await this.cleanupImageConverterAutomationHistory(); historyCleanupNeeded = false; }
+        catch (error) { result.cleanup = "failed"; result.errors.push({ category: "fixture", message: sanitize(error.message || "The generated image history results could not be cleaned up.") }); }
+      }
+    }
+    result.status = result.errors.length ? "failed" : result.steps.length > 0 && result.steps.every((step) => step.status === "skipped") ? "skipped" : result.warnings.length ? "warning" : "passed";
+    result.durationMs = Date.now() - started;
+    return result;
   }
 
   async waitForPdfEditorState(predicate, timeout = 15000) {
@@ -1676,7 +2359,7 @@ class PageAutomationRunner {
       return result;
     }
     let editorOpen = false;
-    const historyFilename = ["save-reopen", "history-preview"].includes(definition.journey)
+    const historyFilename = ["save-reopen", "history-preview", "history-pin-edit"].includes(definition.journey)
       ? `automation-${definition.id}-${target.id}-${Date.now()}.pdf`
       : "";
     let historyResultPending = false;
@@ -1711,7 +2394,7 @@ class PageAutomationRunner {
               ? { selected: false, available: false, ready: true }
               : await this.selectProcessingMode(mode, { waitForAvailability: true });
             if (mode === "local-connected" && !selection.available) throw new Error(selection.message || "The page does not expose a ready Local agent processing mode.");
-            if (["save-reopen", "history-preview"].includes(definition.journey)) await this.setPdfEditorFilename(historyFilename.replace(/\.pdf$/i, ""));
+            if (["save-reopen", "history-preview", "history-pin-edit"].includes(definition.journey)) await this.setPdfEditorFilename(historyFilename.replace(/\.pdf$/i, ""));
             editorOpen = true;
             return {
               httpStatus: navigation.httpStatus || 200,
@@ -1866,7 +2549,11 @@ class PageAutomationRunner {
           ok = await runStep(definitionStep, async () => {
             const state = await this.inspectPdfEditorObjects();
             const expectedImages = definition.journey === "copy-paste" ? 2 : 1;
-            const expectedTexts = definition.journey === "copy-paste" ? 2 : (mode === "browser" ? 0 : 1);
+            // Browser and Mobile Browser use the same browser-only PDF editor
+            // capability set. Text boxes are Local-agent-only there, so the
+            // add-text step is intentionally skipped and object verification
+            // must not turn that capability skip into a false failure.
+            const expectedTexts = definition.journey === "copy-paste" ? 2 : (mode === "local-connected" ? 1 : 0);
             if (state.imageCount < expectedImages || state.textCount < expectedTexts) throw new Error(`Expected at least ${expectedImages} image and ${expectedTexts} text objects, found ${state.imageCount} and ${state.textCount}.`);
             return state;
           });
@@ -1905,12 +2592,78 @@ class PageAutomationRunner {
           });
           break;
         case "save-history":
+        case "save-initial-history":
+        case "save-edited-history":
           ok = await runStep(definitionStep, async () => {
             historyResultPending = true;
+            if (definitionStep.id === "save-edited-history" && definition.journey === "history-pin-edit") {
+              // Reopening a saved PDF derives a new default name ending in
+              // "_edited". Keep the automation fixture name stable so this
+              // flow verifies pin preservation, not a filename change.
+              await this.setPdfEditorFilename(historyFilename.replace(/\.pdf$/i, ""));
+            }
             await this.clickAutomationControl({ text: "Save to device", exact: true });
-            const saved = await this.waitForAutomationCondition(`async()=>{const body=document.body?.innerText||"";return {ok:/saved .*results folder|saved to the local agent/i.test(body),message:body.slice(-800)};}`, {}, 30000);
+            const saved = await this.waitForAutomationCondition(`async(args)=>{
+              const expected=String(args.filename||"").trim().toLocaleLowerCase();
+              const expectedStem=expected.replace(/\\.[^.]+$/,"");
+              const toast=document.querySelector(".pdf-save-toast-success");
+              const message=String(toast?.textContent||"").replace(/\\s+/g," ").trim();
+              const lower=message.toLocaleLowerCase();
+              const savedNameMatches=lower.includes(expected)||lower.includes(expectedStem+"_edited");
+              return {ok:Boolean(toast&&/saved/.test(lower)&&/results folder/.test(lower)&&savedNameMatches),message:message.slice(-800)};
+            }`, { filename: historyFilename }, 30000);
             if (!saved.ok) throw new Error("The edited PDF was not saved to Local agent history.");
             return saved;
+          });
+          break;
+        case "pin-history":
+          ok = await runStep(definitionStep, async () => {
+            const pinned = await this.waitForAutomationCondition(`async(args)=>{
+              const expected=String(args.filename||"").toLocaleLowerCase();
+              const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
+              const button=item?.querySelector("button.history-pin-button");
+              if(!item||!button)return {ok:false,message:"The saved PDF was not visible in History to pin."};
+              if(button.getAttribute("aria-pressed")==="true")return {ok:true,pinned:true};
+              button.click();
+              return {ok:false,pending:true};
+            }`, { filename: historyFilename }, 15000);
+            if (!pinned.ok) throw new Error(pinned.last?.message || "The saved PDF could not be pinned in History.");
+            return pinned;
+          });
+          break;
+        case "edit-document":
+          ok = await runStep(definitionStep, async () => {
+            const before = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.pageCount>=1,...state};}`, {}, 15000);
+            if (!before.ok) throw new Error("The pinned PDF did not reopen in the editor.");
+            await this.clickAutomationControl({ text: "Blank page", exact: true });
+            const state = await this.waitForAutomationCondition(`async()=>{const state=${awaitableInspectScript()};return {ok:state.pageCount>${Number(before.pageCount || 0)},...state};}`, {}, 10000);
+            if (!state.ok) throw new Error("The edited blank page was not added to the PDF.");
+            return state;
+          });
+          break;
+        case "verify-pinned-history":
+          ok = await runStep(definitionStep, async () => {
+            await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
+            // The replacement history row can render before the pin state has
+            // been restored. Poll the row and its authoritative aria-pressed
+            // state together instead of checking the button only once.
+            const pinned = await this.waitForAutomationCondition(`async(args)=>{
+              const expected=String(args.filename||"").toLocaleLowerCase();
+              const stem=expected.replace(/\\.[^.]+$/,"").trim();
+              const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>{
+                const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();
+                return actual===expected||actual.startsWith(stem+"_edited");
+              });
+              const button=item?.querySelector("button.history-pin-button");
+              const isPinned=button?.getAttribute("aria-pressed")==="true";
+              const filename=String(item?.querySelector(".history-item-copy strong")?.textContent||"").trim();
+              const hasPinnedBadge=Boolean(item?.querySelector(".history-pin-badge"));
+              if(!item)return {ok:false,historyItemVisible:false,isPinned:false,filename,message:"The edited PDF was not visible in History yet."};
+              if(!button)return {ok:false,historyItemVisible:true,isPinned:false,filename,hasPinnedBadge,message:"The edited PDF pin control was not visible in History yet."};
+              return {ok:Boolean(isPinned),historyItemVisible:true,isPinned,filename,hasPinnedBadge,message:isPinned?"":"The edited PDF is visible, but its pinned state is still updating."};
+            }`, { filename: historyFilename }, 15000);
+            if (!pinned.ok) throw new Error(pinned.last?.message || "The edited PDF is no longer pinned in History.");
+            return pinned;
           });
           break;
         case "reopen-history":
@@ -2063,7 +2816,14 @@ class PageAutomationRunner {
 
   async connectLocalAgent(baseUrl, signal) {
     if (!this.window || this.window.isDestroyed()) throw new Error("The automation browser is unavailable.");
-    await this.navigate(urlFor(baseUrl, "/local-agent"), signal, { ignoreLocalAgentDiscovery: true });
+    const localAgentPageUrl = urlFor(baseUrl, "/local-agent");
+    const loadLocalAgentPage = async () => {
+      const navigation = await this.navigate(localAgentPageUrl, signal, { ignoreLocalAgentDiscovery: true });
+      if (navigation?.loadError) throw new Error(`The Local agent connection page could not be loaded: ${navigation.loadError}`);
+      if (Number(navigation?.httpStatus || 0) >= 400) throw new Error(`The Local agent connection page returned HTTP ${navigation.httpStatus}.`);
+      return navigation;
+    };
+    await loadLocalAgentPage();
     if (this.agentBaseUrl) {
       const bootstrap = await this.executeAutomationBrowserScript(`(() => {
         const desired = String(args.agentBaseUrl || "").replace(/\\/$/, "");
@@ -2085,26 +2845,81 @@ class PageAutomationRunner {
       // The page probes the old/default endpoint during its first mount. A
       // reload makes the processing client discover the injected Dev/Prod
       // endpoint before the connection check is attempted.
-      if (bootstrap?.changed) await this.navigate(urlFor(baseUrl, "/local-agent"), signal, { ignoreLocalAgentDiscovery: true });
+      if (bootstrap?.changed) await loadLocalAgentPage();
     }
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 30000;
     let lastState = null;
+    let lastError = null;
     while (Date.now() < deadline) {
       if (signal?.aborted) throw new Error("Automation cancelled.");
-      lastState = await this.executeAutomationBrowserScript(`(() => {
-        const text = document.body?.innerText || "";
-        const lower = text.toLocaleLowerCase();
-        const connected = /local processing is ready|agent connected/.test(lower) && !/disconnected|not ready|authorization needed|consent required/.test(lower);
-        const check = [...document.querySelectorAll('button')].find((button) => /check connection/i.test(button.textContent || ""));
-        if (!connected && check && !check.disabled) check.click();
-        return { connected, available: Boolean(document.querySelector("#__next, #root")), text: text.slice(0, 1200) };
-      })()`);
-      if (lastState?.connected) return { connected: true, available: true };
+      try {
+        lastState = await this.executeAutomationBrowserScript(`return (async(args) => {
+          const text = document.body?.innerText || "";
+          const lower = text.toLocaleLowerCase();
+          const rootPresent = Boolean(document.querySelector("#__next, #root"));
+          const check = [...document.querySelectorAll("button")].find((button) => /check connection/i.test(button.textContent || ""));
+          if (!rootPresent) return { connected: false, available: false, text: text.slice(0, 1200) };
+
+          // Establish the same short-lived browser session that the rendered
+          // Local agent page uses. This is intentionally executed inside the
+          // page so the browser origin, CORS policy, and trusted-origin check
+          // are identical to a real user connection.
+          const base = String(args.agentBaseUrl || localStorage.getItem("media-toolbox-agent-base") || "").replace(/\\/$/, "");
+          const json = async (path, options = {}) => {
+            const response = await fetch(base + path, { cache: "no-store", ...options });
+            let payload = {};
+            try { payload = await response.json(); } catch {}
+            if (!response.ok) {
+              const error = new Error(payload.error || ("Local agent request failed (" + response.status + ")."));
+              error.status = response.status;
+              throw error;
+            }
+            return payload;
+          };
+          try {
+            const health = await json("/v1/health");
+            const tokenKey = "media-toolbox-agent-token";
+            const expiryKey = "media-toolbox-agent-token-expires";
+            const sessionIdKey = "media-toolbox-agent-session-id";
+            let token = localStorage.getItem(tokenKey) || "";
+            const expires = Number(localStorage.getItem(expiryKey) || 0);
+            if (!token || (expires && expires < Date.now())) {
+              localStorage.removeItem(tokenKey);
+              localStorage.removeItem(expiryKey);
+              localStorage.removeItem(sessionIdKey);
+              token = "";
+            }
+            if (!token && health.processingAvailable && health.trustedOrigin) {
+              const session = await json("/v1/session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ origin: location.origin, clientLabel: "NativeMedia Agent page automation" }),
+              });
+              token = String(session.token || "");
+              if (token) {
+                localStorage.setItem(tokenKey, token);
+                localStorage.setItem(expiryKey, String(session.expiresAt || Date.now() + 12 * 60 * 60 * 1000));
+                if (session.sessionId) localStorage.setItem(sessionIdKey, String(session.sessionId));
+              }
+            }
+            if (!token) return { connected: false, available: true, message: health.authorization?.reason || "The Local agent is available but not authorized for processing.", text: text.slice(0, 1200) };
+            await json("/v1/capabilities", { headers: { Authorization: "Bearer " + token } });
+            if (check && !check.disabled) check.click();
+            return { connected: true, available: true, uiConnected: Boolean(document.querySelector(".agent-status-card.connected")) || /local processing is ready/.test(lower), text: text.slice(0, 1200) };
+          } catch (error) {
+            if (check && !check.disabled) check.click();
+            return { connected: false, available: true, message: error?.message || "The Local agent browser session could not be established.", text: text.slice(0, 1200) };
+          }
+        })(args)`, { agentBaseUrl: this.agentBaseUrl });
+        if (lastState?.connected) return { connected: true, available: true, uiConnected: lastState.uiConnected === true };
+      } catch (error) {
+        lastError = error;
+      }
       await sleep(300);
     }
     const message = lastState?.available
-      ? "The Local agent did not become connected in the automation browser."
-      : "The Local agent page could not be reached in the automation browser.";
+      ? `The Local agent did not become connected in the automation browser${lastState.message ? `: ${lastState.message}` : ""}.`
+      : lastError?.message || "The Local agent page could not be reached in the automation browser.";
     throw new Error(message);
   }
 
@@ -2187,14 +3002,14 @@ class PageAutomationRunner {
   }
 
   publishFlowSnapshot(report, target, flowTarget, flow, progress, runId, phase, current, total, stepId = null) {
-    const completedFlow = { ...flow, steps: [...(flow.steps || [])], errors: [...(flow.errors || [])], warnings: [...(flow.warnings || [])] };
+    const completedFlow = { ...flow, stepPlan: [...(flow.stepPlan || [])], steps: [...(flow.steps || [])], errors: [...(flow.errors || [])], warnings: [...(flow.warnings || [])] };
     const pageHealth = report.targets.map((item) => ({ ...item, routes: [...item.routes] }));
     this.emit(progress, {
       runId, target: target.id, phase, path: flow.pagePath, flowId: flow.flowId,
       mode: flow.mode, stepId: stepId || flow.steps?.[flow.steps.length - 1]?.stepId || null, current, total,
       flowComplete: phase === "flow-complete",
       completedFlow,
-      report: { ...report, targets: pageHealth, pageHealth, flows: report.flows.map((item) => ({ ...item, flows: item.flows.map((entry) => ({ ...entry, steps: [...(entry.steps || [])], errors: [...(entry.errors || [])], warnings: [...(entry.warnings || [])] })) })), summary: summarize(report), flowSummary: summarizeFlows(report) },
+      report: { ...report, targets: pageHealth, pageHealth, flows: report.flows.map((item) => ({ ...item, flows: item.flows.map((entry) => ({ ...entry, stepPlan: [...(entry.stepPlan || [])], steps: [...(entry.steps || [])], errors: [...(entry.errors || [])], warnings: [...(entry.warnings || [])] })) })), summary: summarize(report), flowSummary: summarizeFlows(report) },
     });
   }
 
@@ -2250,12 +3065,20 @@ class PageAutomationRunner {
         report.targets.push(healthTarget);
         report.flows.push(flowTarget);
         if (processingMode === "local-connected") {
-          try {
-            await this.connectLocalAgent(target.baseUrl, controller.signal);
-            modeState = { available: true, ready: true };
-          } catch (error) {
-            modeState = { available: true, ready: false, message: sanitize(error.message || "The Local agent could not be connected in the automation browser.") };
-          }
+          this.emit(progress, {
+            runId,
+            target: target.id,
+            phase: "local-agent-connect",
+            path: "/local-agent",
+            current,
+            total,
+            message: "Connecting the hidden automation browser to the Local agent before opening the target page.",
+          });
+          // This is a hard precondition. A failed hidden-browser handshake
+          // must stop the run here instead of opening the target page and
+          // turning the missing session into misleading flow failures.
+          await this.connectLocalAgent(target.baseUrl, controller.signal);
+          modeState = { available: true, ready: true };
         }
         let preflight;
         try { preflight = await this.runPage(target, page.path, controller.signal, config, 0, total, progress, runId); }
@@ -2275,17 +3098,30 @@ class PageAutomationRunner {
         this.emit(progress, { runId, target: target.id, phase: "flow-preflight", path: page.path, current, total, completedRoute: preflight, report: { ...report, summary: summarize(report), flowSummary: summarizeFlows(report) } });
         for (const definition of flowDefinitions) {
           if (controller.signal.aborted) break;
-          const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: processingMode, status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+          const stepPlan = definition.journey === "smoke"
+            ? [
+                { stepId: "open-page", name: "Open page" },
+                { stepId: "usable-ui", name: "Verify usable UI and processing mode" },
+                { stepId: "page-apis", name: "Check page-owned APIs" },
+              ]
+            : (definition.steps || []).map((step) => ({ stepId: step.id || step.stepId, name: step.name || step.id || step.stepId }));
+          const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: processingMode, status: "running", stepPlan, currentStepId: stepPlan[0]?.stepId || null, steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
           flowTarget.flows.push(flow);
+          this.publishFlowSnapshot(report, target, flowTarget, flow, progress, runId, "flow-start", current, total, flow.currentStepId);
           const runFlow = definition.journey === "smoke"
             ? this.runSmokeFlow.bind(this)
             : definition.journey === "ad-rendering"
               ? this.runAdRenderingFlow.bind(this)
-              : this.runPdfEditorJourney.bind(this);
+              : page.path === "/image-converter" && (String(definition.journey || "").startsWith("image-converter") || ["single-export", "batch-shared", "batch-per-image", "format-matrix", "size-method", "history-preview"].includes(definition.journey))
+                ? this.runImageConverterJourney.bind(this)
+                : this.runPdfEditorJourney.bind(this);
           const completedFlow = await runFlow(target, page, definition, processingMode, preflight, controller.signal, flow, async (updatedFlow, step) => {
             current += 1;
+            const completedStepIds = new Set((updatedFlow.steps || []).map((entry) => entry.stepId));
+            updatedFlow.currentStepId = (updatedFlow.stepPlan || []).find((entry) => !completedStepIds.has(entry.stepId))?.stepId || null;
             this.publishFlowSnapshot(report, target, flowTarget, updatedFlow, progress, runId, "flow-step", current, total, step.stepId);
           }, modeState);
+          completedFlow.currentStepId = null;
           this.publishFlowSnapshot(report, target, flowTarget, completedFlow, progress, runId, "flow-complete", current, total, completedFlow.steps?.[completedFlow.steps.length - 1]?.stepId || null);
         }
       }
@@ -2368,7 +3204,7 @@ class PageAutomationRunner {
     return window;
   }
 
-  async navigateMobile(url, signal) {
+  async navigateMobile(url, signal, { ignoreLocalAgentDiscovery = false } = {}) {
     const client = this.mobileClient;
     if (!client) throw new Error("Connect an Android Studio device before running mobile automation.");
     if (signal?.aborted) throw new Error("Automation cancelled.");
@@ -2376,12 +3212,25 @@ class PageAutomationRunner {
     const rendererErrors = [];
     const resourceErrors = [];
     const mainFrameResponses = [];
+    const requestUrls = new Map();
+    const completedResourceUrls = new Set();
     const unsubscribe = client.onEvent((event) => {
+      if (event.method === "Network.requestWillBeSent" && event.params?.requestId) {
+        requestUrls.set(String(event.params.requestId), event.params.request?.url || event.params.url || "");
+      }
       if (event.method === "Network.responseReceived" && event.params?.type === "Document") {
         mainFrameResponses.push({ url: event.params.response?.url, statusCode: event.params.response?.status });
       }
+      if (event.method === "Network.loadingFinished" && event.params?.requestId) {
+        const resourceUrl = requestUrls.get(String(event.params.requestId)) || "";
+        if (resourceUrl) completedResourceUrls.add(resourceUrl);
+      }
       if (event.method === "Network.loadingFailed") {
-        resourceErrors.push({ category: "resource", url: event.params?.url || "", message: `${event.params?.errorText || "Resource failed"}${event.params?.blockedReason ? ` (${event.params.blockedReason})` : ""}` });
+        const resourceUrl = event.params?.url || requestUrls.get(String(event.params?.requestId || "")) || "";
+        const message = `${event.params?.errorText || "Resource failed"}${event.params?.blockedReason ? ` (${event.params.blockedReason})` : ""}`;
+        if (!(ignoreLocalAgentDiscovery && isLocalAgentDiscoveryUrl(resourceUrl) && /ERR_(?:CONNECTION_REFUSED|FAILED|ABORTED)/i.test(message))) {
+          resourceErrors.push({ category: "resource", url: resourceUrl, message });
+        }
       }
       if (event.method === "Runtime.consoleAPICalled" && ["error", "assert"].includes(event.params?.type)) {
         const message = (event.params?.args || []).map((arg) => arg.value ?? arg.description ?? "").join(" ").trim();
@@ -2392,19 +3241,33 @@ class PageAutomationRunner {
     try {
       const navigation = await client.navigate(url, signal);
       const inspection = await client.evaluate(`
-        const fontChecks = [
+        if (document.fonts?.ready) {
+          try { await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 2500))]); } catch {}
+        }
+        const fontChecks = await Promise.all([
           ["DM Sans", "400"], ["DM Sans", "500"], ["DM Sans", "700"], ["DM Mono", "500"], ["Instrument Serif", "400"],
-        ].map(([family, weight]) => ({ family, weight, loaded: document.fonts?.check ? document.fonts.check(weight + " 16px " + family) : true }));
+        ].map(async ([family, weight]) => {
+          const shorthand = weight + ' 16px "' + family + '"';
+          try { if (document.fonts?.load) await document.fonts.load(shorthand); } catch {}
+          return { family, weight, loaded: document.fonts?.check ? document.fonts.check(shorthand) : true };
+        }));
         return { finalUrl: location.href, title: document.title || "", bodyText: (document.body?.innerText || "").slice(0, 1200), rootPresent: Boolean(document.querySelector("#__next,#root")), fontChecks };
       `);
       const response = mainFrameResponses.find((entry) => entry.url === inspection.finalUrl) || mainFrameResponses.at(-1);
       const pageResult = navigation.navigation || {};
+      const pageUrl = inspection.finalUrl || url;
+      const pageIsUsable = Number(response?.statusCode || 200) === 200 && inspection.rootPresent === true;
+      const fontsReady = (inspection.fontChecks || []).length > 0 && inspection.fontChecks.every((font) => font.loaded);
+      const filteredResourceErrors = resourceErrors
+        .filter((item) => !item.url || !completedResourceUrls.has(item.url))
+        .filter((item) => !item.url || !isLocalAgentDiscoveryUrl(item.url) || !ignoreLocalAgentDiscovery)
+        .map(({ category, url: resourceUrl, message }) => ({ category, url: resourceUrl, message }));
       return {
         loadError: pageResult.errorText || "",
         downloadStarted: false,
         consoleMessages,
         rendererErrors,
-        resourceErrors,
+        resourceErrors: filterNonBlockingResourceWarnings(filteredResourceErrors, { pageIsUsable, pageUrl, fontsReady, ignoreLocalAgentDiscovery }),
         mainFrameResponses,
         httpStatus: Number(response?.statusCode || 200),
         inspection,
@@ -2415,7 +3278,7 @@ class PageAutomationRunner {
   }
 
   async navigate(url, signal, { ignoreLocalAgentDiscovery = false, capturePerformanceTrace = false } = {}) {
-    if (this.mobileClient) return this.navigateMobile(url, signal);
+    if (this.mobileClient) return this.navigateMobile(url, signal, { ignoreLocalAgentDiscovery });
     const window = this.window;
     if (!window || window.isDestroyed()) throw new Error("The automation browser is unavailable.");
     if (signal.aborted) throw new Error("Automation cancelled.");
@@ -2555,9 +3418,10 @@ class PageAutomationRunner {
       inspection = signal.aborted || downloadStarted
         ? { title: "", finalUrl: url, bodyText: "", rootPresent: false, runtimeErrors: [] }
         : await this.executeAutomationBrowserScript(`
-          if(document.fonts?.ready){try{await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1200))]);}catch{}}
+          if(document.fonts?.ready){try{await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,2500))]);}catch{}}
           const fontFamilies=["DM Sans","DM Mono","Instrument Serif"];
-          return {title:document.title||"",finalUrl:location.href,bodyText:(document.body?.innerText||"").slice(0,6000),rootPresent:Boolean(document.querySelector("#__next, #root")),runtimeErrors:window.__pageAutomation?.getErrors?.()||[],fontChecks:fontFamilies.map((family)=>({family,loaded:document.fonts?.check?.('16px "'+family+'"')!==false}))};
+          const fontChecks=await Promise.all(fontFamilies.map(async(family)=>{const shorthand='16px "'+family+'"';try{if(document.fonts?.load)await document.fonts.load(shorthand);}catch{}return {family,loaded:document.fonts?.check?document.fonts.check(shorthand):true};}));
+          return {title:document.title||"",finalUrl:location.href,bodyText:(document.body?.innerText||"").slice(0,6000),rootPresent:Boolean(document.querySelector("#__next, #root")),runtimeErrors:window.__pageAutomation?.getErrors?.()||[],fontChecks};
         `);
     } catch (error) { rendererErrors.push({ category: "renderer-crash", message: sanitize(error.message || "The page could not be inspected.") }); }
     if (performanceTraceState && !signal.aborted && !downloadStarted) {
@@ -2988,6 +3852,10 @@ module.exports = {
   AD_FLOW_PAGE_PATHS,
   PDF_EDITOR_AUTOMATION_FONTS,
   PDF_EDITOR_FLOW_DEFINITIONS,
+  IMAGE_CONVERTER_FORMATS,
+  IMAGE_CONVERTER_INPUT_FIXTURES,
+  IMAGE_CONVERTER_FLOW_DEFINITIONS,
+  AUTOMATION_IMAGE_FIXTURES,
   PAGE_FLOW_API_CHECKS,
   AUTOMATION_PDF_FIXTURE_BASE64,
   AUTOMATION_PNG_FIXTURE_BASE64,

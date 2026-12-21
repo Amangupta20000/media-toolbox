@@ -154,6 +154,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(toolPage, /<PdfResultPreview result=\{result\} title="Compressed PDF preview" subtitle=/);
   assert.match(pdfEditor, /<ToolSeoContent pathname="\/pdf-editor"[^>]*\/>/);
   assert.match(pdfEditor, /ToolFaqContent pathname="\/pdf-editor" \/>/);
+  assert.match(styles, /The PDF editor has an intentionally inset mobile workspace[\s\S]*?\.pdf-editor-page-shell \.design2-guide-content \{[\s\S]*?width: calc\(100% \+ 28px\) !important[\s\S]*?padding: 20px 14px !important/);
   assert.match(pdfTextEditor, /<ToolSeoContent pathname="\/pdf-text-editor"[^>]*\/>/);
   assert.match(pdfTextEditor, /ToolFaqContent pathname="\/pdf-text-editor" \/>/);
   assert.match(pdfTextEditor, /<PdfResultPreview result=\{job\.result\} title="Edited PDF preview"/);

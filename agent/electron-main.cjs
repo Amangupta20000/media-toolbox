@@ -377,6 +377,10 @@ if (!app.requestSingleInstanceLock()) {
       await requireAdminAutomation();
       return pageAutomationRunner.getAndroidDeviceState();
     });
+    ipcMain.handle("agent:refresh-android-device-state", async () => {
+      await requireAdminAutomation();
+      return pageAutomationRunner.refreshAndroidDeviceState();
+    });
     ipcMain.handle("agent:choose-page-automation-folder", async () => {
       await requireAdminAutomation();
       return pageAutomationRunner.chooseFolder();

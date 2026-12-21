@@ -24,6 +24,8 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(history, /checked=\{selectedIds\.has\(item\.id\)\}/);
   assert.match(history, /className="icon-button history-edit-button"/);
   assert.match(history, /onClick=\{\(\) => editItem\(item\)\}/);
+  assert.match(history, /if \(isHistoryItemPinned\(tool, item, pinnedIds\)\)/);
+  assert.match(history, /nextPins\.add\(historyPinKey\(tool, item\)\)/);
   assert.match(history, /value="saved">Saved<\/option>/);
   assert.match(history, /value="completed">Completed<\/option>/);
   assert.match(history, /item\.historyStatus \|\| "completed"/);
@@ -32,8 +34,12 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(history, /sortBy === "oldest"\) return historyTimestamp\(left\) - historyTimestamp\(right\)/);
   assert.match(history, /return historyTimestamp\(right\) - historyTimestamp\(left\)/);
   assert.match(history, /const HISTORY_PINS_STORAGE_KEY = "media-toolbox-history-pins"/);
+  assert.match(history, /historyPinKey\(tool, item\)/);
+  assert.match(history, /isHistoryItemPinned\(tool, item, pinnedIds\)/);
+  assert.match(history, /historyPinTokens\(tool, item\)/);
+  assert.match(history, /storedPins\.has\(stableKey\) \|\| storedPins\.has\(String\(item\.id\)\)/);
   assert.match(history, /function readHistoryPins\(tool\)/);
-  assert.match(history, /const leftPinned = pinnedIds\.has\(String\(left\.id\)\)/);
+  assert.match(history, /const leftPinned = isHistoryItemPinned\(tool, left, pinnedIds\)/);
   assert.match(history, /function writeHistoryPins\(tool, pinnedIds\)/);
   assert.match(history, /className=\{`icon-button history-pin-button/);
   assert.match(history, /aria-pressed=\{isPinned\}/);
@@ -62,4 +68,12 @@ test("History supports selecting and deleting multiple visible results", async (
   assert.match(styles, /\.history-pin-badge \{/);
   assert.match(styles, /\.history-preview-pdf \{ width: 100%; height: min\(68vh, 680px\)/);
   assert.match(styles, /\.history-preview-body \.preview-loading \{ margin: 0; padding: 28px/);
+});
+
+test("history pin identity follows a replaced saved result", async () => {
+  const pins = await read("components/history-pins.js");
+  assert.match(pins, /createdAt = String\(item\?\.createdAt \|\| item\?\.updatedAt \|\| ""\)/);
+  assert.match(pins, /filename = String\(result\.filename \|\| ""\)/);
+  assert.match(pins, /lineage:\$\{lineage\}/);
+  assert.match(pins, /tokens\.add\(id\)/);
 });

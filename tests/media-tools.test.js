@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { createRequire } from "node:module";
 import zlib from "node:zlib";
 import { once } from "node:events";
 import { PassThrough } from "node:stream";
@@ -16,6 +17,8 @@ import { readEditablePdfProject } from "../lib/pdf-editor-project.js";
 import { PDF_TEXT_BOX_FONTS } from "../lib/pdf-text-box.js";
 
 const projectDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const require = createRequire(import.meta.url);
+const { AUTOMATION_IMAGE_FIXTURES } = require("../agent/page-automation.cjs");
 const testRoot = await fs.mkdtemp(path.join(os.tmpdir(), "media-toolbox-test-"));
 process.env.DATA_DIR = path.join(testRoot, "data");
 process.env.UNTRUNC_PATH = path.join(projectDir, "vendor", "untrunc-macos", "untrunc");
@@ -122,6 +125,61 @@ test("image converter copies original format without modifying the source", asyn
   assert.equal(await sha256(sourcePath), sourceHash);
   assert.equal(await fs.stat(result.path).then((stat) => stat.isFile()), true);
   assert.equal(await sha256(result.path), sourceHash);
+});
+
+test("Local agent auto processing accepts the generated automation JPEG fixture", async () => {
+  const fixture = Buffer.from(AUTOMATION_IMAGE_FIXTURES.jpeg.base64, "base64");
+  const cases = [
+    { format: "original", expectedFormat: "jpeg", maxSizeKb: "" },
+    { format: "png", expectedFormat: "png", maxSizeKb: 2 },
+  ];
+
+  for (const [index, conversion] of cases.entries()) {
+    const sourcePath = path.join(testRoot, `automation-jpeg-${index}.jpg`);
+    await fs.writeFile(sourcePath, fixture);
+    const job = await createJob({
+      tool: "image-converter",
+      sourcePath,
+      sourceName: path.basename(sourcePath),
+      options: { format: conversion.format, method: "auto", maxSizeKb: conversion.maxSizeKb, jpegConfirmed: false },
+    });
+
+    await worker.processImage(job);
+    const completed = db.getJob(job.id);
+    assert.equal(completed.status, "completed", completed.error || "The automation JPEG fixture did not convert.");
+    const result = JSON.parse(completed.result_json);
+    const output = await fs.readFile(result.path);
+    assert.equal(result.outputFormat, conversion.expectedFormat);
+    assert.equal(result.width, 32);
+    assert.equal(result.height, 24);
+    assert.equal(conversion.expectedFormat === "jpeg" ? output.subarray(0, 2).toString("hex") : output.subarray(0, 8).toString("hex"), conversion.expectedFormat === "jpeg" ? "ffd8" : "89504e470d0a1a0a");
+    if (conversion.maxSizeKb) assert.equal(result.targetMet, true);
+  }
+});
+
+test("Auto image conversion handles JPEG-compressed TIFF input", async () => {
+  const sharp = (await import("sharp")).default;
+  const sourcePath = path.join(testRoot, "compressed-tiff-source.tiff");
+  const pixels = Buffer.from([64, 128, 255]);
+  await sharp(pixels, { raw: { width: 1, height: 1, channels: 3 } })
+    .tiff({ compression: "jpeg", quality: 90 })
+    .toFile(sourcePath);
+  const job = await createJob({
+    tool: "image-converter",
+    sourcePath,
+    sourceName: "compressed-tiff-source.tiff",
+    options: { format: "jpeg", method: "auto", jpegConfirmed: true },
+  });
+
+  await worker.processImage(job);
+  const completed = db.getJob(job.id);
+  assert.equal(completed.status, "completed", completed.error || "The compressed TIFF did not convert.");
+  const result = JSON.parse(completed.result_json);
+  assert.equal(result.inputFormat, "tiff");
+  assert.equal(result.outputFormat, "jpeg");
+  assert.equal(result.width, 1);
+  assert.equal(result.height, 1);
+  assert.equal((await fs.readFile(result.path)).subarray(0, 2).toString("hex"), "ffd8");
 });
 
 test("image size targets bring a smaller output close to the requested KB", async () => {

@@ -7,6 +7,7 @@ import { AlertTriangle, Archive, Download, Eye, FileImage, FileMusic, FileText, 
 import { formatBytes } from "./file-dropzone.jsx";
 import { DismissibleMessage } from "./dismissible-message.jsx";
 import { historyReopenMode, rememberHistoryEdit } from "./history-edit.js";
+import { historyPinKey, historyPinTokens, isHistoryItemPinned } from "./history-pins.js";
 import { deleteLocalHistory, getLocalHistory, openLocalResultsFolder } from "./processing-client.js";
 import { AdsterraResponsiveBanner } from "./adsterra-responsive-banner.jsx";
 
@@ -127,9 +128,12 @@ export function ToolHistory({ tool }) {
     const localResult = await loadLocalHistory(tool);
     setLocal(localResult);
     if (localResult.status === "ready") {
-      const availableIds = new Set(localResult.items.map((item) => String(item.id)));
       const storedPins = readHistoryPins(tool);
-      const validPins = new Set([...storedPins].filter((id) => availableIds.has(id)));
+      const validPins = new Set();
+      localResult.items.forEach((item) => {
+        const stableKey = historyPinKey(tool, item);
+        if (storedPins.has(stableKey) || storedPins.has(String(item.id))) validPins.add(stableKey);
+      });
       writeHistoryPins(tool, validPins);
       setPinnedIds(validPins);
     }
@@ -152,8 +156,8 @@ export function ToolHistory({ tool }) {
       return (!search || haystack.includes(search)) && (statusFilter === "all" || (item.historyStatus || "completed") === statusFilter) && sizeMatches;
     });
     return filtered.sort((left, right) => {
-      const leftPinned = pinnedIds.has(String(left.id));
-      const rightPinned = pinnedIds.has(String(right.id));
+      const leftPinned = isHistoryItemPinned(tool, left, pinnedIds);
+      const rightPinned = isHistoryItemPinned(tool, right, pinnedIds);
       if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
       const leftResult = left.result || {};
       const rightResult = right.result || {};
@@ -212,7 +216,7 @@ export function ToolHistory({ tool }) {
       });
       setPinnedIds((current) => {
         const next = new Set(current);
-        deletedIds.forEach((id) => next.delete(String(id)));
+        targets.filter((item) => deletedIds.has(item.id)).forEach((item) => historyPinTokens(tool, item).forEach((token) => next.delete(token)));
         writeHistoryPins(tool, next);
         return next;
       });
@@ -231,10 +235,12 @@ export function ToolHistory({ tool }) {
   const removeItem = (item) => removeItems([item]);
 
   const togglePinned = (item) => {
-    const id = String(item.id);
+    const stableKey = historyPinKey(tool, item);
+    const tokens = historyPinTokens(tool, item);
     setPinnedIds((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if ([...tokens].some((token) => next.has(token))) tokens.forEach((token) => next.delete(token));
+      else next.add(stableKey);
       writeHistoryPins(tool, next);
       return next;
     });
@@ -267,6 +273,12 @@ export function ToolHistory({ tool }) {
       setMessage("This saved result is no longer available for editing.");
       return;
     }
+    if (isHistoryItemPinned(tool, item, pinnedIds)) {
+      const nextPins = readHistoryPins(tool);
+      historyPinTokens(tool, item).forEach((token) => nextPins.delete(token));
+      nextPins.add(historyPinKey(tool, item));
+      writeHistoryPins(tool, nextPins);
+    }
     rememberHistoryEdit({ tool, downloadUrl: result.downloadUrl, filename: result.filename, mime: result.mime, retainedJobId: item.id, reopenMode: historyReopenMode(tool, result) });
     window.location.assign(tool === "pdf-editor" ? "/pdf-editor" : tool === "pdf-text-editor" ? "/pdf-text-editor" : tool === "pdf-compressor" ? "/pdf-compressor" : tool === "sign-images-pdfs" ? "/sign-pdf-online" : tool === "video-repair" ? "/video-repair" : tool === "svg-to-png" ? "/svg-to-png" : "/image-converter");
   };
@@ -287,7 +299,7 @@ export function ToolHistory({ tool }) {
     {!loading && localReady && items.length > 0 && !filteredItems.length && <div className="history-empty history-filter-empty"><Icon size={25} /><strong>No matching results</strong><span>Change the search or filters to see saved results.</span></div>}
     {!loading && filteredItems.length > 0 && <div className="history-list">{filteredItems.map((item) => {
       const result = item.result || {};
-      const isPinned = pinnedIds.has(String(item.id));
+      const isPinned = isHistoryItemPinned(tool, item, pinnedIds);
       return <article className={`history-item${isPinned ? " is-pinned" : ""}`} key={`${item.storage}-${item.id}`}>
         <label className="history-item-select"><input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item.id)} disabled={bulkDeleting} aria-label={`Select ${result.filename || "saved result"}`} /></label><div className="history-item-icon"><Icon size={19} /></div>
         <div className="history-item-copy"><strong title={result.filename}>{result.filename || "Saved result"}</strong><span>{historyDate(item.createdAt || item.updatedAt)} · {formatBytes(result.bytes || 0)} · {item.storage === "local" ? "Local" : "Saved result"}</span><small>{isPinned && <span className="history-pin-badge">Pinned</span>}<span className="history-status-badge">{(item.historyStatus || "completed") === "saved" ? "Saved" : "Completed"}</span><span className="history-item-location">{item.location || (item.storage === "local" ? "Local agent Results folder" : "Temporary processing storage")}</span></small></div>

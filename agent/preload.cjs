@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("mediaToolboxAgent", {
   getPageFlowCatalog: () => ipcRenderer.invoke("agent:get-page-flow-catalog"),
   connectAndroidDevice: () => ipcRenderer.invoke("agent:connect-android-device"),
   getAndroidDeviceState: () => ipcRenderer.invoke("agent:get-android-device-state"),
+  refreshAndroidDeviceState: () => ipcRenderer.invoke("agent:refresh-android-device-state"),
   choosePageAutomationFolder: () => ipcRenderer.invoke("agent:choose-page-automation-folder"),
   getPageAutomationState: () => ipcRenderer.invoke("agent:get-page-automation-state"),
   getPageAutomationReports: () => ipcRenderer.invoke("agent:get-page-automation-reports"),

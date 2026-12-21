@@ -9428,6 +9428,19 @@ html body .design2-guide-content .tool-seo-example-details li::marker {
   .design2-guide-content .tool-seo-faq { padding: 19px 18px; }
 }
 
+/* The PDF editor has an intentionally inset mobile workspace.  Do not inset
+   its Helpful guide a second time: use the full workspace width so the guide
+   cards remain readable on narrow Android viewports. */
+@media (max-width: 680px) {
+  html body .pdf-editor-page-shell .design2-guide-content {
+    width: calc(100% + 28px) !important;
+    max-width: none !important;
+    margin-left: -14px !important;
+    margin-right: -14px !important;
+    padding: 20px 14px !important;
+  }
+}
+
 /* All public routes use the same shell geometry. Home and PDF editor keep
    their intentionally denser inner grids; every other public page fills the
    shared shell without inheriting the legacy sidebar gutter or an extra

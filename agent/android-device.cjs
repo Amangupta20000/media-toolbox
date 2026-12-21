@@ -32,6 +32,14 @@ function parseAdbPort(output = "") {
   return value ? Number(value) : 0;
 }
 
+function parseAvdName(output = "") {
+  return String(output).split(/\r?\n/).map((value) => value.trim()).find((value) => value && value !== "OK") || "";
+}
+
+function humanizeAvdName(value = "") {
+  return String(value).replace(/_/g, " ").replace(/\s+/g, " ").trim();
+}
+
 function resolveAndroidTools({ env = process.env, platform = process.platform, homeDir = os.homedir() } = {}) {
   const sdkRoots = [env.ANDROID_HOME, env.ANDROID_SDK_ROOT, path.join(homeDir, "Library", "Android", "sdk"), path.join(homeDir, "Android", "Sdk")].filter(Boolean);
   const sdkRoot = sdkRoots.find((root) => root && root.trim()) || "";
@@ -43,6 +51,14 @@ function resolveAndroidTools({ env = process.env, platform = process.platform, h
 function sleep(duration) {
   return new Promise((resolve) => setTimeout(resolve, duration));
 }
+
+const ANDROID_CONNECTION_STAGES = Object.freeze([
+  { id: "open-studio", label: "Open Android Studio" },
+  { id: "studio-opened", label: "Android Studio opened" },
+  { id: "check-devices", label: "Check for devices" },
+  { id: "open-device", label: "Open selected device" },
+  { id: "connect-device", label: "Connect to device" },
+]);
 
 class AndroidCdpClient {
   constructor(wsUrl, { WebSocketImpl = globalThis.WebSocket } = {}) {
@@ -182,10 +198,33 @@ class AndroidDeviceManager {
     this.client = null;
     this.forwardPort = 0;
     this.serial = "";
-    this.state = { connected: false, platform: "android", serial: "", model: "", avd: "", connectedAt: null, message: "No Android Studio device connected." };
+    this.state = {
+      connected: false,
+      connecting: false,
+      platform: "android",
+      serial: "",
+      model: "",
+      avd: "",
+      connectedAt: null,
+      connectionStage: "idle",
+      connectionFailureStage: "",
+      message: "No Android Studio device connected.",
+    };
   }
 
   getState() { return { ...this.state }; }
+
+  setConnectionProgress(stage, message, extra = {}) {
+    this.state = {
+      ...this.state,
+      ...extra,
+      connected: false,
+      connecting: !["idle", "connected", "failed"].includes(stage),
+      connectionStage: stage,
+      connectionFailureStage: stage === "failed" ? (extra.connectionFailureStage || this.state.connectionStage || "check-devices") : "",
+      message,
+    };
+  }
 
   async command(file, args, options = {}) {
     return commandResult(this.exec, file, args, options);
@@ -204,7 +243,17 @@ class AndroidDeviceManager {
 
   async listDevices() {
     const result = await this.command(this.tools.adb, ["devices", "-l"]);
-    return parseAdbDevices(result.stdout);
+    const devices = parseAdbDevices(result.stdout);
+    return Promise.all(devices.map(async (device) => {
+      if (device.state !== "device" || !/^emulator-\d+$/i.test(device.serial) || !/(sdk|gphone|generic|emulator)/i.test(device.model || "")) return device;
+      try {
+        const avdResult = await this.command(this.tools.adb, ["-s", device.serial, "emu", "avd", "name"]);
+        const avd = parseAvdName(avdResult.stdout);
+        return avd ? { ...device, avd } : device;
+      } catch {
+        return device;
+      }
+    }));
   }
 
   async firstReadyDevice(deadline) {
@@ -295,21 +344,38 @@ class AndroidDeviceManager {
 
   async connect() {
     if (this.state.connected && this.client) return this.getState();
-    const studio = await this.openAndroidStudio();
-    let device = await this.firstReadyDevice(Date.now() + this.discoveryTimeoutMs);
-    if (!device) {
-      const avd = (await this.listAvds())[0];
-      if (avd) {
-        this.launchAvd(avd);
-        device = await this.firstReadyDevice(Date.now() + this.emulatorTimeoutMs);
-      }
-    }
-    if (!device) {
-      const reason = studio.message || "No Android Studio emulator is running or available.";
-      throw new Error(`${reason} Start an emulator in Android Studio and try again.`);
-    }
-    const port = await this.forwardChrome(device.serial);
+    let currentStage = "open-studio";
+    let device = null;
+    let port = 0;
+    this.setConnectionProgress(currentStage, "Opening Android Studio…", { connectionFailureStage: "" });
     try {
+      const studio = await this.openAndroidStudio();
+      currentStage = "studio-opened";
+      this.setConnectionProgress(currentStage, studio.opened ? "Android Studio opened." : (studio.message || "Android Studio is already available."));
+      currentStage = "check-devices";
+      this.setConnectionProgress(currentStage, "Checking for available Android Studio devices…");
+      device = await this.firstReadyDevice(Date.now() + this.discoveryTimeoutMs);
+      if (!device) {
+        const avd = (await this.listAvds())[0];
+        if (avd) {
+          currentStage = "open-device";
+          this.setConnectionProgress(currentStage, `Opening ${avd}…`, { avd });
+          this.launchAvd(avd);
+          currentStage = "check-devices";
+          this.setConnectionProgress(currentStage, `Waiting for ${avd} to become ready…`, { avd });
+          device = await this.firstReadyDevice(Date.now() + this.emulatorTimeoutMs);
+        }
+      }
+      if (!device) {
+        const reason = studio.message || "No Android Studio emulator is running or available.";
+        throw new Error(`${reason} Start an emulator in Android Studio and try again.`);
+      }
+      const deviceName = humanizeAvdName(device.avd) || device.model || device.serial;
+      currentStage = "open-device";
+      this.setConnectionProgress(currentStage, `${deviceName} is ready.`, { serial: device.serial, model: deviceName, avd: device.avd || device.product || "" });
+      currentStage = "connect-device";
+      this.setConnectionProgress(currentStage, `Connecting to ${deviceName}…`, { serial: device.serial, model: deviceName, avd: device.avd || device.product || "" });
+      port = await this.forwardChrome(device.serial);
       const deadline = Date.now() + this.discoveryTimeoutMs;
       const initialUrl = "https://native-media-agent.vercel.app/pdf-editor";
       let version = null;
@@ -336,10 +402,33 @@ class AndroidDeviceManager {
       this.client = client;
       this.forwardPort = port;
       this.serial = device.serial;
-      this.state = { connected: true, platform: "android", serial: device.serial, model: device.model || version?.Browser || "Android device", avd: device.product || "", connectedAt: new Date().toISOString(), message: `Connected to ${device.model || device.serial}.` };
+      this.state = {
+        connected: true,
+        connecting: false,
+        platform: "android",
+        serial: device.serial,
+        model: deviceName || version?.Browser || "Android device",
+        avd: device.avd || device.product || "",
+        connectedAt: new Date().toISOString(),
+        connectionStage: "connected",
+        connectionFailureStage: "",
+        message: `Connected to ${device.model || device.serial}.`,
+      };
       return this.getState();
     } catch (error) {
-      try { await this.command(this.tools.adb, ["-s", device.serial, "forward", "--remove", `tcp:${port}`]); } catch { /* ignore cleanup errors while reporting the connection failure */ }
+      if (device?.serial && port) {
+        try { await this.command(this.tools.adb, ["-s", device.serial, "forward", "--remove", `tcp:${port}`]); } catch { /* ignore cleanup errors while reporting the connection failure */ }
+      }
+      this.client?.close();
+      this.client = null;
+      this.forwardPort = 0;
+      this.serial = "";
+      this.setConnectionProgress("failed", error.message || "The Android device could not be connected.", {
+        connectionFailureStage: currentStage,
+        serial: "",
+        model: "",
+        avd: "",
+      });
       throw error;
     }
   }
@@ -347,6 +436,63 @@ class AndroidDeviceManager {
   getClient() {
     if (!this.state.connected || !this.client) throw new Error("Connect an Android Studio device before running mobile automation.");
     return this.client;
+  }
+
+  async refreshConnection() {
+    const connectedSerial = this.serial;
+    const connectedPort = this.forwardPort;
+    try {
+      const devices = await this.listDevices();
+      const device = connectedSerial ? devices.find((entry) => entry.serial === connectedSerial && entry.state === "device") : null;
+      if (this.state.connected && (!this.client || !connectedSerial)) throw new Error("The Android Chrome debugger is no longer connected.");
+      if (this.state.connected && connectedSerial && !device) throw new Error("The Android emulator is no longer available through ADB.");
+      if (this.state.connected && this.client && connectedSerial && device) {
+        await this.client.send("Runtime.evaluate", { expression: "location.href", returnByValue: true });
+        const deviceName = humanizeAvdName(device?.avd) || device?.model || this.state.model || connectedSerial;
+        this.state = {
+          ...this.state,
+          connected: true,
+          connecting: false,
+          model: deviceName,
+          avd: device?.avd || device?.product || this.state.avd,
+          connectionStage: "connected",
+          connectionFailureStage: "",
+          message: `Connected to ${deviceName || connectedSerial}.`,
+        };
+        return this.getState();
+      }
+      if (device) {
+        const deviceName = humanizeAvdName(device.avd) || device.model || device.serial;
+        return {
+          ...this.getState(),
+          serial: device.serial,
+          model: deviceName,
+          avd: device.avd || device.product || "",
+          message: `${deviceName} is available. Connect the Android device before running mobile flows.`,
+        };
+      }
+      return this.getState();
+    } catch (error) {
+      this.client?.close();
+      this.client = null;
+      this.forwardPort = 0;
+      this.serial = "";
+      if (connectedPort && connectedSerial) {
+        try { await this.command(this.tools.adb, ["-s", connectedSerial, "forward", "--remove", `tcp:${connectedPort}`]); } catch { /* the emulator may already be offline */ }
+      }
+      this.state = {
+        ...this.state,
+        connected: false,
+        connecting: false,
+        serial: "",
+        model: "",
+        avd: "",
+        connectionStage: "failed",
+        connectionFailureStage: "connect-device",
+        message: `Android device connection lost: ${error.message || "the device could not be reached"}.`,
+      };
+      return this.getState();
+    }
   }
 
   async disconnect() {
@@ -357,9 +503,20 @@ class AndroidDeviceManager {
     this.client = null;
     this.forwardPort = 0;
     this.serial = "";
-    this.state = { connected: false, platform: "android", serial: "", model: "", avd: "", connectedAt: null, message: "No Android Studio device connected." };
+    this.state = {
+      connected: false,
+      connecting: false,
+      platform: "android",
+      serial: "",
+      model: "",
+      avd: "",
+      connectedAt: null,
+      connectionStage: "idle",
+      connectionFailureStage: "",
+      message: "No Android Studio device connected.",
+    };
     return this.getState();
   }
 }
 
-module.exports = { AndroidCdpClient, AndroidDeviceManager, parseAdbDevices, parseAdbPort, resolveAndroidTools };
+module.exports = { ANDROID_CONNECTION_STAGES, AndroidCdpClient, AndroidDeviceManager, humanizeAvdName, parseAdbDevices, parseAdbPort, parseAvdName, resolveAndroidTools };

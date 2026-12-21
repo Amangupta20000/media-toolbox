@@ -439,7 +439,12 @@ function localJob(job, token) {
   if (!value?.result) return value;
   const base = `${state.protocol}://127.0.0.1:${state.port}`;
   value.result.downloadUrl = `${base}/v1/jobs/${encodeURIComponent(job.id)}/download?access_token=${encodeURIComponent(token)}`;
-  value.result.previewUrl = `${base}/v1/jobs/${encodeURIComponent(job.id)}/download?preview=1&access_token=${encodeURIComponent(token)}`;
+  // History previews go through the preview route so the agent can rasterize
+  // formats that browsers do not decode consistently (HEIC, TIFF, BMP, ...).
+  const imageTool = /^(?:image-converter|svg-to-png|sign-images-pdfs)$/.test(String(job.tool || ""));
+  value.result.previewUrl = imageTool
+    ? `${base}/v1/jobs/${encodeURIComponent(job.id)}/preview?access_token=${encodeURIComponent(token)}`
+    : `${base}/v1/jobs/${encodeURIComponent(job.id)}/download?preview=1&access_token=${encodeURIComponent(token)}`;
   return value;
 }
 
@@ -711,6 +716,53 @@ function streamResult(request, response, job, preview = false, onComplete = null
   stream.on("error", () => response.destroy());
   if (onComplete) response.once("finish", onComplete);
   stream.pipe(response);
+}
+
+let previewSharpPromise;
+
+async function loadPreviewSharp() {
+  if (!previewSharpPromise) previewSharpPromise = import("sharp").then((module) => module.default || module).catch(() => null);
+  return previewSharpPromise;
+}
+
+function isBrowserImagePreviewFormat(filename) {
+  return /\.(?:png|jpe?g|gif|webp|svg)$/i.test(String(filename || ""));
+}
+
+async function renderImagePreview(request, response, job, corsOrigin = originFor(request)) {
+  const result = rawResult(job);
+  const resultPath = resultPathFor(job);
+  if (!result || !resultPath || !fs.existsSync(resultPath)) {
+    json(response, 410, { error: "Result has expired" }, request, corsOrigin);
+    return;
+  }
+  if (isBrowserImagePreviewFormat(result.filename || resultPath)) {
+    streamResult(request, response, job, true, null, "", corsOrigin);
+    return;
+  }
+  const sharp = await loadPreviewSharp();
+  if (!sharp) {
+    json(response, 503, { error: "This image preview is unavailable because the bundled image engine is not installed." }, request, corsOrigin);
+    return;
+  }
+  try {
+    const preview = await sharp(resultPath, { animated: false }).rotate().png().toBuffer();
+    if (corsOrigin) {
+      response.setHeader("Access-Control-Allow-Origin", corsOrigin);
+      response.setHeader("Vary", "Origin");
+    }
+    response.setHeader("Content-Type", "image/png");
+    response.setHeader("Content-Disposition", "inline");
+    response.setHeader("Content-Length", String(preview.length));
+    response.setHeader("Cache-Control", "no-store");
+    if (request.method === "HEAD") {
+      response.end();
+      return;
+    }
+    response.end(preview);
+  } catch (error) {
+    json(response, 415, { error: error instanceof Error ? `This image could not be rendered for preview: ${error.message}` : "This image could not be rendered for preview." }, request, corsOrigin);
+  }
 }
 
 async function renderPdfPage(request, response, job, page) {
@@ -1127,6 +1179,7 @@ async function handle(request, response) {
     }
     if (action === "preview" && request.method === "GET") {
       if (path.extname(rawResult(job)?.filename || "").toLowerCase() === ".pdf") return renderPdfPage(request, response, job, Number(url.searchParams.get("page") || 1));
+      if (/^image-converter$|^svg-to-png$|^sign-images-pdfs$/.test(String(job.tool || ""))) return renderImagePreview(request, response, job, origin);
       return streamResult(request, response, job, true, null, "", origin);
     }
     if (!action && request.method === "DELETE") {
