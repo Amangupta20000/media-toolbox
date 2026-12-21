@@ -151,5 +151,16 @@
 .automation-flow-timeline-item.turn-from-skipped::after{--flow-turn-color:#6e6045}
 @media(max-width:680px){.automation-flow-timeline{display:grid;grid-template-columns:1fr;gap:0;overflow:visible;padding:12px 2px 6px}.automation-flow-timeline-item,.automation-flow-result-timeline .automation-flow-timeline-item{grid-column:1!important;grid-row:auto!important;min-height:62px;padding:0 3px 16px}.automation-flow-timeline-item::before{top:16px;bottom:0;left:8px;right:auto;width:4px;height:auto}.automation-flow-timeline-item.turn-down-center::after{top:16px;left:6px;width:4px;height:calc(100% + var(--flow-row-gap,20px))}.automation-flow-timeline-item strong{font-size:12px;line-height:1.25}.automation-flow-timeline-item small{font-size:9px}}
 
+/* Keep desktop flow points comfortably spaced and let the timeline scroll to
+   the outer items instead of clipping their labels or detail buttons. */
+@media(min-width:681px){.automation-flow-timeline{--flow-column-min:280px;grid-template-columns:repeat(var(--flow-columns,5),minmax(var(--flow-column-min),1fr));overflow-x:auto;overflow-y:hidden;scroll-padding-inline:24px;padding-inline:24px}.automation-flow-timeline::-webkit-scrollbar{display:block;height:8px}.automation-flow-timeline::-webkit-scrollbar-track{background:#171c19;border-radius:999px}.automation-flow-timeline::-webkit-scrollbar-thumb{background:#6e6045;border-radius:999px}.automation-flow-timeline-item{padding-inline:18px}}
+/* Desktop flow cards use four equal columns and grow vertically instead of creating a horizontal scroller. */
+@media(min-width:681px){.automation-flow-timeline{--flow-column-min:0;grid-template-columns:repeat(var(--flow-columns,4),minmax(0,1fr));overflow:visible;overflow-x:visible;overflow-y:visible;scroll-padding-inline:0;padding-inline:8px}.automation-flow-timeline-item{min-width:0;padding-inline:8px}}
+
+/* Keep a hovered detail popup above neighboring dots and connectors. */
+.automation-flow-timeline-item:has(.automation-flow-step-issue:hover,.automation-flow-step-issue:focus-visible){z-index:30}
+.automation-flow-step-issue:hover,.automation-flow-step-issue:focus-visible{z-index:40}
+.automation-flow-step-issue:hover::after,.automation-flow-step-issue:focus-visible::after{z-index:80}
+
 /* The segment into an active Android connection step is part of the active path. */
 .automation-android-device-step.running:not(:first-child)::before{background:#9ed6bd}

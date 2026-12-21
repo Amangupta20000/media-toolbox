@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export const AD_REFRESH_INTERVAL_MS = 60_000;
 export const AD_RENDER_TIMEOUT_MS = 15_000;
+export const AD_LAZY_LOAD_VIEWPORTS = 3;
 
 export function useAdLifecycle(enabled = true) {
   const slotRef = useRef(null);
@@ -41,7 +42,7 @@ export function useAdLifecycle(enabled = true) {
       if (!rect.width || !height) return;
       if (rect.top < height && rect.bottom > 0) {
         markReady();
-      } else if (rect.top <= height * 2 && rect.bottom >= 0) {
+      } else if (rect.top <= height * AD_LAZY_LOAD_VIEWPORTS && rect.bottom >= -height) {
         markReady();
       }
     };
@@ -52,7 +53,7 @@ export function useAdLifecycle(enabled = true) {
         observer = new IntersectionObserver((entries) => {
           if (!entries.some((entry) => entry.isIntersecting)) return;
           markReady();
-        }, { rootMargin: `${Math.max(1, Math.ceil(viewportHeight()))}px 0px` });
+        }, { rootMargin: `${Math.max(1, Math.ceil(viewportHeight() * AD_LAZY_LOAD_VIEWPORTS))}px 0px` });
         observer.observe(slot);
       } catch {
         // Some embedded/mobile browsers can expose IntersectionObserver but
@@ -96,7 +97,9 @@ export function useAdLifecycle(enabled = true) {
   return {
     slotRef,
     shouldRender,
-    // The lifecycle only mounts the iframe in or within one viewport of view.
+    // The lifecycle mounts the iframe up to three viewports ahead. This keeps
+    // lazy slots reliable when mobile browsers jump between sections instead
+    // of scrolling through every intermediate position.
     // Start it immediately then; native iframe lazy loading would add a second,
     // browser-dependent delay after our own lazy-load gate.
     refreshToken,

@@ -637,7 +637,7 @@
     const showRunningTimeline = automationFlowStatus === "running";
     const isCompleteStep = (status) => ["passed", "warning", "skipped"].includes(status);
     const renderFlowTimeline = (steps, label) => {
-      const columns = Math.min(5, Math.max(1, steps.length));
+      const columns = Math.min(4, Math.max(1, steps.length));
       const items = steps.map((step, stepIndex) => {
         const status = String(step.status || "pending").toLowerCase();
         const rowIndex = Math.floor(stepIndex / columns);

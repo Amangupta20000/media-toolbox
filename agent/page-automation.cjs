@@ -213,7 +213,7 @@ const PDF_EDITOR_FLOW_DEFINITIONS = Object.freeze([
   {
     id: "pdf-editor-history-preview",
     label: "History preview and actions",
-    description: "Save a temporary PDF, inspect its History preview, and verify the available history actions.",
+    description: "Save a temporary PDF, search and filter History, inspect its preview, and verify each available file action.",
     journey: "history-preview",
     modes: ["local-connected"],
     steps: [
@@ -221,9 +221,7 @@ const PDF_EDITOR_FLOW_DEFINITIONS = Object.freeze([
       { id: "start-blank-page", name: "Start with a blank page", localOnly: true },
       { id: "save-history", name: "Save to Local agent history", localOnly: true },
       { id: "open-history", name: "Open History", localOnly: true },
-      { id: "view-history-preview", name: "View the saved PDF preview", localOnly: true },
-      { id: "verify-history-preview", name: "Verify the PDF preview", localOnly: true },
-      { id: "check-history-actions", name: "Check History actions", localOnly: true },
+      ...historyActionSteps(),
     ],
   },
   {
@@ -304,6 +302,39 @@ function imageConverterMatrixSteps() {
   })));
 }
 
+function imageConverterHistoryPreviewSteps() {
+  return IMAGE_CONVERTER_FORMATS.map((output) => ({
+    id: `history-preview-${output.value}`,
+    name: `Convert PNG to ${output.label} and verify preview`,
+    outputFormat: output.value,
+    localOnly: true,
+  }));
+}
+
+function historyActionSteps() {
+  return [
+    { id: "check-open-results-folder", name: "Check Open Results folder", localOnly: true },
+    { id: "check-refresh-history", name: "Check Refresh History", localOnly: true },
+    { id: "search-history", name: "Search History", localOnly: true },
+    { id: "filter-history-status", name: "Filter History by status", localOnly: true },
+    { id: "filter-history-size", name: "Filter History by file size", localOnly: true },
+    { id: "sort-history", name: "Sort History", localOnly: true },
+    { id: "view-history-preview", name: "View the saved preview", localOnly: true },
+    { id: "verify-history-preview", name: "Verify the saved preview", localOnly: true },
+    { id: "check-delete-file", name: "Check Delete file action", localOnly: true },
+    { id: "check-download-file", name: "Check Download file action", localOnly: true },
+    { id: "check-edit-file", name: "Check Edit file action", localOnly: true },
+  ];
+}
+
+function imageBatchVerificationSteps() {
+  return [1, 2, 3].map((number) => ({
+    id: `verify-result-${number}`,
+    name: `Verify downloadable result ${number}`,
+    browser: true,
+  }));
+}
+
 const IMAGE_CONVERTER_FLOW_DEFINITIONS = Object.freeze([
   {
     id: "image-converter-smoke",
@@ -337,7 +368,7 @@ const IMAGE_CONVERTER_FLOW_DEFINITIONS = Object.freeze([
       { id: "upload-batch", name: "Upload the image batch", browser: true },
       { id: "configure-shared-settings", name: "Apply shared conversion and size settings", browser: true },
       { id: "convert-batch", name: "Convert the image batch", browser: true },
-      { id: "verify-batch", name: "Verify every generated image", browser: true },
+      ...imageBatchVerificationSteps(),
     ],
   },
   {
@@ -351,13 +382,13 @@ const IMAGE_CONVERTER_FLOW_DEFINITIONS = Object.freeze([
       { id: "upload-batch", name: "Upload the image batch", browser: true },
       { id: "configure-per-image", name: "Configure each image separately", browser: true },
       { id: "convert-batch", name: "Convert the image batch", browser: true },
-      { id: "verify-batch", name: "Verify each selected output", browser: true },
+      ...imageBatchVerificationSteps(),
     ],
   },
   {
     id: "image-converter-format-matrix",
     label: "Image format matrix",
-    description: "Exercise every supported input/output format combination with explicit capability skips.",
+    description: "Exercise every supported input/output format combination, verify each file, and report visible preview limitations.",
     journey: "format-matrix",
     modes: PAGE_FLOW_MODES,
     steps: [
@@ -383,18 +414,15 @@ const IMAGE_CONVERTER_FLOW_DEFINITIONS = Object.freeze([
   {
     id: "image-converter-history-preview",
     label: "History preview and actions",
-    description: "Save a conversion to Local agent history, preview it, and verify the available actions.",
+    description: "Save every supported image output, search and filter History, verify each preview, and check each file action.",
     journey: "history-preview",
     modes: ["local-connected"],
     steps: [
       { id: "open-converter", name: "Open image converter", localOnly: true },
       { id: "upload-image", name: "Upload the image fixture", localOnly: true },
-      { id: "choose-output", name: "Choose PNG output", localOnly: true },
-      { id: "convert-image", name: "Convert the image", localOnly: true },
+      ...imageConverterHistoryPreviewSteps(),
       { id: "open-history", name: "Open History", localOnly: true },
-      { id: "view-history-preview", name: "View the saved image preview", localOnly: true },
-      { id: "verify-history-preview", name: "Verify the image preview", localOnly: true },
-      { id: "check-history-actions", name: "Check History actions", localOnly: true },
+      ...historyActionSteps(),
     ],
   },
 ]);
@@ -471,6 +499,11 @@ function sameOriginResource(resourceUrl, pageUrl) {
   } catch {
     return false;
   }
+}
+
+function isElectronAutomationSecurityWarning(warning) {
+  return String(warning?.sourceId || "") === "node:electron/js2c/sandbox_bundle"
+    && /Electron Security Warning \(Insecure Content-Security-Policy\)/i.test(String(warning?.message || ""));
 }
 
 function filterNonBlockingResourceWarnings(resourceErrors, { pageIsUsable = false, pageUrl = "", fontsReady = false, pdfWorkerReady = false, ignoreLocalAgentDiscovery = false } = {}) {
@@ -684,7 +717,7 @@ function isLoopbackHost(value) {
 function isLocalAgentDiscoveryUrl(value) {
   try {
     const parsed = new URL(String(value || ""));
-    return isLoopbackHost(parsed.hostname) && /^\/v1\/(?:health|session|capabilities)$/.test(parsed.pathname);
+    return isLoopbackHost(parsed.hostname) && /^\/v1\/(?:health|session|capabilities|history)$/.test(parsed.pathname);
   } catch {
     return false;
   }
@@ -1921,16 +1954,18 @@ class PageAutomationRunner {
     return result;
   }
 
-  async waitForImageConverterResults(expectedFormats, inputFormats = []) {
+  async waitForImageConverterResults(expectedFormats, inputFormats = [], { allowPreviewErrors = false, resultIndex = null, timeoutMs = 15000 } = {}) {
     const expected = (Array.isArray(expectedFormats) ? expectedFormats : [expectedFormats]).map(String);
     const inputs = (Array.isArray(inputFormats) ? inputFormats : [inputFormats]).map(String);
+    const requestedIndex = Number.isInteger(resultIndex) ? resultIndex : null;
     const result = await this.waitForAutomationCondition(`async(args)=>{
       const expected=args.expected||[];
       const inputs=args.inputs||[];
+      const requestedIndex=Number.isInteger(args.resultIndex)?args.resultIndex:null;
       const rows=[...document.querySelectorAll(".batch-job-row")];
-      const failed=rows.filter((row)=>row.classList.contains("failed"));
+      const failed=rows.map((row,index)=>({row,index})).filter(({row,index})=>row.classList.contains("failed")&&(requestedIndex===null||index===requestedIndex));
       if(failed.length){
-        const details=failed.map((row,index)=>{
+        const details=failed.map(({row,index})=>{
           const imageNumber=String(row.querySelector(".batch-job-row-status span")?.textContent||index+1).trim();
           const message=String(row.querySelector(".batch-job-row-copy span")?.textContent||"Conversion failed.").replace(/\\s+/g," ").trim();
           return "Image "+imageNumber+": "+message;
@@ -1945,21 +1980,99 @@ class PageAutomationRunner {
         const message=String(failedCard.querySelector(".job-message")?.textContent||"The image conversion failed.").replace(/\\s+/g," ").trim();
         return {ok:true,terminalError:message};
       }
-      const links=rows.length
-        ? rows.map((row)=>row.querySelector('a[download][href]')).filter(Boolean)
-        : [...document.querySelectorAll('.job-card.success a[download][href]')];
-      if(links.length<expected.length)return {ok:false,message:"The image conversion results are still processing.",resultCount:links.length};
+      const rowLinks=rows.map((row)=>row.querySelector('a[download][href]'));
+      const links=rows.length ? rowLinks.filter(Boolean) : [...document.querySelectorAll('.job-card.success a[download][href]')];
+      const requiredCount=requestedIndex===null?expected.length:requestedIndex+1;
+      if((requestedIndex===null&&links.length<requiredCount)||(requestedIndex!==null&&(rows.length? !rowLinks[requestedIndex] : !links[requestedIndex])))return {ok:false,message:"The image conversion result is still processing.",resultCount:links.length};
       const results=[];
       const readBytes=async(link)=>{try{const response=await fetch(link.href,{cache:"no-store"});if(!response.ok)return {ok:false,message:"The generated image returned HTTP "+response.status+"."};const bytes=new Uint8Array(await response.arrayBuffer());return {ok:true,bytes,contentType:response.headers.get("content-type")||""};}catch(error){return {ok:false,message:"The generated image could not be read: "+(error?.message||"unknown error")+"."};}};
       const magic=(format,bytes)=>{const head=[...bytes.slice(0,12)];if(format==="jpeg")return head[0]===255&&head[1]===216&&head[2]===255;if(format==="png")return head.slice(0,8).join(",")==="137,80,78,71,13,10,26,10";if(format==="gif")return String.fromCharCode(...head.slice(0,3))==="GIF";if(format==="bmp")return String.fromCharCode(...head.slice(0,2))==="BM";if(format==="tiff")return (head[0]===73&&head[1]===73&&head[2]===42&&head[3]===0)||(head[0]===77&&head[1]===77&&head[2]===0&&head[3]===42);if(format==="heic")return String.fromCharCode(...head.slice(4,8))==="ftyp";return true;};
-      for(let index=0;index<expected.length;index+=1){const desired=expected[index]==="original"?(inputs[index]||"png"):expected[index];const read=await readBytes(links[index]);if(!read.ok)return {ok:false,message:read.message,resultCount:links.length};if(!magic(desired,read.bytes))return {ok:true,terminalError:"Generated image "+(index+1)+" did not have a valid "+desired+" file signature.",resultCount:links.length};results.push({format:desired,filename:String(links[index].getAttribute("download")||links[index].closest(".batch-job-row")?.querySelector(".batch-job-row-copy strong")?.textContent||"").trim(),bytes:read.bytes.length,contentType:read.contentType});}
-      return {ok:true,resultCount:results.length,results};
-    }`, { expected, inputs }, 120000);
+      const indexes=requestedIndex===null?expected.map((_,index)=>index):[requestedIndex];
+      for(const index of indexes){const position=requestedIndex===null?index:0;const desired=expected[position]==="original"?(inputs[position]||"png"):expected[position];const link=rows.length?rowLinks[index]:links[index];const read=await readBytes(link);if(!read.ok)return {ok:false,message:read.message,resultCount:links.length};if(!magic(desired,read.bytes))return {ok:true,terminalError:"Generated image "+(index+1)+" did not have a valid "+desired+" file signature.",resultCount:links.length};results.push({format:desired,filename:String(link.getAttribute("download")||link.closest(".batch-job-row")?.querySelector(".batch-job-row-copy strong")?.textContent||"").trim(),bytes:read.bytes.length,contentType:read.contentType});}
+      // BatchJobStatusCard intentionally exposes one downloadable result row
+      // per image, but does not render ResultImagePreview for each row. The
+      // separate batch dots therefore verify the link, response, and file
+      // signature only. Preview checks remain enabled for single-result and
+      // format/history flows that actually render preview cards.
+      if(requestedIndex!==null)return {ok:true,resultCount:links.length,results,preview:[],downloadVerified:true};
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const previewCards=[...document.querySelectorAll(".result-image-preview")].filter(visible);
+      if(previewCards.length<(requestedIndex===null?expected.length:requestedIndex+1))return {ok:false,message:"The generated image preview is still rendering.",resultCount:results.length};
+      const preview=[];
+      const previewErrors=[];
+      for(const index of indexes){
+        const position=requestedIndex===null?index:0;
+        const card=previewCards[index];
+        const warning=[...card.querySelectorAll(".preview-unavailable, .history-preview-error")].find(visible);
+        if(warning){
+          const message=String(warning.textContent||"The converted image could not be previewed in this browser.").replace(/\\s+/g," ").trim();
+          preview.push({status:"unavailable",message});
+          previewErrors.push({category:"preview",message:"Image "+(index+1)+" ("+results[position].format+") preview error: "+message});
+          continue;
+        }
+        const image=card.querySelector("img");
+        if(!image||!visible(image)||!image.complete)return {ok:false,message:"The generated image preview is still loading.",resultCount:results.length};
+        if(!image.naturalWidth)return {ok:false,message:"The generated image preview could not be rendered.",resultCount:results.length};
+        preview.push({status:"rendered",width:image.naturalWidth,height:image.naturalHeight});
+      }
+      if(previewErrors.length)return {ok:true,message:previewErrors.map((entry)=>entry.message).join(" "),errors:previewErrors,previewErrors,resultCount:results.length,results,preview};
+      return {ok:true,resultCount:results.length,results,preview};
+    }`, { expected, inputs, resultIndex: requestedIndex }, Math.max(1000, Math.min(15000, Number(timeoutMs) || 15000)));
     if (result?.terminalError) throw new Error(result.terminalError);
+    if (result?.previewErrors?.length && !allowPreviewErrors) throw new Error(result.message || result.previewErrors.map((entry) => entry.message).join(" "));
     if (!result?.ok) {
+      if (allowPreviewErrors && result?.previewErrors?.length) return result;
       throw new Error(result?.last?.message || result?.message || "The generated image results could not be verified.");
     }
     return result;
+  }
+
+  async verifyImageConverterResultWithRetry(expectedFormat, inputFormat, resultIndex) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        const result = await this.waitForImageConverterResults([expectedFormat], [inputFormat], { resultIndex, timeoutMs: 10000 });
+        if (!result?.ok) throw new Error(result?.message || `Downloadable image result ${resultIndex + 1} was not ready.`);
+        return { ...result, verificationAttempt: attempt, resultIndex };
+      } catch (error) {
+        lastError = error;
+        if (attempt < 2) await sleep(150);
+      }
+    }
+    throw lastError || new Error(`Downloadable image result ${resultIndex + 1} could not be verified.`);
+  }
+
+  async verifyImageConverterHistoryPreview(filename) {
+    const expectedFilename = String(filename || "").trim().toLocaleLowerCase();
+    if (!expectedFilename) throw new Error("The generated image filename was unavailable while checking History preview.");
+    await this.clickAutomationControl({ text: "History", selector: '[role="tab"], button', exact: true });
+    await this.waitForAutomationCondition(`async()=>({ok:Boolean(document.querySelector(".history-panel"))})`, {}, 5000);
+    await this.executeAutomationBrowserScript(`(()=>{const refresh=[...document.querySelectorAll("button")].find((node)=>/^refresh$/i.test((node.textContent||"").trim())&&!node.disabled);if(refresh)refresh.click();return {ok:true};})()`).catch(() => undefined);
+    const history = await this.waitForAutomationCondition(`async(args)=>{
+      const matches=(candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===args.filename||actual.startsWith(args.filename.replace(/\.[^.]+$/, ""));};
+      const item=[...document.querySelectorAll("article.history-item")].find(matches);
+      const button=item?.querySelector("button.history-preview-button");
+      if(!button)return {ok:false,message:"The generated image result is not visible in History while checking its preview."};
+      button.click();return {ok:true};
+    }`, { filename: expectedFilename }, 15000);
+    if (!history?.ok) throw new Error(history?.last?.message || history?.message || "The generated image History preview could not be opened.");
+    const preview = await this.waitForAutomationCondition(`async(args)=>{
+      const dialog=document.querySelector(".history-preview-dialog");
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const warning=[...(dialog?.querySelectorAll(".preview-unavailable, .history-preview-error")||[])].find(visible);
+      if(warning){
+        const message=String(warning.textContent||"The saved image cannot be previewed in this browser, but it can still be downloaded.").replace(/\s+/g," ").trim();
+        return {ok:true,status:"unavailable",message};
+      }
+      const image=dialog?.querySelector("img.history-preview-image");
+      if(!dialog||!visible(dialog)||!image||!visible(image)||!image.complete)return {ok:false,message:"The saved image History preview is still loading."};
+      if(!image.naturalWidth)return {ok:false,message:"The saved image History preview could not be rendered."};
+      return {ok:true,status:"rendered",width:image.naturalWidth,height:image.naturalHeight};
+    }`, {}, 15000);
+    await this.executeAutomationBrowserScript(`(()=>{const close=document.querySelector("button.history-preview-close");if(close&&!close.disabled)close.click();return {ok:true};})()`).catch(() => undefined);
+    if (!preview?.ok) throw new Error(preview?.last?.message || preview?.message || "The saved image History preview could not be verified.");
+    if (preview.status === "unavailable") throw new Error("Saved image preview error for " + expectedFilename + ": " + preview.message);
+    return { previewStatus: preview.status, previewWidth: preview.width, previewHeight: preview.height };
   }
 
   async cleanupImageConverterHistory(filename) {
@@ -2017,6 +2130,37 @@ class PageAutomationRunner {
     throw new Error("The automation image history cleanup exceeded its safety limit.");
   }
 
+  async runImageConverterHistoryFormat(target, page, mode, outputFormat, historySourceFilename, signal) {
+    const output = IMAGE_CONVERTER_FORMATS.find((format) => format.value === outputFormat);
+    if (!output) throw new Error(`Unsupported image history preview format ${outputFormat}.`);
+    const formatLabel = output.label || output.value;
+    await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
+    await this.selectProcessingMode(mode, { waitForAvailability: true });
+    const prefix = `${historySourceFilename.replace(/\.png$/i, "")}-${output.value}`;
+    await this.injectImageConverterFiles("png", { filenamePrefix: prefix });
+    await this.selectImageConverterOutput(output.value);
+    if (output.value === "jpeg") await this.confirmImageConverterJpegTransparency();
+    await this.clickAutomationControl({ text: "Convert image", exact: true });
+    const completed = await this.waitForImageConverterResults([output.value], ["png"], { allowPreviewErrors: true });
+    const actualFilename = completed.results?.[0]?.filename;
+    const errors = (completed.previewErrors || []).map((entry) => ({ ...entry, message: `${formatLabel}: ${entry.message}` }));
+    const formatResult = {
+      format: output.value,
+      filename: actualFilename,
+      preview: completed.preview?.[0],
+      bytes: completed.results?.[0]?.bytes,
+      contentType: completed.results?.[0]?.contentType,
+    };
+    if (actualFilename) {
+      try {
+        formatResult.historyPreview = await this.verifyImageConverterHistoryPreview(actualFilename);
+      } catch (error) {
+        errors.push({ category: "preview", message: `${formatLabel} (${actualFilename}): ${sanitize(error.message || "The saved image preview could not be verified.")}` });
+      }
+    }
+    return { conversionStarted: true, ...formatResult, errors };
+  }
+
   async runImageConverterJourney(target, page, definition, mode, preflight, signal, flow, onStep, modeState = {}) {
     const started = Date.now();
     const result = flow;
@@ -2031,8 +2175,9 @@ class PageAutomationRunner {
     };
     if (!definition.modes.includes(mode)) { await failRemaining(`Skipped because ${definition.label} does not support ${mode}.`); result.status = "skipped"; result.durationMs = Date.now() - started; return result; }
     const historySourceFilename = `automation-${definition.id}-${target.id}-${Date.now()}.png`;
-    let historyOutputFilename = historySourceFilename.replace(/\.png$/i, "_converted.png");
+    let historyOutputFilename = definition.journey === "history-preview" ? "" : historySourceFilename.replace(/\.png$/i, "_converted.png");
     let historyCleanupNeeded = false;
+    const historyPreviewFormatsChecked = new Set();
     try {
       for (const definitionStep of definition.steps || []) {
         if (signal.aborted) throw new Error("Automation cancelled.");
@@ -2065,7 +2210,10 @@ class PageAutomationRunner {
             ok = await runStep(definitionStep, async () => { const values = mode === "local-connected" ? ["jpeg", "png", "gif"] : ["jpeg", "png", "png"]; const uploaded = await this.injectImageConverterFiles(values); return { files: uploaded.names, count: uploaded.count, inputFormats: values }; });
             break;
           case "choose-output":
-            ok = await runStep(definitionStep, async () => this.selectImageConverterOutput("png"));
+            ok = await runStep(definitionStep, async () => {
+              const selected = await this.selectImageConverterOutput("png");
+              return { ...selected, formatsChecked: IMAGE_CONVERTER_FORMATS.map((format) => format.value) };
+            });
             break;
           case "configure-shared-settings":
             ok = await runStep(definitionStep, async () => { await this.selectImageConverterOutput("png", 0); await this.enableSharedImageSetting("Conversion"); await this.enableSharedImageSetting("Size"); await this.setImageConverterTarget("2"); return this.inspectImageConverter(); });
@@ -2086,20 +2234,21 @@ class PageAutomationRunner {
               // retained result and then report a verification/flow failure.
               if (mode === "local-connected") historyCleanupNeeded = true;
               await this.clickAutomationControl({ text: "Convert image", exact: true });
-              if (definition.journey === "history-preview") {
-                const completed = await this.waitForImageConverterResults(["png"], ["png"]);
-                const actualFilename = completed.results?.[0]?.filename;
-                if (actualFilename) historyOutputFilename = actualFilename;
-                return { conversionStarted: true, ...completed };
-              }
               return { conversionStarted: true };
             });
             break;
           case "verify-result":
             ok = await runStep(definitionStep, async () => this.waitForImageConverterResults(["png"], ["png"]));
             break;
-          case "verify-batch":
-            ok = await runStep(definitionStep, async () => { const inputs = mode === "local-connected" ? ["jpeg", "png", "gif"] : ["jpeg", "png", "png"]; const formats = definition.journey === "batch-per-image" ? ["jpeg", "png", "original"] : ["png", "png", "png"]; return this.waitForImageConverterResults(formats, inputs); });
+          case "verify-result-1":
+          case "verify-result-2":
+          case "verify-result-3":
+            ok = await runStep(definitionStep, async () => {
+              const index = Number(definitionStep.id.slice("verify-result-".length)) - 1;
+              const inputs = mode === "local-connected" ? ["jpeg", "png", "gif"] : ["jpeg", "png", "png"];
+              const formats = definition.journey === "batch-per-image" ? ["jpeg", "png", "original"] : ["png", "png", "png"];
+              return this.verifyImageConverterResultWithRetry(formats[index], inputs[index], index);
+            });
             break;
           case "verify-target":
             ok = await runStep(definitionStep, async () => { const verified = await this.waitForImageConverterResults(["jpeg"], ["png"]); return { ...verified, targetRequestedKb: 2, state: await this.inspectImageConverter() }; });
@@ -2122,6 +2271,24 @@ class PageAutomationRunner {
               return history;
             });
             break;
+          case "check-open-results-folder":
+            ok = await runStep(definitionStep, async () => this.verifyHistoryHeaderControl(historyOutputFilename, "open-results-folder"));
+            break;
+          case "check-refresh-history":
+            ok = await runStep(definitionStep, async () => this.verifyHistoryHeaderControl(historyOutputFilename, "refresh"));
+            break;
+          case "search-history":
+            ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyOutputFilename, "search", historyOutputFilename));
+            break;
+          case "filter-history-status":
+            ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyOutputFilename, "status", "completed"));
+            break;
+          case "filter-history-size":
+            ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyOutputFilename, "size", "small"));
+            break;
+          case "sort-history":
+            ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyOutputFilename, "sort", "name"));
+            break;
           case "view-history-preview":
             ok = await runStep(definitionStep, async () => {
               const preview = await this.waitForAutomationCondition(`async(args)=>{
@@ -2140,7 +2307,7 @@ class PageAutomationRunner {
               const preview = await this.waitForAutomationCondition(`async()=>{
                 const dialog=document.querySelector(".history-preview-dialog");
                 const image=dialog?.querySelector("img.history-preview-image");
-                const error=dialog?.querySelector(".preview-unavailable");
+                const error=dialog?.querySelector(".preview-unavailable, .history-preview-error");
                 const style=(node)=>node&&getComputedStyle(node).display!=="none"&&getComputedStyle(node).visibility!=="hidden"&&node.getBoundingClientRect().width>0&&node.getBoundingClientRect().height>0;
                 if(error&&style(error))return {ok:false,message:String(error.textContent||"The saved image preview reported an error.").trim()};
                 if(!dialog||!style(dialog)||!image||!style(image)||!image.complete||!image.naturalWidth)return {ok:false,message:"The saved image preview is blank or has not finished loading."};
@@ -2150,32 +2317,75 @@ class PageAutomationRunner {
               return preview;
             });
             break;
-          case "check-history-actions":
-            ok = await runStep(definitionStep, async () => {
-              const actions = await this.waitForAutomationCondition(`async(args)=>{
-                const matches=(candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===args.filename||actual.startsWith(args.filename.replace(/\.[^.]+$/,""));};
-                const item=[...document.querySelectorAll("article.history-item")].find(matches);
-                const dialog=document.querySelector(".history-preview-dialog");
-                const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
-                const enabled=(node)=>Boolean(node&&visible(node)&&!node.disabled&&node.getAttribute("aria-disabled")!=="true");
-                const labels={openResultsFolder:[...document.querySelectorAll("button")].some((node)=>/open results folder/i.test(node.textContent||"")&&enabled(node)),refresh:[...document.querySelectorAll("button")].some((node)=>/^refresh$/i.test((node.textContent||"").trim())&&enabled(node)),preview:enabled(item?.querySelector("button.history-preview-button")),download:enabled(item?.querySelector('a[download]')),edit:enabled(item?.querySelector("button.history-edit-button")),delete:enabled(item?.querySelector("button.history-delete-button")),modalDelete:enabled(dialog?.querySelector("button.history-modal-delete")),modalDownload:enabled(dialog?.querySelector('a[download]')),modalEdit:[...(dialog?.querySelectorAll("button")||[])].some((node)=>/^edit file$/i.test((node.textContent||"").trim())&&enabled(node))};
-                if(!item||!visible(item))return {ok:false,message:"The saved image History item is not visible while checking its actions."};
-                const missing=Object.entries(labels).filter(([,present])=>!present).map(([name])=>name);
-                return missing.length?{ok:false,message:"Image History actions are missing or disabled: "+missing.join(", ")+".",actions:labels}:{ok:true,actions:labels};
-              }`, { filename: historyOutputFilename.toLocaleLowerCase() }, 15000);
-              if (!actions.ok) throw new Error(actions.last?.message || actions.message || "The image History actions could not be verified.");
-              return actions;
-            });
+          case "check-delete-file":
+            ok = await runStep(definitionStep, async () => this.verifyHistoryFileAction(historyOutputFilename, "delete"));
+            break;
+          case "check-download-file":
+            ok = await runStep(definitionStep, async () => this.verifyHistoryFileAction(historyOutputFilename, "download"));
+            break;
+          case "check-edit-file":
+            ok = await runStep(definitionStep, async () => this.verifyHistoryFileAction(historyOutputFilename, "edit"));
             break;
           case "convert-jpeg-png":
-            ok = await runStep(definitionStep, async () => { await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true }); await this.selectProcessingMode(mode, { waitForAvailability: true }); await this.injectImageConverterFiles(definitionStep.inputFormat); await this.selectImageConverterOutput(definitionStep.outputFormat); await this.clickAutomationControl({ text: "Convert image", exact: true }); return this.waitForImageConverterResults([definitionStep.outputFormat], [definitionStep.inputFormat]); });
+            ok = await runStep(definitionStep, async () => {
+              await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
+              await this.selectProcessingMode(mode, { waitForAvailability: true });
+              await this.injectImageConverterFiles(definitionStep.inputFormat);
+              await this.selectImageConverterOutput(definitionStep.outputFormat);
+              await this.clickAutomationControl({ text: "Convert image", exact: true });
+              const completed = await this.waitForImageConverterResults([definitionStep.outputFormat], [definitionStep.inputFormat]);
+              if (definition.journey === "format-matrix" && mode === "local-connected") {
+                const filename = completed.results?.[0]?.filename;
+                const previewKey = String(filename || "").match(/\.([a-z0-9]+)$/i)?.[1]?.toLocaleLowerCase() || definitionStep.outputFormat;
+                if (!historyPreviewFormatsChecked.has(previewKey)) {
+                  const historyPreview = await this.verifyImageConverterHistoryPreview(filename);
+                  historyPreviewFormatsChecked.add(previewKey);
+                  return { ...completed, ...historyPreview };
+                }
+              }
+              return completed;
+            });
             break;
           default:
-            if (definitionStep.inputFormat && definitionStep.outputFormat) {
-              ok = await runStep(definitionStep, async () => { await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true }); await this.selectProcessingMode(mode, { waitForAvailability: true }); await this.injectImageConverterFiles(definitionStep.inputFormat); await this.selectImageConverterOutput(definitionStep.outputFormat); if (definitionStep.outputFormat === "jpeg") await this.confirmImageConverterJpegTransparency(); await this.clickAutomationControl({ text: "Convert image", exact: true }); const input = definitionStep.inputFormat === "heif" ? "heic" : definitionStep.inputFormat; return this.waitForImageConverterResults([definitionStep.outputFormat], [input]); });
+            if (definition.journey === "history-preview" && definitionStep.outputFormat) {
+              ok = await runStep(definitionStep, async () => {
+                if (mode === "local-connected") historyCleanupNeeded = true;
+                const completed = await this.runImageConverterHistoryFormat(target, page, mode, definitionStep.outputFormat, historySourceFilename, signal);
+                const actualFilename = completed.filename;
+                if (actualFilename && (!historyOutputFilename || definitionStep.outputFormat === "png")) historyOutputFilename = actualFilename;
+                return completed;
+              });
+            } else if (definitionStep.inputFormat && definitionStep.outputFormat) {
+              ok = await runStep(definitionStep, async () => {
+                await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
+                await this.selectProcessingMode(mode, { waitForAvailability: true });
+                await this.injectImageConverterFiles(definitionStep.inputFormat);
+                await this.selectImageConverterOutput(definitionStep.outputFormat);
+                if (definitionStep.outputFormat === "jpeg") await this.confirmImageConverterJpegTransparency();
+                await this.clickAutomationControl({ text: "Convert image", exact: true });
+                const input = definitionStep.inputFormat === "heif" ? "heic" : definitionStep.inputFormat;
+                const completed = await this.waitForImageConverterResults([definitionStep.outputFormat], [input]);
+                if (definition.journey === "format-matrix" && mode === "local-connected") {
+                  const filename = completed.results?.[0]?.filename;
+                  const previewKey = String(filename || "").match(/\.([a-z0-9]+)$/i)?.[1]?.toLocaleLowerCase() || definitionStep.outputFormat;
+                  if (!historyPreviewFormatsChecked.has(previewKey)) {
+                    const historyPreview = await this.verifyImageConverterHistoryPreview(filename);
+                    historyPreviewFormatsChecked.add(previewKey);
+                    return { ...completed, ...historyPreview };
+                  }
+                }
+                return completed;
+              });
             } else await skip(definitionStep, "Skipped because this flow step has no browser implementation.");
         }
-        if (!ok) { await failRemaining("Skipped because a previous flow step failed."); break; }
+        if (!ok) {
+          const continueFormatMatrix = definition.journey === "format-matrix" && definitionStep.inputFormat && definitionStep.outputFormat;
+          const continueHistoryPreviewFormats = definition.journey === "history-preview" && definitionStep.outputFormat;
+          const continueBatchVerification = ["batch-shared", "batch-per-image"].includes(definition.journey) && /^verify-result-[123]$/.test(definitionStep.id);
+          if (continueFormatMatrix || continueHistoryPreviewFormats || continueBatchVerification) continue;
+          await failRemaining("Skipped because a previous flow step failed.");
+          break;
+        }
         if (definitionStep.id === "open-history") {
           // History is intentionally opened only after the retained result has
           // completed; the preview flow verifies the real rendered image.
@@ -2276,10 +2486,13 @@ class PageAutomationRunner {
       const loaded = await runStep(loadStep, async () => {
         const state = await this.waitForAutomationCondition(`async()=>{
           const wait=(duration)=>new Promise((resolve)=>setTimeout(resolve,duration));
-          const height=Math.max(document.body?.scrollHeight||0,document.documentElement?.scrollHeight||0);
-          const positions=[0,Math.round(height*.45),Math.max(0,height-window.innerHeight),0];
-          for(const top of positions){window.scrollTo({top,behavior:"auto"});await wait(180);}
           const slots=[...document.querySelectorAll('aside[aria-label="Advertisement"][data-ad-type]')];
+          // Target each slot directly. A large jump from the top can skip a
+          // lazy-loading window, leaving an earlier slot idle while a later
+          // slot has already loaded.
+          for(const slot of slots){slot.scrollIntoView({block:"center",behavior:"auto"});await wait(300);}
+          window.scrollTo({top:0,behavior:"auto"});
+          await wait(180);
           return slots.length?{ok:true,slotCount:slots.length}:{ok:false,message:"The page did not expose an advertisement slot."};
         }`, {}, 15000);
         if (!state.ok) throw new Error(state.last?.message || "The page did not expose an advertisement slot.");
@@ -2318,6 +2531,66 @@ class PageAutomationRunner {
           ? "warning"
           : "passed";
     result.durationMs = Date.now() - started;
+    return result;
+  }
+
+  async verifyHistoryHeaderControl(filename, control) {
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const expected=String(args.filename||"").toLocaleLowerCase();
+      const stem=expected.replace(/\\.[^.]+$/," ").trim();
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const enabled=(node)=>Boolean(node&&visible(node)&&!node.disabled&&node.getAttribute("aria-disabled")!=="true");
+      const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===expected||actual.startsWith(stem);});
+      const buttons=[...document.querySelectorAll("button")];
+      const node=args.control==="open-results-folder"?buttons.find((candidate)=>/open results folder/i.test(candidate.textContent||"")):buttons.find((candidate)=>/^refresh$/i.test((candidate.textContent||"").trim()));
+      if(!item||!visible(item))return {ok:false,message:"The saved History item is not visible while checking its header controls."};
+      if(!enabled(node))return {ok:false,message:"The History "+args.control+" control is missing or disabled."};
+      return {ok:true,control:args.control};
+    }`, { filename, control }, 10000);
+    if (!result.ok) throw new Error(result.last?.message || result.message || `The History ${control} control could not be verified.`);
+    return result;
+  }
+
+  async applyHistoryFilter(filename, filter, value) {
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const expected=String(args.filename||"").toLocaleLowerCase();
+      const stem=expected.replace(/\\.[^.]+$/," ").trim();
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===expected||actual.startsWith(stem);});
+      const input=document.querySelector('.history-filters input[type="search"]');
+      const selects=[...document.querySelectorAll(".history-filters select")];
+      const control=args.filter==="search"?input:selects[{status:0,size:1,sort:2}[args.filter]];
+      if(!control)return {ok:false,message:"The History "+args.filter+" control was not rendered."};
+      if(String(control.value||"")!==String(args.value||"")){
+        const prototype=control instanceof HTMLInputElement?HTMLInputElement.prototype:HTMLSelectElement.prototype;
+        const setter=Object.getOwnPropertyDescriptor(prototype,"value")?.set;
+        if(setter)setter.call(control,args.value);else control.value=args.value;
+        control.dispatchEvent(new Event("input",{bubbles:true}));
+        control.dispatchEvent(new Event("change",{bubbles:true}));
+        return {ok:false,message:"The History "+args.filter+" filter is still applying."};
+      }
+      if(!item||!visible(item))return {ok:false,message:"The saved History item disappeared after applying the "+args.filter+" filter."};
+      return {ok:true,filter:args.filter,value:control.value,historyItemVisible:true};
+    }`, { filename, filter, value }, 10000);
+    if (!result.ok) throw new Error(result.last?.message || result.message || `The History ${filter} filter could not be verified.`);
+    return result;
+  }
+
+  async verifyHistoryFileAction(filename, action) {
+    const result = await this.waitForAutomationCondition(`async(args)=>{
+      const expected=String(args.filename||"").toLocaleLowerCase();
+      const stem=expected.replace(/\\.[^.]+$/," ").trim();
+      const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
+      const enabled=(node)=>Boolean(node&&visible(node)&&!node.disabled&&node.getAttribute("aria-disabled")!=="true");
+      const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>{const actual=String(candidate.querySelector(".history-item-copy strong")?.textContent||"").trim().toLocaleLowerCase();return actual===expected||actual.startsWith(stem);});
+      const dialog=document.querySelector(".history-preview-dialog");
+      const row={delete:item?.querySelector("button.history-delete-button"),download:item?.querySelector('a[download]'),edit:item?.querySelector("button.history-edit-button")}[args.action];
+      const modal={delete:dialog?.querySelector("button.history-modal-delete"),download:dialog?.querySelector('a[download]'),edit:[...(dialog?.querySelectorAll("button")||[])].find((node)=>/^edit file$/i.test((node.textContent||"").trim()))}[args.action];
+      if(!item||!visible(item))return {ok:false,message:"The saved History item is not visible while checking its file actions."};
+      if(!enabled(row)||!enabled(modal))return {ok:false,message:"The "+args.action+" file action is missing or disabled in History."};
+      return {ok:true,action:args.action,rowEnabled:true,modalEnabled:true};
+    }`, { filename, action }, 10000);
+    if (!result.ok) throw new Error(result.last?.message || result.message || `The ${action} file action could not be verified.`);
     return result;
   }
 
@@ -2698,6 +2971,24 @@ class PageAutomationRunner {
             return history;
           });
           break;
+        case "check-open-results-folder":
+          ok = await runStep(definitionStep, async () => this.verifyHistoryHeaderControl(historyFilename, "open-results-folder"));
+          break;
+        case "check-refresh-history":
+          ok = await runStep(definitionStep, async () => this.verifyHistoryHeaderControl(historyFilename, "refresh"));
+          break;
+        case "search-history":
+          ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyFilename, "search", historyFilename));
+          break;
+        case "filter-history-status":
+          ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyFilename, "status", "saved"));
+          break;
+        case "filter-history-size":
+          ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyFilename, "size", "small"));
+          break;
+        case "sort-history":
+          ok = await runStep(definitionStep, async () => this.applyHistoryFilter(historyFilename, "sort", "name"));
+          break;
         case "view-history-preview":
           ok = await runStep(definitionStep, async () => {
             const preview = await this.waitForAutomationCondition(`async(args)=>{
@@ -2734,32 +3025,14 @@ class PageAutomationRunner {
             return preview;
           });
           break;
-        case "check-history-actions":
-          ok = await runStep(definitionStep, async () => {
-            const actions = await this.waitForAutomationCondition(`async(args)=>{
-              const expected=String(args.filename||"").toLocaleLowerCase();
-              const visible=(node)=>{if(!node)return false;const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=="none"&&style.visibility!=="hidden"&&rect.width>0&&rect.height>0;};
-              const enabled=(node)=>Boolean(node&&visible(node)&&!node.disabled&&node.getAttribute("aria-disabled")!=="true");
-              const item=[...document.querySelectorAll("article.history-item")].find((candidate)=>String(candidate.querySelector(".history-item-copy strong")?.textContent||"").toLocaleLowerCase()===expected);
-              const dialog=document.querySelector(".history-preview-dialog");
-              const labels={
-                openResultsFolder:[...document.querySelectorAll("button")].some((node)=>/open results folder/i.test(node.textContent||"")&&enabled(node)),
-                refresh:[...document.querySelectorAll("button")].some((node)=>/^refresh$/i.test((node.textContent||"").trim())&&enabled(node)),
-                preview:enabled(item?.querySelector("button.history-preview-button")),
-                download:enabled(item?.querySelector('a[download]')),
-                edit:enabled(item?.querySelector("button.history-edit-button")),
-                delete:enabled(item?.querySelector("button.history-delete-button")),
-                modalDelete:enabled(dialog?.querySelector("button.history-modal-delete")),
-                modalDownload:enabled(dialog?.querySelector('a[download]')),
-                modalEdit:[...(dialog?.querySelectorAll("button")||[])].some((node)=>/^edit file$/i.test((node.textContent||"").trim())&&enabled(node)),
-              };
-              if(!item||!visible(item))return {ok:false,message:"The saved History item is not visible while checking its actions."};
-              const missing=Object.entries(labels).filter(([,present])=>!present).map(([name])=>name);
-              return missing.length?{ok:false,message:"History actions are missing or disabled: "+missing.join(", ")+".",actions:labels}:{ok:true,actions:labels};
-            }`, { filename: historyFilename }, 15000);
-            if (!actions.ok) throw new Error(actions.last?.message || "The History actions could not be verified.");
-            return actions;
-          });
+        case "check-delete-file":
+          ok = await runStep(definitionStep, async () => this.verifyHistoryFileAction(historyFilename, "delete"));
+          break;
+        case "check-download-file":
+          ok = await runStep(definitionStep, async () => this.verifyHistoryFileAction(historyFilename, "download"));
+          break;
+        case "check-edit-file":
+          ok = await runStep(definitionStep, async () => this.verifyHistoryFileAction(historyFilename, "edit"));
           break;
         case "verify-editable-objects":
           ok = await runStep(definitionStep, async () => {
@@ -3297,7 +3570,10 @@ class PageAutomationRunner {
     let tracingDebuggerSession = null;
     let tracingDebuggerListener = null;
     let tracingAttachedHere = false;
-    const onConsole = (_event, level, message, line, sourceId) => { if (Number(level) >= 2) consoleMessages.push({ category: "console", message: sanitize(message), line, sourceId: sanitize(sourceId) }); };
+    const onConsole = (_event, level, message, line, sourceId) => {
+      const warning = { category: "console", message: sanitize(message), line, sourceId: sanitize(sourceId) };
+      if (Number(level) >= 2 && !isElectronAutomationSecurityWarning(warning)) consoleMessages.push(warning);
+    };
     const onGone = (_event, details) => rendererErrors.push({ category: "renderer-crash", message: sanitize(details?.reason || "The page renderer exited unexpectedly.") });
     const onCompleted = (details) => {
       if (details.webContentsId !== webContentsId) return;
@@ -3870,6 +4146,7 @@ module.exports = {
   extractTraceLongTasks,
   normalizeBaseUrl,
   filterNonBlockingResourceWarnings,
+  isElectronAutomationSecurityWarning,
   statusGroup,
   issueBucket,
   issueFingerprint,

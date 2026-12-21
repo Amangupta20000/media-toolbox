@@ -725,6 +725,51 @@ async function loadPreviewSharp() {
   return previewSharpPromise;
 }
 
+async function renderImagePreviewBuffer(resultPath) {
+  const errors = [];
+  const sharp = await loadPreviewSharp();
+  if (sharp) {
+    try {
+      return await sharp(resultPath, { animated: false }).rotate().png().toBuffer();
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : "The bundled image engine could not decode the image.");
+    }
+  }
+
+  // Sharp does not include HEIC decoding in every packaged build. Use the
+  // platform/native image tools as a fallback so a completed HEIC or BMP
+  // result still gets the same PNG preview as browser-safe formats.
+  const previewDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), "media-toolbox-image-preview-"));
+  const previewPath = path.join(previewDirectory, `preview-${randomUUID()}.png`);
+  try {
+    const attempts = [];
+    const sips = await firstAvailable(["sips"]);
+    if (sips) attempts.push({ command: sips, args: ["-s", "format", "png", resultPath, "--out", previewPath], timeoutMs: 30000 });
+    const imageTool = await firstAvailable(["magick", "convert"]);
+    if (imageTool) attempts.push({ command: imageTool, args: [resultPath, "-auto-orient", `png:${previewPath}`], timeoutMs: 30000 });
+
+    for (const attempt of attempts) {
+      await fsp.rm(previewPath, { force: true }).catch(() => undefined);
+      try {
+        const converted = await runCommand(attempt.command, attempt.args, { timeoutMs: attempt.timeoutMs });
+        if (converted.code !== 0 || !fs.existsSync(previewPath)) {
+          errors.push(converted.stderr.trim() || `${path.basename(attempt.command)} could not render the image.`);
+          continue;
+        }
+        const preview = await fsp.readFile(previewPath);
+        if (preview.length) return preview;
+        errors.push(`${path.basename(attempt.command)} returned an empty preview.`);
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : `${path.basename(attempt.command)} could not render the image.`);
+      }
+    }
+  } finally {
+    await fsp.rm(previewDirectory, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  throw new Error(errors.filter(Boolean).join("; ") || "No image preview engine could decode this result.");
+}
+
 function isBrowserImagePreviewFormat(filename) {
   return /\.(?:png|jpe?g|gif|webp|svg)$/i.test(String(filename || ""));
 }
@@ -740,13 +785,8 @@ async function renderImagePreview(request, response, job, corsOrigin = originFor
     streamResult(request, response, job, true, null, "", corsOrigin);
     return;
   }
-  const sharp = await loadPreviewSharp();
-  if (!sharp) {
-    json(response, 503, { error: "This image preview is unavailable because the bundled image engine is not installed." }, request, corsOrigin);
-    return;
-  }
   try {
-    const preview = await sharp(resultPath, { animated: false }).rotate().png().toBuffer();
+    const preview = await renderImagePreviewBuffer(resultPath);
     if (corsOrigin) {
       response.setHeader("Access-Control-Allow-Origin", corsOrigin);
       response.setHeader("Vary", "Origin");

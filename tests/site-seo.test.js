@@ -56,7 +56,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.doesNotMatch(document, /media-toolbox-theme/);
   assert.match(document, /name="color-scheme" content="dark"/);
   assert.match(document, /document\.documentElement\.dataset\.theme/);
-  assert.match(document, /<link rel="stylesheet" href="\/app\.css" data-media-toolbox-styles="fallback" \/>/);
+  assert.doesNotMatch(document, /<link rel="stylesheet" href="\/app\.css" data-media-toolbox-styles="fallback" \/>/);
   assert.doesNotMatch(seo, /next\/script/);
   assert.doesNotMatch(seo, /data-nscript/);
   assert.match(seo, /\{!noIndex && <script async src=\{`https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=\$\{ADSENSE_CLIENT_ID\}`\} crossOrigin="anonymous" \/>\}/);

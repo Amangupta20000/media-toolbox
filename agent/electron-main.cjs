@@ -590,6 +590,14 @@ if (!app.requestSingleInstanceLock()) {
     loadLocalEnvironment();
     app.setName?.(PRODUCT_NAME);
     process.env.AGENT_BUILD_MODE = BUILD_CONFIG.mode;
+    // The development web/worker processes run under Node, while this
+    // desktop process runs under Electron. Keep their better-sqlite3 builds
+    // separate so starting the dev app cannot overwrite the Node ABI (or
+    // make the Electron dashboard load the Node build).
+    if (process.defaultApp) {
+      const developmentSqliteModule = path.join(__dirname, "node_modules", "better-sqlite3");
+      if (fs.existsSync(developmentSqliteModule)) process.env.AGENT_NATIVE_SQLITE_MODULE = developmentSqliteModule;
+    }
     process.env.AGENT_APP_NAME = process.env.AGENT_APP_NAME || BUILD_CONFIG.appName;
     process.env.AGENT_PORT = process.env.AGENT_PORT || String(BUILD_CONFIG.agentPort);
     process.env.AGENT_NATIVE_HTTP_PORT = process.env.AGENT_NATIVE_HTTP_PORT || String(BUILD_CONFIG.nativeHttpPort);

@@ -84,7 +84,8 @@ test("each ad widget keeps exactly one provider iframe inside its own labeled wr
 
   assert.match(lifecycle, /AD_REFRESH_INTERVAL_MS = 60_000/);
   assert.match(lifecycle, /AD_RENDER_TIMEOUT_MS = 15_000/);
-  assert.match(lifecycle, /rootMargin: `\$\{Math\.max\(1, Math\.ceil\(viewportHeight\(\)\)\)\}px 0px`/);
+  assert.match(lifecycle, /AD_LAZY_LOAD_VIEWPORTS = 3/);
+  assert.match(lifecycle, /rootMargin: `\$\{Math\.max\(1, Math\.ceil\(viewportHeight\(\) \* AD_LAZY_LOAD_VIEWPORTS\)\)\}px 0px`/);
   assert.match(lifecycle, /try \{[\s\S]*new IntersectionObserver/);
   assert.match(lifecycle, /catch \{[\s\S]*observer = undefined/);
   assert.doesNotMatch(lifecycle, /document\.visibilityState !== "visible"/);

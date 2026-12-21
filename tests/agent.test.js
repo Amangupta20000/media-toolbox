@@ -398,6 +398,7 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(dashboardCss, /\.automation-flow-step-detail-text\{display:-webkit-box/);
   assert.match(dashboardCss, /-webkit-line-clamp:2/);
   assert.match(dashboardCss, /\.automation-flow-timeline\{display:grid;grid-template-columns:repeat\(var\(--flow-columns,5\)/);
+  assert.match(dashboardCss, /grid-template-columns:repeat\(var\(--flow-columns,4\),minmax\(0,1fr\)\);overflow:visible/);
   assert.match(dashboardCss, /\.automation-flow-timeline-item\.turn-down-center::after/);
   assert.match(dashboardCss, /\.automation-flow-step-issue::after\{content:attr\(data-tooltip\)/);
   assert.match(dashboardCss, /\.automation-flow-step-issue\{[^}]*cursor:pointer/);
@@ -2027,6 +2028,46 @@ test("agent accepts an authenticated image job and returns a local result", asyn
   assert.equal(deleted.status, 200);
   const missing = await fetch(url(`/v1/jobs/${createdJob.jobId}`), { headers: { Authorization: `Bearer ${sessionToken}`, Origin: "http://localhost:3000" } });
   assert.equal(missing.status, 404);
+});
+
+test("agent rasterizes HEIC previews when the bundled image engine cannot decode HEIC", async (t) => {
+  const sips = await firstAvailable(["sips"]);
+  if (!sips) {
+    t.skip("A native HEIC image tool is required for the preview fallback test.");
+    return;
+  }
+  const form = new FormData();
+  form.append("tool", "image-converter");
+  form.append("format", "heic");
+  form.append("method", "auto");
+  form.append("jpegConfirmed", "false");
+  form.append("retention", "keep");
+  form.append("source", new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64")], { type: "image/png" }), "agent-preview.png");
+  const response = await fetch(url("/v1/jobs"), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${sessionToken}`, Origin: "http://localhost:3000" },
+    body: form,
+  });
+  assert.equal(response.status, 202);
+  const created = await response.json();
+  let completed;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const statusResponse = await fetch(url(`/v1/jobs/${created.jobId}`), { headers: { Authorization: `Bearer ${sessionToken}`, Origin: "http://localhost:3000" } });
+    completed = await statusResponse.json();
+    if (["completed", "failed"].includes(completed.status)) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  try {
+    assert.equal(completed.status, "completed", completed.error || completed.message);
+    assert.equal(completed.result.outputFormat, "heic");
+    const preview = await fetch(completed.result.previewUrl, { headers: { Origin: "http://localhost:3000" } });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get("content-type"), "image/png");
+    const bytes = new Uint8Array(await preview.arrayBuffer());
+    assert.deepEqual([...bytes.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  } finally {
+    await fetch(url(`/v1/history/${created.jobId}`), { method: "DELETE", headers: { Authorization: `Bearer ${sessionToken}`, Origin: "http://localhost:3000" } });
+  }
 });
 
 test("agent saves a custom PDF-editor name in Results history", async () => {

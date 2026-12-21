@@ -29,6 +29,7 @@ const {
   WEB_VITAL_NETWORK_PROFILES,
   flowIssueFingerprint,
   filterNonBlockingResourceWarnings,
+  isElectronAutomationSecurityWarning,
   issueRecords,
   issueBucket,
   issueFingerprint,
@@ -145,8 +146,14 @@ test("image converter journeys cover browser, mobile, Local agent, and explicit 
     "image-converter-history-preview",
   ]);
   const matrix = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-format-matrix");
+  const sharedBatch = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-batch-shared");
+  const perImageBatch = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-batch-per-image");
+  const historyPreview = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-history-preview");
+  assert.deepEqual(sharedBatch.steps.slice(-3).map((step) => step.id), ["verify-result-1", "verify-result-2", "verify-result-3"]);
+  assert.deepEqual(perImageBatch.steps.slice(-3).map((step) => step.id), ["verify-result-1", "verify-result-2", "verify-result-3"]);
   assert.equal(matrix.steps.length, 1 + IMAGE_CONVERTER_INPUT_FIXTURES.length * IMAGE_CONVERTER_FORMATS.length);
   assert.ok(matrix.steps.some((step) => step.inputFormat === "heif" && step.outputFormat === "heic"));
+  assert.deepEqual(historyPreview.steps.filter((step) => step.outputFormat).map((step) => step.outputFormat), IMAGE_CONVERTER_FORMATS.map((format) => format.value));
   assert.ok(IMAGE_CONVERTER_FLOW_DEFINITIONS.filter((flow) => flow.id !== "image-converter-history-preview").every((flow) => flow.modes.includes("mobile-browser")));
   assert.deepEqual(IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-history-preview").modes, ["local-connected"]);
   const jpeg = Buffer.from(AUTOMATION_IMAGE_FIXTURES.jpeg.base64, "base64");
@@ -165,6 +172,12 @@ test("image converter journeys cover browser, mobile, Local agent, and explicit 
   assert.equal(AUTOMATION_IMAGE_FIXTURES.heif.unavailable, undefined);
   const automationSource = await fs.readFile(new URL("../agent/page-automation.cjs", import.meta.url), "utf8");
   assert.match(automationSource, /const input = definitionStep\.inputFormat === "heif" \? "heic" : definitionStep\.inputFormat/);
+  assert.match(automationSource, /historyPreviewFormatsChecked\.has\(previewKey\)/);
+  assert.match(automationSource, /continueFormatMatrix/);
+  assert.match(automationSource, /\.preview-unavailable, \.history-preview-error/);
+  assert.match(automationSource, /verifyImageConverterResultWithRetry/);
+  assert.match(automationSource, /requestedIndex!==null\)return \{ok:true,resultCount:links\.length,results,preview:\[\],downloadVerified:true\}/);
+  assert.doesNotMatch(automationSource, /\}, 120000\);/);
 });
 
 test("browser-supported PDF editor flows are available in Android mobile mode", () => {
@@ -257,7 +270,7 @@ test("PDF editor journeys expose ordered steps and deterministic in-memory fixtu
   assert.deepEqual(byId["pdf-editor-blank-page-export"].steps.map((step) => step.id), ["open-editor", "start-blank-page", "verify-one-page", "export-pdf", "verify-export"]);
   assert.equal(byId["pdf-editor-save-reopen"].modes.join(","), "local-connected");
   assert.equal(byId["pdf-editor-history-preview"].modes.join(","), "local-connected");
-  assert.deepEqual(byId["pdf-editor-history-preview"].steps.map((step) => step.id), ["open-editor", "start-blank-page", "save-history", "open-history", "view-history-preview", "verify-history-preview", "check-history-actions"]);
+  assert.deepEqual(byId["pdf-editor-history-preview"].steps.map((step) => step.id), ["open-editor", "start-blank-page", "save-history", "open-history", "check-open-results-folder", "check-refresh-history", "search-history", "filter-history-status", "filter-history-size", "sort-history", "view-history-preview", "verify-history-preview", "check-delete-file", "check-download-file", "check-edit-file"]);
   assert.equal(byId["pdf-editor-history-pin-edit"].modes.join(","), "local-connected");
   assert.deepEqual(byId["pdf-editor-history-pin-edit"].steps.map((step) => step.id), ["open-editor", "start-blank-page", "save-initial-history", "open-history", "pin-history", "reopen-history", "edit-document", "save-edited-history", "verify-pinned-history"]);
   assert.equal(byId["pdf-editor-copy-paste"].steps.at(-1).id, "verify-export");
@@ -364,7 +377,9 @@ test("PDF editor history flow verifies the preview and history actions", async (
   assert.equal(cleaned, true);
   assert.deepEqual(result.steps.map((step) => step.stepId), definition.steps.map((step) => step.id));
   assert.equal(result.steps.find((step) => step.stepId === "verify-history-preview").pdfHeader, true);
-  assert.equal(result.steps.find((step) => step.stepId === "check-history-actions").actions.preview, true);
+  assert.equal(result.steps.find((step) => step.stepId === "check-delete-file").status, "passed");
+  assert.equal(result.steps.find((step) => step.stepId === "check-download-file").status, "passed");
+  assert.equal(result.steps.find((step) => step.stepId === "check-edit-file").status, "passed");
 });
 
 test("PDF editor history pin-edit flow verifies pin state after replacement save", async () => {
@@ -583,6 +598,85 @@ test("image conversion reports terminal job failures immediately with the worker
   assert.match(conditionScript, /\.job-card\.failed/);
 });
 
+test("image conversion verification reports visible preview limitations", async () => {
+  const source = await fs.readFile(new URL("../agent/page-automation.cjs", import.meta.url), "utf8");
+  const start = source.indexOf("async waitForImageConverterResults");
+  const end = source.indexOf("\n  async cleanupImageConverterHistory", start);
+  assert.ok(start >= 0);
+  assert.ok(end > start);
+  const verification = source.slice(start, end);
+  assert.match(verification, /\.result-image-preview/);
+  assert.match(verification, /\.preview-unavailable/);
+  assert.match(verification, /category:\"preview\"/);
+  assert.match(verification, /preview error/);
+  assert.match(verification, /if\(previewErrors\.length\)return \{ok:true/);
+  assert.match(verification, /result\?\.previewErrors\?\.length && !allowPreviewErrors/);
+  assert.match(source, /async verifyImageConverterHistoryPreview\(filename\)/);
+  assert.match(source, /historyPreviewFormatsChecked\.has\(previewKey\)/);
+});
+
+test("image preview errors fail fast instead of waiting for the full result timeout", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-image-preview-fast-fail", dialog: {} });
+  let timeout = 0;
+  runner.waitForAutomationCondition = async (_script, _args, waitMs) => {
+    timeout = waitMs;
+    return { ok: true, message: "Image 1 (heic) preview error: This browser cannot preview HEIC.", previewErrors: [{ category: "preview", message: "Image 1 (heic) preview error: This browser cannot preview HEIC." }] };
+  };
+  await assert.rejects(runner.waitForImageConverterResults(["heic"], ["png"]), /cannot preview HEIC/);
+  const allowed = await runner.waitForImageConverterResults(["heic"], ["png"], { allowPreviewErrors: true });
+  assert.equal(timeout, 15000);
+  assert.equal(allowed.previewErrors.length, 1);
+});
+
+test("image history preview flow checks every output and fails a visible BMP preview error", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-image-history-all-formats", dialog: {} });
+  const definition = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-history-preview");
+  const page = { path: "/image-converter" };
+  const target = { id: "production", baseUrl: "https://native-media-agent.vercel.app" };
+  const selectedOutputs = [];
+  const resultChecks = [];
+  let cleaned = false;
+  runner.navigate = async () => ({ httpStatus: 200, loadError: null, resourceErrors: [], inspection: { finalUrl: target.baseUrl } });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 5, fallbackVisible: false });
+  runner.selectProcessingMode = async () => ({ available: true, selected: true, ready: true });
+  runner.injectImageConverterFiles = async (value) => ({ names: [`fixture-${value}.png`], count: 1 });
+  runner.selectImageConverterOutput = async (format) => { selectedOutputs.push(format); return { ok: true, label: format }; };
+  runner.confirmImageConverterJpegTransparency = async () => ({ ok: true });
+  runner.clickAutomationControl = async () => ({ ok: true });
+  runner.waitForImageConverterResults = async (expected, inputs, options) => {
+    resultChecks.push({ expected, inputs, options });
+    const format = expected[0];
+    const extension = format === "original" ? "png" : format === "jpeg" ? "jpg" : format;
+    const filename = `fixture-${format}_converted.${extension}`;
+    if (format === "bmp") {
+      return {
+        ok: false,
+        resultCount: 1,
+        results: [{ format, filename, bytes: 58, contentType: "image/bmp" }],
+        preview: [{ status: "unavailable" }],
+        previewErrors: [{ category: "preview", message: "Image 1 (bmp) preview error: This browser cannot preview the converted BMP." }],
+        errors: [{ category: "preview", message: "Image 1 (bmp) preview error: This browser cannot preview the converted BMP." }],
+      };
+    }
+    return { ok: true, resultCount: 1, results: [{ format, filename, bytes: 100, contentType: `image/${extension}` }], preview: [{ status: "rendered", width: 1, height: 1 }] };
+  };
+  runner.verifyImageConverterHistoryPreview = async (filename) => {
+    if (/\.bmp$/i.test(filename)) throw new Error(`Saved image preview error for ${filename}: This image cannot be previewed in this browser.`);
+    return { previewStatus: "rendered", previewWidth: 1, previewHeight: 1 };
+  };
+  runner.waitForAutomationCondition = async () => ({ ok: true, historyItemVisible: true, width: 1, height: 1, actions: { preview: true, download: true, edit: true, delete: true } });
+  runner.cleanupImageConverterAutomationHistory = async () => { cleaned = true; return { ok: true }; };
+  const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const result = await runner.runImageConverterJourney(target, page, definition, "local-connected", null, new AbortController().signal, flow, async () => {});
+  const expectedFormats = IMAGE_CONVERTER_FORMATS.map((format) => format.value);
+  assert.equal(result.status, "failed");
+  assert.equal(cleaned, true);
+  assert.deepEqual(selectedOutputs.slice(-expectedFormats.length), expectedFormats);
+  assert.ok(resultChecks.every((check) => check.options?.allowPreviewErrors === true));
+  assert.match(result.errors.map((error) => error.message).join(" "), /BMP.*preview error/i);
+  assert.equal(result.steps.find((step) => step.stepId === "history-preview-bmp").status, "failed");
+});
+
 test("Local-agent per-image verification resolves Original to the uploaded GIF", async () => {
   const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-image-per-image-original", dialog: {} });
   const definition = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-batch-per-image");
@@ -597,13 +691,52 @@ test("Local-agent per-image verification resolves Original to the uploaded GIF",
   runner.confirmImageConverterJpegTransparency = async () => ({ ok: true });
   runner.clickAutomationControl = async () => ({ ok: true });
   runner.inspectImageConverter = async () => ({ ok: true });
-  runner.waitForImageConverterResults = async (expected, inputs) => { verified.push({ expected, inputs }); return { ok: true, resultCount: 3 }; };
+  runner.waitForImageConverterResults = async (expected, inputs, options) => { verified.push({ expected, inputs, options }); return { ok: true, resultCount: 1 }; };
   const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
 
   const result = await runner.runImageConverterJourney(target, page, definition, "local-connected", { status: "passed", httpStatus: 200, errors: [], warnings: [] }, new AbortController().signal, flow, async () => {});
 
   assert.equal(result.status, "passed");
-  assert.deepEqual(verified, [{ expected: ["jpeg", "png", "original"], inputs: ["jpeg", "png", "gif"] }]);
+  assert.deepEqual(verified, [
+    { expected: ["jpeg"], inputs: ["jpeg"], options: { resultIndex: 0, timeoutMs: 10000 } },
+    { expected: ["png"], inputs: ["png"], options: { resultIndex: 1, timeoutMs: 10000 } },
+    { expected: ["original"], inputs: ["gif"], options: { resultIndex: 2, timeoutMs: 10000 } },
+  ]);
+});
+
+test("batch verification uses separate dots, retries once, and continues after a failed result", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-automation-image-batch-retry", dialog: {} });
+  const definition = IMAGE_CONVERTER_FLOW_DEFINITIONS.find((flow) => flow.id === "image-converter-batch-shared");
+  const page = { path: "/image-converter" };
+  const target = { id: "production", baseUrl: "https://native-media-agent.vercel.app" };
+  const attempts = [];
+  runner.navigate = async () => ({ httpStatus: 200, loadError: null, resourceErrors: [], inspection: { finalUrl: target.baseUrl } });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 1, fallbackVisible: false });
+  runner.selectProcessingMode = async () => ({ available: true, selected: true, ready: true });
+  runner.injectImageConverterFiles = async () => ({ names: ["fixture-1.jpeg", "fixture-2.png", "fixture-3.gif"], count: 3 });
+  runner.selectImageConverterOutput = async () => ({ ok: true });
+  runner.enableSharedImageSetting = async () => ({ ok: true });
+  runner.setImageConverterTarget = async () => ({ ok: true });
+  runner.inspectImageConverter = async () => ({ ok: true });
+  runner.clickAutomationControl = async () => ({ ok: true });
+  runner.cleanupImageConverterAutomationHistory = async () => ({ ok: true });
+  runner.waitForImageConverterResults = async (expected, inputs, options) => {
+    attempts.push({ expected, inputs, options });
+    if (options.resultIndex === 1) throw new Error("Downloadable image result 2 was not ready.");
+    return { ok: true, resultCount: 3, results: [{ format: expected[0] }] };
+  };
+  const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+
+  const result = await runner.runImageConverterJourney(target, page, definition, "local-connected", { status: "passed", httpStatus: 200, errors: [], warnings: [] }, new AbortController().signal, flow, async () => {});
+
+  assert.equal(result.status, "failed");
+  assert.deepEqual(result.steps.slice(-3).map((step) => [step.stepId, step.status]), [
+    ["verify-result-1", "passed"],
+    ["verify-result-2", "failed"],
+    ["verify-result-3", "passed"],
+  ]);
+  assert.deepEqual(attempts.map((attempt) => attempt.options.resultIndex), [0, 1, 1, 2]);
+  assert.ok(result.steps.every((step) => step.status !== "skipped"));
 });
 
 test("usable pages ignore same-origin app.css aborts after a successful render", async () => {
@@ -620,6 +753,17 @@ test("usable pages ignore same-origin app.css aborts after a successful render",
   const result = await runner.runPage({ id: "production", baseUrl: "https://native-media-agent.vercel.app" }, "/pdf-editor", new AbortController().signal, {}, 0, 1, () => {}, "app-css");
   assert.equal(result.status, "passed");
   assert.deepEqual(result.warnings, []);
+});
+
+test("page automation ignores Electron host CSP diagnostics", () => {
+  assert.equal(isElectronAutomationSecurityWarning({
+    sourceId: "node:electron/js2c/sandbox_bundle",
+    message: "%cElectron Security Warning (Insecure Content-Security-Policy) font-weight: bold;",
+  }), true);
+  assert.equal(isElectronAutomationSecurityWarning({
+    sourceId: "https://native-media-agent.vercel.app/_next/static/chunk.js",
+    message: "Electron Security Warning (Insecure Content-Security-Policy)",
+  }), false);
 });
 
 test("usable flows ignore aborted external ad resources", () => {
@@ -669,6 +813,8 @@ test("mobile navigation filters cancelled resources and expected Local-agent dis
     async navigate() {
       listener?.({ method: "Network.requestWillBeSent", params: { requestId: "agent", request: { url: "http://127.0.0.1:4789/v1/health" } } });
       listener?.({ method: "Network.loadingFailed", params: { requestId: "agent", errorText: "net::ERR_CONNECTION_REFUSED" } });
+      listener?.({ method: "Network.requestWillBeSent", params: { requestId: "history", request: { url: "http://127.0.0.1:4789/v1/history?tool=image-converter" } } });
+      listener?.({ method: "Network.loadingFailed", params: { requestId: "history", errorText: "net::ERR_FAILED" } });
       listener?.({ method: "Network.requestWillBeSent", params: { requestId: "ad", request: { url: "https://ads.example.test/ad.js" } } });
       listener?.({ method: "Network.loadingFailed", params: { requestId: "ad", errorText: "net::ERR_ABORTED" } });
       listener?.({ method: "Network.requestWillBeSent", params: { requestId: "real", request: { url: "https://native-media-agent.vercel.app/_next/static/chunk.js" } } });
