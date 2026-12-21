@@ -59,6 +59,7 @@
           <button id="automation-health-tab" class="automation-run-tab active" type="button" aria-selected="true">Page health</button>
           <button id="automation-flows-tab" class="automation-run-tab" type="button" aria-selected="false">Page flows</button>
         </nav>
+        <div class="automation-url-scope"><label>Run only this URL (optional)<input id="automation-only-url" type="url" placeholder="https://example.com/image-converter" autocomplete="url"></label><small>Leave blank to use the selected target(s). Enter a full page URL to check only that page.</small></div>
         <div class="automation-controls">
           <label>Targets<select id="automation-target-mode"><option value="production">Production</option><option value="local">Local</option><option value="both">Production + local</option></select></label>
           <label>Local URL<input id="automation-local-url" type="url" value="http://localhost:3000" autocomplete="url"></label>

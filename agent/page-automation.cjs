@@ -705,6 +705,16 @@ function normalizeBaseUrl(value) {
   return parsed.origin + (parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, ""));
 }
 
+function parseAutomationOnlyUrl(value) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+  const parsed = new URL(text);
+  if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("The URL to run must use HTTP or HTTPS.");
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error("The URL to run cannot contain credentials, queries, or fragments.");
+  const route = parsed.pathname === "/" ? "/" : parsed.pathname.replace(/\/$/, "") || "/";
+  return { baseUrl: parsed.origin, route };
+}
+
 function urlFor(baseUrl, route) {
   return `${baseUrl}${String(route || "/").startsWith("/") ? route : `/${route}`}`;
 }
@@ -1432,9 +1442,12 @@ class PageAutomationRunner {
     const startedAt = new Date().toISOString();
     const controller = new AbortController();
     const targetMode = config.targetMode || "production";
-    const targets = [];
-    if (["production", "both"].includes(targetMode)) targets.push({ id: "production", baseUrl: PRODUCTION_URL });
-    if (["local", "both"].includes(targetMode)) targets.push({ id: "local", baseUrl: normalizeBaseUrl(config.localUrl || "http://localhost:3000") });
+    const onlyUrl = parseAutomationOnlyUrl(config.onlyUrl);
+    const targets = onlyUrl
+      ? [{ id: "custom", baseUrl: onlyUrl.baseUrl, onlyRoute: onlyUrl.route }]
+      : [];
+    if (!onlyUrl && ["production", "both"].includes(targetMode)) targets.push({ id: "production", baseUrl: PRODUCTION_URL });
+    if (!onlyUrl && ["local", "both"].includes(targetMode)) targets.push({ id: "local", baseUrl: normalizeBaseUrl(config.localUrl || "http://localhost:3000") });
     if (!targets.length) throw new Error("Choose at least one automation target.");
     this.abortController = controller;
     this.active = { runId, controller };
@@ -1467,9 +1480,12 @@ class PageAutomationRunner {
 
   resolveTargets(config = {}) {
     const targetMode = config.targetMode || "production";
-    const targets = [];
-    if (["production", "both"].includes(targetMode)) targets.push({ id: "production", baseUrl: PRODUCTION_URL });
-    if (["local", "both"].includes(targetMode)) targets.push({ id: "local", baseUrl: normalizeBaseUrl(config.localUrl || "http://localhost:3000") });
+    const onlyUrl = parseAutomationOnlyUrl(config.onlyUrl);
+    const targets = onlyUrl
+      ? [{ id: "custom", baseUrl: onlyUrl.baseUrl, onlyRoute: onlyUrl.route }]
+      : [];
+    if (!onlyUrl && ["production", "both"].includes(targetMode)) targets.push({ id: "production", baseUrl: PRODUCTION_URL });
+    if (!onlyUrl && ["local", "both"].includes(targetMode)) targets.push({ id: "local", baseUrl: normalizeBaseUrl(config.localUrl || "http://localhost:3000") });
     if (!targets.length) throw new Error("Choose at least one automation target.");
     return targets;
   }
@@ -3319,6 +3335,8 @@ class PageAutomationRunner {
     if (this.active) throw new Error("A page automation run is already in progress.");
     const page = pageFlowCatalogEntry(config.pagePath);
     if (!page) throw new Error("Choose a supported tool page for the flow run.");
+    const onlyUrl = parseAutomationOnlyUrl(config.onlyUrl);
+    if (onlyUrl && onlyUrl.route !== "/" && onlyUrl.route !== page.path) throw new Error(`The entered URL path ${onlyUrl.route} does not match the selected tool page ${page.path}.`);
     const processingMode = PAGE_FLOW_MODES.includes(config.processingMode) ? config.processingMode : "browser";
     const selectedIds = Array.isArray(config.flowIds) && config.flowIds.length ? new Set(config.flowIds.map(String)) : null;
     const flowDefinitions = page.flows.filter((flow) => !selectedIds || selectedIds.has(flow.id));
@@ -3783,9 +3801,10 @@ class PageAutomationRunner {
     if (!report.webVitals) report.webVitals = createWebVitalsReport();
     const result = { id: target.id, baseUrl: target.baseUrl, routes: [] };
     report.targets.push(result);
-    const routes = await this.discoverRoutes(target.baseUrl, signal);
+    const routes = target.onlyRoute ? [target.onlyRoute] : await this.discoverRoutes(target.baseUrl, signal);
     const vitalsRoutes = routes.filter((route) => isWebVitalsPageRoute(route));
-    const total = routes.length + (vitalsRoutes.length * WEB_VITAL_PROFILES.length) + API_CHECKS.length;
+    const apiChecks = target.onlyRoute ? [] : API_CHECKS;
+    const total = routes.length + (vitalsRoutes.length * WEB_VITAL_PROFILES.length) + apiChecks.length;
     this.emit(progress, { runId, target: target.id, phase: "pages", current: 0, total });
     let adminLogin = null;
     const hasAdminCredentials = Boolean(String(config.username || "").trim() && String(config.password || "").trim());
@@ -3811,7 +3830,7 @@ class PageAutomationRunner {
       this.publishRoute(report, target, result, page, progress, runId, "page", index + 1, total);
       await this.collectWebVitalsForPage(target, route, page, signal, report, progress, runId, routes.length + (vitalsRoutes.indexOf(route) * WEB_VITAL_PROFILES.length), total);
     }
-    for (const [index, check] of API_CHECKS.entries()) {
+    for (const [index, check] of apiChecks.entries()) {
       if (signal.aborted) break;
       const apiResult = await this.runApiCheck(target, check, signal, routes.length + (vitalsRoutes.length * WEB_VITAL_PROFILES.length) + index, total, progress, runId);
       this.publishRoute(report, target, result, apiResult, progress, runId, "api", routes.length + (vitalsRoutes.length * WEB_VITAL_PROFILES.length) + index + 1, total);

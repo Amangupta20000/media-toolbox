@@ -1857,6 +1857,7 @@
       const result = await api.startPageAutomation({
         targetMode: el("automation-target-mode").value,
         localUrl: el("automation-local-url").value,
+        onlyUrl: el("automation-only-url")?.value.trim() || "",
         username: el("automation-username").value,
         password,
         showAutomationBrowser: el("automation-show-browser")?.checked === true,
@@ -1933,6 +1934,7 @@
         androidDeviceSerial: androidDeviceState.serial || "",
         targetMode: pageFlowTarget,
         localUrl: el("automation-local-url").value,
+        onlyUrl: el("automation-only-url")?.value.trim() || "",
         username: el("automation-username").value,
         password: el("automation-password").value,
         showAutomationBrowser: el("page-flow-show-browser")?.checked === true,
