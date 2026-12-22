@@ -38,9 +38,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     poppler-utils \
     ffmpeg \
     mkvtoolnix \
+    curl \
     ca-certificates \
+    unzip \
     tini \
     && rm -rf /var/lib/apt/lists/*
+
+RUN curl --fail --location --silent --show-error https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux -o /usr/local/bin/yt-dlp \
+    && echo "57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a  /usr/local/bin/yt-dlp" | sha256sum --check --status \
+    && chmod 0755 /usr/local/bin/yt-dlp
+
+RUN curl --fail --location --silent --show-error https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip -o /tmp/deno.zip \
+    && echo "96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909  /tmp/deno.zip" | sha256sum --check --status \
+    && unzip -p /tmp/deno.zip deno > /usr/local/bin/deno \
+    && chmod 0755 /usr/local/bin/deno \
+    && rm -f /tmp/deno.zip
 
 COPY --from=untrunc-build /tmp/untrunc/untrunc /usr/local/bin/untrunc
 

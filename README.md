@@ -23,7 +23,7 @@ Native-agent powered image conversion, video repair, and PDF editing tools. The 
 
 ## NativeMedia Agent local processing
 
-The NativeMedia Agent is a desktop application for macOS, Windows, and Linux. It listens only on `127.0.0.1:4789`, starts at login after installation, and processes one job at a time. Packaged agents use a per-install HTTPS certificate on the loopback endpoint so an HTTPS production website can connect in Safari without a mixed-content block; the installer adds that certificate to the user's trust store where the platform supports it. A trusted browser can upload to it without sending the source files to a processing server. The agent never accepts shell commands or arbitrary filesystem paths from the website; its download-delete action accepts only a named regular file inside the user's Downloads folder.
+The NativeMedia Agent is a desktop application for macOS, Windows, and Linux. It listens only on its configured loopback endpoint, starts at login after installation, and processes one job at a time. Packaged agents use a per-install HTTPS certificate on the loopback endpoint so an HTTPS production website can connect in Safari without a mixed-content block; the installer adds that certificate to the user's trust store where the platform supports it. A trusted browser can upload to it without sending the source files to a processing server. The agent never accepts shell commands or arbitrary filesystem paths from the website; its download-delete action accepts only a named regular file inside the user's Downloads folder.
 
 The Local agent dashboard owns local processing authorization. Every installation provisions the fixed Admin account (`Admin` / `Aman`), keeps the Admin unlock across restarts until logout, and provides one persistent five-minute trial. The trial starts only when the first local processing session is requested; opening the website or checking agent health does not consume it. An owner can generate a signed, origin-scoped activation code bound to one installation's Device ID for 10 minutes, 30 minutes, 2 hours, 6 hours, or 1 day. The same code cannot be reused on another installation or replayed after it has been consumed. The website never collects these credentials or codes.
 
@@ -38,9 +38,9 @@ npm run agent:dev
 Open `/local-agent`; when the agent is running it creates a browser session automatically for a trusted origin. Use the desktop dashboard to log in as Admin or activate a license. The packaged dashboard is a normal movable desktop window with native application menus; it also keeps a tray shortcut for background operation.
 
 The desktop agent uses the profiles in `agent/build-config.cjs`. The `prod`
-profile keeps the released app identity and ports (`NativeMedia Agent`,
-4789/4788). The `dev` profile is isolated for side-by-side testing
-(`NativeMedia Agent Dev`, `com.mediatoolbox.agent.dev`, 4799/4798), including a
+profile keeps the released app identity (`NativeMedia Agent`). The `dev` profile
+is isolated for side-by-side testing
+(`NativeMedia Agent Dev`, `com.mediatoolbox.agent.dev`), including a
 separate Electron application identity and local data directory. Use these
 commands to run the desktop shell from source:
 
@@ -162,7 +162,7 @@ The licensing server also keeps an owner-only audit log in the same SSD-backed `
 
 The licensing regression tests cover the storage boundary, request flow, admin approval, one-time redemption, wrong-device/replay rejection, and local-agent online redemption. See [`docs/ssd-licensing-server-plan.md`](docs/ssd-licensing-server-plan.md) for the deployment boundary and later scaling options.
 
-For a Vercel frontend that uses the NativeMedia Agent, set `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_AGENT_URL` (`http://127.0.0.1:4789` for local HTTP development; secure production pages use the trusted HTTPS loopback agent on macOS and the browser-compatible HTTP loopback agent on Windows/Linux), `NEXT_PUBLIC_AGENT_RELEASES_URL`, `NEXT_PUBLIC_MACOS_AGENT_SIGNED`, and (when using public license requests) `NEXT_PUBLIC_LICENSE_SERVER_URL`. Do not set `NEXT_PUBLIC_AGENT_URL` to a cloud URL: the browser must reach the agent on the same computer. Users must install the latest agent release for the platform they use. The Vercel frontend provides the interface; media and PDF processing remains on the user's computer through the NativeMedia Agent.
+For a Vercel frontend that uses the NativeMedia Agent, set `NEXT_PUBLIC_AGENT_ENV` to `prod` for the installed agent or `staging` for the side-by-side Dev agent. Production is the default; staging is opt-in. The port map lives in [`config/agent-connection.js`](config/agent-connection.js). `NEXT_PUBLIC_AGENT_URL` is an optional custom loopback URL, while `NEXT_PUBLIC_AGENT_RELEASES_URL`, `NEXT_PUBLIC_MACOS_AGENT_SIGNED`, and (when using public license requests) `NEXT_PUBLIC_LICENSE_SERVER_URL` configure related features. Do not set `NEXT_PUBLIC_AGENT_URL` to a cloud URL: the browser must reach the agent on the same computer. Users must install the matching agent build. The Vercel frontend provides the interface; media and PDF processing remains on the user's computer through the NativeMedia Agent.
 
 ### macOS release signing and notarization
 

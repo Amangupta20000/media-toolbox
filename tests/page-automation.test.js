@@ -18,6 +18,7 @@ const {
   IMAGE_CONVERTER_FORMATS,
   IMAGE_CONVERTER_INPUT_FIXTURES,
   IMAGE_CONVERTER_FLOW_DEFINITIONS,
+  VIDEO_URL_TO_MP4_FLOW_DEFINITIONS,
   AUTOMATION_IMAGE_FIXTURES,
   AUTOMATION_PDF_FIXTURE_BASE64,
   AUTOMATION_PNG_FIXTURE_BASE64,
@@ -85,7 +86,7 @@ test("page automation uses the same page and API checks for every target", async
 });
 
 test("page flow catalog registers the PDF editor journeys and ad rendering checks", () => {
-  assert.equal(PAGE_FLOW_CATALOG.length, 11);
+  assert.equal(PAGE_FLOW_CATALOG.length, 12);
   assert.deepEqual(PAGE_FLOW_CATALOG.map((page) => page.path), [
     "/pdf-editor",
     "/pdf-text-editor",
@@ -96,6 +97,7 @@ test("page flow catalog registers the PDF editor journeys and ad rendering check
     "/video-repair",
     "/video-compressor",
     "/audio-extractor",
+    "/admin/video-url-to-mp4",
     "/sign-pdf-online",
     "/mock-api",
   ]);
@@ -117,6 +119,7 @@ test("page flow catalog registers the PDF editor journeys and ad rendering check
   assert.ok(PDF_EDITOR_FLOW_DEFINITIONS.every((flow) => flow.journey === "smoke" || flow.steps.length > 0));
   assert.ok(PAGE_FLOW_CATALOG.filter((page) => page.path !== "/pdf-editor").every((page) => {
     if (page.path === "/image-converter") return page.flows.length === 8 && page.flows[0].id === "image-converter-smoke" && page.flows.some((flow) => flow.journey === "history-preview");
+    if (page.path === "/admin/video-url-to-mp4") return page.flows.length === 3 && page.flows.every((flow) => flow.modes.join(",") === "local-connected");
     if (AD_FLOW_PAGE_PATHS.has(page.path)) return page.flows.length === 2 && page.flows[0].id.endsWith("-smoke") && page.flows[1].journey === "ad-rendering";
     return page.flows.length === 1 && page.flows[0].id.endsWith("-smoke");
   }));
@@ -133,6 +136,65 @@ test("page flow catalog registers the PDF editor journeys and ad rendering check
     "/video-repair",
   ]);
   assert.ok(PAGE_FLOW_CATALOG.every((page) => page.flows.every((flow) => flow.modes.every((mode) => PAGE_FLOW_MODES.includes(mode)))));
+  const adminVideo = PAGE_FLOW_CATALOG.find((page) => page.path === "/admin/video-url-to-mp4");
+  assert.deepEqual(adminVideo.flows.map((flow) => flow.id), [
+    "video-url-to-mp4-smoke",
+    "video-url-to-mp4-validation",
+    "video-url-to-mp4-controls",
+  ]);
+  assert.equal(VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.length, 3);
+  assert.ok(VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.every((flow) => flow.journey !== "smoke" && flow.steps.length > 0));
+});
+
+test("Video URL to MP4 admin flows validate local UI and security without starting media work", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-video-url-ui", dialog: {} });
+  const page = PAGE_FLOW_CATALOG.find((entry) => entry.path === "/admin/video-url-to-mp4");
+  const target = { id: "local", baseUrl: "http://localhost:3000" };
+  const controls = [];
+  runner.navigate = async () => ({ httpStatus: 200, loadError: null, resourceErrors: [], inspection: { finalUrl: `${target.baseUrl}${page.path}` } });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 14, expectedCount: 3, expectedTotal: 3 });
+  runner.executeAutomationBrowserScript = async (script) => {
+    if (script.includes("const consent")) return { ok: true, consentPresent: true, submitDisabled: true };
+    return { ok: true, missing: [] };
+  };
+  runner.waitForAutomationCondition = async () => ({ ok: true, selected: true, radioCount: 3, historyReady: "empty" });
+  runner.clickAutomationControl = async ({ text }) => { controls.push(text); return { ok: true }; };
+  for (const definition of VIDEO_URL_TO_MP4_FLOW_DEFINITIONS) {
+    const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+    const result = await runner.runVideoUrlToMp4Journey(target, page, definition, "local-connected", { status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] }, new AbortController().signal, flow, async () => {});
+    assert.equal(result.status, "passed");
+    assert.deepEqual(result.steps.map((step) => step.stepId), definition.steps.map((step) => step.id));
+  }
+  assert.ok(controls.includes("Processing options"));
+  assert.ok(controls.includes("Tool"));
+  assert.ok(controls.includes("History"));
+});
+
+test("Video URL to MP4 security flow fails at the unsafe URL check and skips only remaining checks", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-video-url-security", dialog: {} });
+  const page = PAGE_FLOW_CATALOG.find((entry) => entry.path === "/admin/video-url-to-mp4");
+  const definition = VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.find((entry) => entry.id === "video-url-to-mp4-validation");
+  const target = { id: "local", baseUrl: "http://localhost:3000" };
+  runner.navigate = async () => ({ httpStatus: 200, loadError: null, resourceErrors: [], inspection: { finalUrl: `${target.baseUrl}${page.path}` } });
+  runner.inspectPageFlow = async () => ({ rootPresent: true, controls: 14, expectedCount: 3, expectedTotal: 3 });
+  runner.executeAutomationBrowserScript = async () => ({ ok: true, missing: [] });
+  let validationWait = false;
+  runner.waitForAutomationCondition = async (script) => {
+    if (script.includes('[role="alert"]')) {
+      validationWait = true;
+      return { ok: false, last: { message: "The private-network URL was not rejected by the page." } };
+    }
+    return { ok: true, selected: true };
+  };
+  runner.clickAutomationControl = async () => ({ ok: true });
+  const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const result = await runner.runVideoUrlToMp4Journey(target, page, definition, "local-connected", { status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] }, new AbortController().signal, flow, async () => {});
+  assert.equal(validationWait, true);
+  assert.equal(result.status, "failed");
+  assert.equal(result.steps.find((step) => step.stepId === "reject-private-url").status, "failed");
+  assert.equal(result.steps.find((step) => step.stepId === "reject-playlist-url").status, "skipped");
+  assert.equal(result.steps.find((step) => step.stepId === "require-permission").status, "skipped");
+  assert.equal(result.steps.filter((step) => step.stepId === "reject-private-url").length, 1);
 });
 
 test("image converter journeys cover browser, mobile, Local agent, and explicit capability skips", async () => {

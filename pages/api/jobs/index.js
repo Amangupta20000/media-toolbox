@@ -29,14 +29,19 @@ export default async function handler(request, response) {
   await fsPromises.mkdir(jobDir, { recursive: true });
   try {
     const { fields, files } = await parseMultipart(request, jobDir);
-    const remoteMediaRequested = fields.tool === "audio-extractor" && String(fields.sourceUrl || "").trim();
-    const allowRemoteMediaUrl = !remoteMediaRequested
-      || validSession(request)
-      || await isValidLicenseAdminToken(adminTokenFromRequest(request));
+    const remoteUrlTool = ["audio-extractor", "video-url-to-mp4"].includes(fields.tool);
+    const remoteMediaRequested = remoteUrlTool && String(fields.sourceUrl || "").trim();
+    if (fields.tool === "video-url-to-mp4") {
+      response.setHeader("X-Robots-Tag", "noindex, nofollow");
+      response.setHeader("Cache-Control", "private, no-store");
+    }
+    const allowRemoteMediaUrl = !remoteMediaRequested || (fields.tool === "video-url-to-mp4"
+      ? validSession(request)
+      : validSession(request) || await isValidLicenseAdminToken(adminTokenFromRequest(request)));
     if (remoteMediaRequested && !allowRemoteMediaUrl) {
-      const error = new Error("Media URL extraction is restricted to an authorized Admin session.");
+      const error = new Error("Server-side media URL processing requires a website Admin session. Use Local agent mode for Local Agent Admin access.");
       error.statusCode = 403;
-      error.code = "admin_required_for_media_url";
+      error.code = "website_admin_required_for_media_url";
       throw error;
     }
     const result = await createJobFromMultipart({ id, jobDir, fields, files, allowRemoteMediaUrl });

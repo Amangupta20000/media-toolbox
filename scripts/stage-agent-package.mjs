@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,7 +23,14 @@ async function copy(relativeSource, relativeDestination = relativeSource) {
 for (const directory of ["agent", "lib", "worker", "license-server", "vendor/untrunc", "public/fonts"]) {
   await copy(directory);
 }
+const ytDlpDownload = spawnSync(process.execPath, [path.join(projectDirectory, "scripts", "download-yt-dlp.mjs"), path.join(stagingDirectory, "vendor", "yt-dlp")], { cwd: projectDirectory, stdio: "inherit" });
+if (ytDlpDownload.error) throw ytDlpDownload.error;
+if (ytDlpDownload.status !== 0) throw new Error(`Could not stage the verified yt-dlp runtime (exit ${ytDlpDownload.status ?? 1}).`);
+const denoDownload = spawnSync(process.execPath, [path.join(projectDirectory, "scripts", "download-deno.mjs"), path.join(stagingDirectory, "vendor", "deno")], { cwd: projectDirectory, stdio: "inherit" });
+if (denoDownload.error) throw denoDownload.error;
+if (denoDownload.status !== 0) throw new Error(`Could not stage the verified Deno runtime (exit ${denoDownload.status ?? 1}).`);
 await copy("components/processing-client.js");
+await copy("config/agent-ports.cjs");
 await copy("build/app-update.yml");
 await copy("electron-builder.yml");
 await copy("agent/package.json", "package.json");

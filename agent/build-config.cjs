@@ -2,14 +2,16 @@
 // installs and production installers. The package script selects a profile at
 // build time; the Electron process also reads it at runtime so names, ports,
 // storage, and update behavior cannot drift apart.
+const { AGENT_PORTS } = require("../config/agent-ports.cjs");
+
 const BUILD_PROFILES = Object.freeze({
   dev: Object.freeze({
     mode: "dev",
     appId: "com.mediatoolbox.agent.dev",
     productName: "NativeMedia Agent Dev",
     appName: "NativeMedia Agent Dev",
-    agentPort: 4799,
-    nativeHttpPort: 4798,
+    agentPort: AGENT_PORTS.staging.agent,
+    nativeHttpPort: AGENT_PORTS.staging.nativeHttp,
     setupUrl: "http://localhost:3000/local-agent",
     updatesEnabled: false,
   }),
@@ -18,8 +20,8 @@ const BUILD_PROFILES = Object.freeze({
     appId: "com.mediatoolbox.agent",
     productName: "NativeMedia Agent",
     appName: "NativeMedia Agent",
-    agentPort: 4789,
-    nativeHttpPort: 4788,
+    agentPort: AGENT_PORTS.prod.agent,
+    nativeHttpPort: AGENT_PORTS.prod.nativeHttp,
     setupUrl: "http://localhost:3000/local-agent",
     updatesEnabled: true,
   }),

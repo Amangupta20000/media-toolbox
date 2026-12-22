@@ -3,6 +3,7 @@ import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { config } from "../../../lib/config.js";
 import { deleteJob, getJob } from "../../../lib/db.js";
+import { validSession } from "../admin/session.js";
 
 function dataPath(value) {
   if (!value) return null;
@@ -12,8 +13,11 @@ function dataPath(value) {
 }
 
 export default async function handler(request, response) {
+  response.setHeader("X-Robots-Tag", "noindex, nofollow");
+  response.setHeader("Cache-Control", "private, no-store");
   if (request.method !== "DELETE") return response.status(405).json({ error: "Method not allowed" });
   const job = getJob(request.query.id);
+  if (job?.tool === "video-url-to-mp4" && !validSession(request)) return response.status(404).json({ error: "History item not found." });
   if (!job || job.status !== "completed" || !job.result_json) return response.status(404).json({ error: "History item not found." });
 
   let result;

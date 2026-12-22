@@ -14,12 +14,12 @@ test("History supports selecting and deleting multiple visible results", async (
   const styles = await read("styles/globals.css");
   assert.match(history, /import \{ AdsterraResponsiveBanner \} from "\.\/adsterra-responsive-banner\.jsx"/);
   assert.match(history, /import \{[^}]*Star[^}]*\} from "lucide-react"/);
-  assert.match(history, /return <>\s*<AdsterraResponsiveBanner \/>\s*<section className=\{`history-panel\$\{isPdfTool \? " pdf-history-panel" : ""\}`\}/);
+  assert.match(history, /return <>\s*\{adsEnabled && <AdsterraResponsiveBanner \/>}\s*<section className=\{`history-panel\$\{isPdfTool \? " pdf-history-panel" : ""\}`\}/);
   assert.match(history, /const \[selectedIds, setSelectedIds\] = useState\(\(\) => new Set\(\)\)/);
   assert.match(history, /const selectedItems = items\.filter\(\(item\) => selectedIds\.has\(item\.id\)\)/);
   assert.match(history, /Select visible history results/);
   assert.match(history, /Delete selected \(\$\{selectedItems\.length\}\)/);
-  assert.match(history, /Promise\.allSettled\(targets\.map\(\(item\) => deleteLocalHistory\(item\.id\)\)\)/);
+  assert.match(history, /Promise\.allSettled\(targets\.map\(\(item\) => item\.storage === "server" \? deleteServerHistory\(item\.id\) : deleteLocalHistory\(item\.id\)\)\)/);
   assert.match(history, /const deletedIds = new Set\(targets\.filter\(\(_, index\) => results\[index\]\.status === "fulfilled"\)/);
   assert.match(history, /checked=\{selectedIds\.has\(item\.id\)\}/);
   assert.match(history, /className="icon-button history-edit-button"/);

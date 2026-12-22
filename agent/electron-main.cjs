@@ -1,8 +1,9 @@
 const path = require("node:path");
 const fs = require("node:fs");
+const os = require("node:os");
 const { pathToFileURL } = require("node:url");
 const { execFile, execFileSync, spawnSync } = require("node:child_process");
-const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, shell, Tray } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, session, shell, Tray } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { createLicenseServerManager, findNode22Executable } = require("./license-server-manager.cjs");
 const { compareVersions, createRuntimeUpdater, readInstalledRuntime } = require("./runtime-update.cjs");
@@ -12,7 +13,14 @@ const { resolveAgentBuildConfig } = require("./build-config.cjs");
 const BUILD_CONFIG = resolveAgentBuildConfig({ applicationName: app.getName() });
 const PRODUCT_NAME = BUILD_CONFIG.productName;
 const PRODUCT_TAGLINE = "Your browser interface. Your computer does the work.";
+const developmentInstance = BUILD_CONFIG.mode === "dev";
 if (app.getName() !== PRODUCT_NAME) app.setName(PRODUCT_NAME);
+if (developmentInstance) {
+  // A dev rebuild keeps its database and TLS preferences separate from installed apps.
+  const developmentUserData = path.join(os.tmpdir(), "media-toolbox-v2-electron-dev-profile");
+  fs.mkdirSync(developmentUserData, { recursive: true, mode: 0o700 });
+  app.setPath("userData", developmentUserData);
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -627,27 +635,29 @@ if (!app.requestSingleInstanceLock()) {
     // its own computer; the licensing server normally lives on the owner's
     // machine and is reached through the packaged public HTTPS URL. Developers
     // can still opt in explicitly through AGENT_LICENSE_SERVER_LOCAL_URL.
-    if (!process.env.AGENT_LICENSE_SERVER_LOCAL_URL && process.platform === "darwin" && fs.existsSync("/Volumes/Sandisk Exf")) {
+    if (!developmentInstance && !process.env.AGENT_LICENSE_SERVER_LOCAL_URL && process.platform === "darwin" && fs.existsSync("/Volumes/Sandisk Exf")) {
       process.env.AGENT_LICENSE_SERVER_LOCAL_URL = "http://127.0.0.1:4900";
     }
     process.env.DATA_DIR = path.join(app.getPath("userData"), "data");
-    process.env.AGENT_SETUP_URL = process.env.AGENT_SETUP_URL || "http://localhost:3000/local-agent";
+    process.env.AGENT_SETUP_URL = process.env.AGENT_SETUP_URL || BUILD_CONFIG.setupUrl;
     // This is a regular desktop application, not a background-only menu-bar
     // helper. Keep it in the Dock and let macOS install its application menu
     // when the dashboard window becomes the active app.
     if (process.platform === "darwin") app.dock?.show();
     const openAtLogin = !process.defaultApp && BUILD_CONFIG.mode === "prod";
-    app.setLoginItemSettings({ openAtLogin, args: openAtLogin ? ["--hidden"] : [] });
-    app.setAsDefaultProtocolClient("mediatoolbox");
+    if (!developmentInstance) {
+      app.setLoginItemSettings({ openAtLogin, args: openAtLogin ? ["--hidden"] : [] });
+      app.setAsDefaultProtocolClient("mediatoolbox");
+    }
     // Safari on macOS requires the existing trusted HTTPS loopback endpoint.
     // Windows/Linux browsers can reject the per-install self-signed
     // certificate, so their packaged agents use plain HTTP on loopback, which
     // those browsers treat as a trustworthy local origin.
-    const desktopAgentProtocol = process.platform === "darwin" ? "https" : "http";
+    const desktopAgentProtocol = developmentInstance ? "http" : process.platform === "darwin" ? "https" : "http";
     if (desktopAgentProtocol === "https") {
       const { ensureAgentCertificate } = await import("./tls.js");
       const certificate = await ensureAgentCertificate(path.join(app.getPath("userData"), "tls"));
-      trustLocalCertificate(certificate.certPath);
+      if (!developmentInstance) trustLocalCertificate(certificate.certPath);
       process.env.AGENT_TLS_CERT = certificate.certPath;
       process.env.AGENT_TLS_KEY = certificate.keyPath;
     }
@@ -672,6 +682,24 @@ if (!app.requestSingleInstanceLock()) {
       if (installedRuntime) console.log(`Using bundled agent runtime ${app.getVersion()} instead of older saved runtime ${installedRuntime.manifest.version}`);
       agent = await import("./server.js");
     }
+    if (typeof agent.setVideoCaptureHost === "function") {
+      try {
+        const sharedSecurityModule = installedRuntimeDirectory
+          ? path.join(installedRuntimeDirectory, "lib", "video-url-security.js")
+          : path.resolve(__dirname, "..", "lib", "video-url-security.js");
+        const { validatePublicHttpUrl, startPublicFetchProxy } = await import(pathToFileURL(sharedSecurityModule).href);
+        const { createVideoCaptureHost } = require("./video-capture.cjs");
+        const videoCaptureHost = createVideoCaptureHost({
+          BrowserWindow,
+          session,
+          createPublicProxy: startPublicFetchProxy,
+          validatePublicUrl: async (value) => validatePublicHttpUrl(value),
+        });
+        agent.setVideoCaptureHost(videoCaptureHost);
+      } catch {
+        console.warn("Local Agent browser capture is unavailable in this build.");
+      }
+    }
     if (typeof net?.fetch === "function" && typeof agent.setLicenseServerFetchImplementation === "function") {
       agent.setLicenseServerFetchImplementation((input, options) => net.fetch(input, options));
     }
@@ -681,9 +709,11 @@ if (!app.requestSingleInstanceLock()) {
     // the background when the SSD is already mounted and is retried whenever
     // the SSD appears later. A manual Stop action still suppresses retries
     // until the user explicitly starts the service again.
-    licenseServerManager.watchForStorage?.().catch((error) => {
-      console.warn("Automatic licensing-server startup is waiting:", error.message);
-    });
+    if (!developmentInstance) {
+      licenseServerManager.watchForStorage?.().catch((error) => {
+        console.warn("Automatic licensing-server startup is waiting:", error.message);
+      });
+    }
     setupAutoUpdater();
     setupApplicationMenu();
     const firstUpdateCheck = setTimeout(() => checkForUpdates().catch(() => undefined), 8000);

@@ -1,7 +1,9 @@
 import { applyMockRequest, formatMockProject, normalizeMockProject } from "../lib/mock-api.js";
+import { AGENT_CONNECTION_CONFIG, selectedAgentEnvironment } from "../config/agent-connection.js";
 import { agentBaseUrl, requestLocalAgentJson } from "./processing-client.js";
 
-export const NATIVE_MOCK_API_BASE_URL = "http://127.0.0.1:4788";
+const nativeHttpPort = AGENT_CONNECTION_CONFIG.nativeHttpPorts[selectedAgentEnvironment()];
+export const NATIVE_MOCK_API_BASE_URL = `http://127.0.0.1:${nativeHttpPort}`;
 
 export function exportMockProject(value) {
   return formatMockProject(value);

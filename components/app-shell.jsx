@@ -10,6 +10,7 @@ import { FreeAccessModal } from "./free-access-modal.jsx";
 import { metadataForPathname, normalizeSitePath } from "../lib/site-metadata.js";
 import { formatAccessDuration } from "../lib/access-duration.js";
 import { WorkspaceTopbar } from "./workspace-topbar.jsx";
+import { getLocalAdminSession } from "./license-client.js";
 
 const navigation = [
   { href: "/", label: "Home", detail: "NativeMedia Agent overview", icon: Home },
@@ -55,8 +56,6 @@ const workspaceToolGroups = [
     ],
   },
 ];
-
-const workspaceToolOptions = workspaceToolGroups.flatMap((group) => group.items);
 
 const workspaceResourceLinks = resourceNavigation.filter((item) => [
   "/guides",
@@ -115,7 +114,7 @@ function AgentSetupPrompt() {
   </div>;
 }
 
-export function AppShell({ children }) {
+export function AppShell({ children, hideAds = false, skipAccessChecks = false }) {
   const router = useRouter();
   const { pathname, asPath } = router;
   const currentPath = normalizeSitePath(asPath || pathname);
@@ -130,6 +129,7 @@ export function AppShell({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(false);
   const [localAgentStatus, setLocalAgentStatus] = useState(null);
+  const [websiteAdmin, setWebsiteAdmin] = useState(false);
   const [timerNow, setTimerNow] = useState(() => Date.now());
   const [pdfToolsOpen, setPdfToolsOpen] = useState(false);
   const [homeHeaderMenu, setHomeHeaderMenu] = useState(null);
@@ -160,6 +160,7 @@ export function AppShell({ children }) {
   }, []);
 
   useEffect(() => {
+    if (skipAccessChecks) return undefined;
     let active = true;
     const handleAgentStatus = (event) => {
       if (active) setLocalAgentStatus(event.detail || { available: false, connected: false });
@@ -167,6 +168,9 @@ export function AppShell({ children }) {
     window.addEventListener("media-toolbox-agent-status", handleAgentStatus);
 
     const check = () => probeLocalAgent().then((value) => { if (active) setLocalAgentStatus(value); }).catch(() => { if (active) setLocalAgentStatus({ available: false, connected: false }); });
+    const refreshOnFocus = () => { if (document.visibilityState === "visible") check(); };
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
     check();
 
     // The local-agent page owns its pairing checks. This shell only does one
@@ -174,10 +178,39 @@ export function AppShell({ children }) {
     return () => {
       active = false;
       window.removeEventListener("media-toolbox-agent-status", handleAgentStatus);
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
     };
-  }, [currentPath]);
+  }, [currentPath, skipAccessChecks]);
+
+  useEffect(() => {
+    if (skipAccessChecks) return undefined;
+    let active = true;
+    const refreshWebsiteAdmin = () => getLocalAdminSession()
+      .then((session) => { if (active) setWebsiteAdmin(Boolean(session.authenticated)); })
+      .catch(() => { if (active) setWebsiteAdmin(false); });
+    const handleVisibility = () => { if (document.visibilityState === "visible") refreshWebsiteAdmin(); };
+    window.addEventListener("media-toolbox-admin-auth", refreshWebsiteAdmin);
+    window.addEventListener("focus", refreshWebsiteAdmin);
+    window.addEventListener("storage", refreshWebsiteAdmin);
+    document.addEventListener("visibilitychange", handleVisibility);
+    refreshWebsiteAdmin();
+    return () => {
+      active = false;
+      window.removeEventListener("media-toolbox-admin-auth", refreshWebsiteAdmin);
+      window.removeEventListener("focus", refreshWebsiteAdmin);
+      window.removeEventListener("storage", refreshWebsiteAdmin);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [skipAccessChecks]);
 
   const authorization = localAgentStatus?.authorization || localAgentStatus?.health?.authorization;
+  const showAdminVideoTool = websiteAdmin || authorization?.mode === "admin";
+  const adminVideoToolItem = { href: "/admin/video-url-to-mp4", label: "Video URL to MP4", detail: "Private administrator video converter", icon: Film };
+  const visibleWorkspaceToolGroups = showAdminVideoTool
+    ? [...workspaceToolGroups, { label: "Admin tools", items: [adminVideoToolItem] }]
+    : workspaceToolGroups;
+  const visibleWorkspaceToolOptions = visibleWorkspaceToolGroups.flatMap((group) => group.items);
   const accessTimer = accessTimerFor(authorization, timerNow, localAgentStatus?.health?.trialAvailable);
   const agentSetupAttention = Boolean(localAgentStatus && !localAgentStatus.connected);
   // The Local agent page already has its full setup card. Avoid stacking the
@@ -346,8 +379,8 @@ export function AppShell({ children }) {
       openHeaderMenu={openHomeHeaderMenu}
       closeHeaderMenu={closeHomeHeaderMenu}
       closeHeaderMenuOnBlur={closeHomeHeaderMenuOnBlur}
-      toolGroups={workspaceToolGroups}
-      toolOptions={workspaceToolOptions}
+      toolGroups={visibleWorkspaceToolGroups}
+      toolOptions={visibleWorkspaceToolOptions}
       currentPath={currentPath}
       onToolChange={selectTool}
       resourceLinks={workspaceResourceLinks}
@@ -407,7 +440,7 @@ export function AppShell({ children }) {
         <AppFooter />
       </main>
     </div>
-    <FreeAccessModal pathname={currentPath} localAgentStatus={localAgentStatus} />
+    {!hideAds && <FreeAccessModal pathname={currentPath} localAgentStatus={localAgentStatus} />}
     </div>
   </>;
 }

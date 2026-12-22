@@ -518,7 +518,7 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(dashboardRenderer, /Update manually from GitHub Releases/);
   assert.match(electronMain, /hasDeveloperIdSignature/);
   assert.match(electronMain, /net\.fetch/);
-  assert.match(electronMain, /const desktopAgentProtocol = process\.platform === "darwin" \? "https" : "http"/);
+  assert.match(electronMain, /const desktopAgentProtocol = developmentInstance \? "http" : process\.platform === "darwin" \? "https" : "http"/);
   assert.match(electronMain, /if \(desktopAgentProtocol === "https"\)/);
   assert.match(electronMain, /process\.env\.AGENT_PROTOCOL = desktopAgentProtocol/);
   assert.match(electronMain, /checkPublicLicenseServer/);

@@ -25,10 +25,13 @@ files:
   - agent/free-access.js
   - worker/**/*
   - vendor/untrunc/**/*
+  - vendor/yt-dlp/**/*
+  - vendor/deno/**/*
   # Bundled fonts are used for text boxes and as the PDF text editor's
   # Devanagari fallback. Keep them in both full installers and runtime files.
   - public/fonts/**/*
   - components/processing-client.js
+  - config/agent-ports.cjs
   - package.json
   # Keep the desktop agent self-contained, but do not ship the Next.js website
   # and its development dependencies. The previous node_modules/**/* pattern
@@ -138,6 +141,10 @@ npmRebuild: false
 extraResources:
   - from: build/app-update.yml
     to: app-update.yml
+  - from: vendor/yt-dlp
+    to: yt-dlp
+  - from: vendor/deno
+    to: deno
   # Spawned child processes cannot use scripts inside app.asar. Keep the
   # licensing runtime in the real Electron Resources directory.
   - from: license-server

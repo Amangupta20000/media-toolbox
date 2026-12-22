@@ -307,7 +307,8 @@ export function LocalProcessingToolPage({ tool }) {
     try {
       setUploadProgress(1);
       const adminToken = usingAudioUrl ? storedAdminToken() : "";
-      const adminGrant = usingAudioUrl && processingMode === "local" && !adminToken ? await requestAudioUrlAdminGrant() : "";
+      const localAgentAdmin = locations?.local?.authorization?.mode === "admin" || locations?.local?.health?.authorization?.mode === "admin";
+      const adminGrant = usingAudioUrl && processingMode === "local" && !adminToken && !localAgentAdmin ? await requestAudioUrlAdminGrant() : "";
       const response = await uploadWithProgress(form, processingMode, setUploadProgress, { adminToken, adminGrant });
       const id = response.jobId || response.jobIds?.[0];
       if (!id) throw new Error("The processing job was not created.");

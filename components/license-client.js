@@ -143,7 +143,10 @@ export function getLicenseRequest(requestId, requestToken) {
 }
 
 export function loginLocalAdmin(username, password) {
-  return localAdminFetch({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+  return localAdminFetch({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) }).then((session) => {
+    if (session.authenticated && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("media-toolbox-admin-auth", { detail: { authenticated: true } }));
+    return session;
+  });
 }
 
 export function getLocalAdminSession() {
@@ -151,7 +154,9 @@ export function getLocalAdminSession() {
 }
 
 export function logoutLocalAdmin() {
-  return localAdminFetch({ method: "DELETE" });
+  return localAdminFetch({ method: "DELETE" }).finally(() => {
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("media-toolbox-admin-auth", { detail: { authenticated: false } }));
+  });
 }
 
 export async function loginLicenseAdmin(username, password) {

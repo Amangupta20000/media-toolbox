@@ -37,6 +37,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   const resultDownloadNote = await read("components/result-download-note.jsx");
   const pdfResultPreview = await read("components/pdf-result-preview.jsx");
   const history = await read("components/tool-history.jsx");
+  const adminVideoTool = await read("components/admin-video-url-to-mp4.jsx");
   const privacy = await read("pages/privacy.jsx");
   const terms = await read("pages/terms.jsx");
   const contact = await read("pages/contact.jsx");
@@ -84,7 +85,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(topbar, /className="mobile-tool-picker"/);
   assert.match(topbar, /id="mobile-tool-select"/);
   assert.match(topbar, /onToolChange/);
-  assert.match(shell, /toolOptions=\{workspaceToolOptions\}/);
+  assert.match(shell, /toolOptions=\{visibleWorkspaceToolOptions\}/);
   assert.match(styles, /\.mobile-tool-picker \{ display: none/);
   assert.match(styles, /\.topbar-status \{ display: none !important; \}/);
   assert.match(styles, /\.agent-setup-banner \{ display: none !important; \}/);
@@ -201,7 +202,8 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(processingMode, /Reliable processing on this device/);
   assert.match(processingMode, /Some features may be unavailable or less reliable/);
   assert.match(processingMode, /Checking browser support/);
-  assert.doesNotMatch(history, /server/i);
+  assert.match(history, /ToolHistory\(\{ tool, includeServer = false/);
+  assert.match(adminVideoTool, /ToolHistory tool=\{TOOL_ID\} includeServer=\{websiteAdmin\}/);
   assert.match(toolSeo, /Frequently asked questions/);
   assert.match(toolSeo, /export function ToolFaqContent/);
   assert.match(toolSeo, /<details className="tool-seo-faq-item"/);

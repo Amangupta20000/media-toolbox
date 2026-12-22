@@ -6,6 +6,7 @@ export default function Robots() {
 
 export function getServerSideProps({ res }) {
   const privatePaths = [
+    "Allow: /admin/video-url-to-mp4",
     "Disallow: /admin",
     "Disallow: /license-admin",
     "Disallow: /api/",

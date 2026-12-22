@@ -1,7 +1,10 @@
 import { browserCapabilities } from "./browser-processing.js";
+import { AGENT_CONNECTION_CONFIG, selectedAgentEnvironment } from "../config/agent-connection.js";
 
-const DEFAULT_AGENT_URL = "http://127.0.0.1:4789";
-const SECURE_AGENT_URL = "https://127.0.0.1:4789";
+const AGENT_PORT = AGENT_CONNECTION_CONFIG.ports[selectedAgentEnvironment()];
+const DEFAULT_AGENT_URL = `http://127.0.0.1:${AGENT_PORT}`;
+const SECURE_AGENT_URL = `https://127.0.0.1:${AGENT_PORT}`;
+const AGENT_PORTS = new Set(Object.values(AGENT_CONNECTION_CONFIG.ports).map(String));
 const TOKEN_KEY = "media-toolbox-agent-token";
 const TOKEN_EXPIRY_KEY = "media-toolbox-agent-token-expires";
 const SESSION_ID_KEY = "media-toolbox-agent-session-id";
@@ -12,7 +15,7 @@ const AGENT_BASE_KEY = "media-toolbox-agent-base";
 
 export function agentBaseUrl() {
   if (typeof window !== "undefined") {
-    const remembered = window.localStorage.getItem(AGENT_BASE_KEY);
+    const remembered = agentUrlForSelectedEnvironment(window.localStorage.getItem(AGENT_BASE_KEY));
     if (securePageSupportsPlainLoopback()) return DEFAULT_AGENT_URL;
     // A previous Windows/Linux agent release advertised HTTPS on this same
     // loopback port. Do not let that stale value win after the transport was
@@ -54,7 +57,7 @@ function securePageSupportsPlainLoopback() {
 }
 
 function configuredAgentBaseUrl() {
-  const configured = String(process.env.NEXT_PUBLIC_AGENT_URL || "").replace(/\/$/, "");
+  const configured = agentUrlForSelectedEnvironment(process.env.NEXT_PUBLIC_AGENT_URL);
   // HTTPS pages cannot fetch the agent's HTTP endpoint in Safari (mixed
   // content). The installed macOS agent therefore uses HTTPS, while the
   // installed Windows/Linux agents use the browser-compatible HTTP loopback
@@ -72,9 +75,24 @@ function isLoopbackAgentBase(value) {
   }
 }
 
+function agentUrlForSelectedEnvironment(value) {
+  const configured = String(value || "").replace(/\/$/, "");
+  if (!configured) return "";
+  try {
+    const parsed = new URL(configured);
+    if (isLoopbackAgentBase(parsed.href) && AGENT_PORTS.has(parsed.port)) parsed.port = String(AGENT_PORT);
+    return parsed.toString().replace(/\/$/, "");
+  } catch {
+    return configured;
+  }
+}
+
 export function agentBaseCandidates({ secure = isSecurePage(), configured = configuredAgentBaseUrl(), remembered = typeof window !== "undefined" ? window.localStorage.getItem(AGENT_BASE_KEY) : "" } = {}) {
   const plainLoopback = secure && securePageSupportsPlainLoopback();
-  // Released Windows/Linux agents always bind plain HTTP to 127.0.0.1:4789.
+  configured = agentUrlForSelectedEnvironment(configured);
+  remembered = agentUrlForSelectedEnvironment(remembered);
+  // The selected environment keeps discovery deterministic even when local
+  // storage remembers the other profile's port.
   // Keep discovery deterministic: stale HTTPS values and localhost aliases
   // must never create extra SSL requests or hide the real health error.
   if (plainLoopback) return [DEFAULT_AGENT_URL];
@@ -376,7 +394,11 @@ function requestOptions(mode, options = {}) {
 
 export async function requestLocalAgentJson(path, options = {}) {
   const token = await ensureLocalAgentSession();
-  const { payload } = await fetchLocalJson(path, requestOptions("local", { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } }));
+  const requestedPath = String(path || "");
+  const agentPath = requestedPath.startsWith("/v1/")
+    ? requestedPath
+    : `/v1${requestedPath.startsWith("/") ? requestedPath : `/${requestedPath}`}`;
+  const { payload } = await fetchLocalJson(agentPath, requestOptions("local", { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } }));
   return payload;
 }
 
@@ -456,6 +478,71 @@ export async function requestAudioUrlAdminGrant() {
   try { body = await response.json(); } catch { /* the status still explains the failure */ }
   if (!response.ok || !body.grant) throw new Error(body.error || "Website Admin login is required for media URL extraction.");
   return body.grant;
+}
+
+export async function requestVideoUrlAdminGrant() {
+  const challenge = await requestLocalAgentJson("/admin/video-url-grant/challenge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ origin: window.location.origin }),
+  });
+  const response = await fetch("/api/admin/video-url-grant", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ challenge: challenge.challenge, origin: window.location.origin }),
+  });
+  let body = {};
+  try { body = await response.json(); } catch { /* the status still explains the failure */ }
+  if (!response.ok || !body.grant) throw new Error(body.error || "Website Admin login is required for video URL conversion.");
+  return body.grant;
+}
+
+export async function probeAdminVideoUrl(sourceUrl) {
+  const response = await fetch("/api/admin/video-url-probe", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sourceUrl }),
+  });
+  let body = {};
+  try { body = await response.json(); } catch { /* use the status-based fallback */ }
+  if (!response.ok) throw new Error(body.error || "The video formats could not be checked.");
+  return body;
+}
+
+export async function probeLocalVideoUrl(sourceUrl, { websiteAdmin = false } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (websiteAdmin) headers["X-Media-Toolbox-Admin-Grant"] = await requestVideoUrlAdminGrant();
+  return requestLocalAgentJson("/video-url/probe", { method: "POST", headers, body: JSON.stringify({ sourceUrl }) });
+}
+
+export async function probeLocalCapturedVideo(sessionId, mediaId, { websiteAdmin = false } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (websiteAdmin) headers["X-Media-Toolbox-Admin-Grant"] = await requestVideoUrlAdminGrant();
+  return requestLocalAgentJson(`/video-capture/sessions/${encodeURIComponent(sessionId)}/probe`, { method: "POST", headers, body: JSON.stringify({ mediaId }) });
+}
+
+export async function createAdminVideoUrlJob({ sourceUrl, filename, videoHeight = "", videoAxis = "", audioLanguage = "" }) {
+  const response = await fetch("/api/admin/video-url-jobs", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sourceUrl, filename, videoHeight, videoAxis, audioLanguage }),
+  });
+  let body = {};
+  try { body = await response.json(); } catch { /* use the status-based fallback */ }
+  if (!response.ok || !body.jobId) throw new Error(body.error || "The Admin video URL job could not be created.");
+  return body;
+}
+
+export async function requestVideoCaptureJson(path, options = {}, { websiteAdmin = false } = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (websiteAdmin) headers["X-Media-Toolbox-Admin-Grant"] = await requestVideoUrlAdminGrant();
+  return requestLocalAgentJson(path, { ...options, headers });
 }
 
 function historyRequestOptions(options = {}) {

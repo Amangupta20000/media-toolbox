@@ -88,6 +88,26 @@ export function verifyAdminAudioGrant(value) {
   }
 }
 
+export function createAdminVideoUrlGrant({ challenge, origin } = {}) {
+  const expiresAt = Date.now() + AUDIO_GRANT_TTL_SECONDS * 1000;
+  return signAudioGrant({ kind: "video-url-admin", challenge: String(challenge || ""), origin: String(origin || ""), expiresAt });
+}
+
+export function verifyAdminVideoUrlGrant(value) {
+  const [payload, signature] = String(value || "").split(".");
+  if (!payload || !signature) return null;
+  const actualSignature = Buffer.from(signature);
+  const expectedSignature = Buffer.from(sign(payload));
+  if (actualSignature.length !== expectedSignature.length || !timingSafeEqual(actualSignature, expectedSignature)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (parsed.kind !== "video-url-admin" || !parsed.challenge || !parsed.origin || Number(parsed.expiresAt) <= Date.now()) return null;
+    return { challenge: String(parsed.challenge), origin: String(parsed.origin), expiresAt: Number(parsed.expiresAt) };
+  } catch {
+    return null;
+  }
+}
+
 function json(response, status, payload) {
   response.status(status).setHeader("Cache-Control", "no-store").json(payload);
 }

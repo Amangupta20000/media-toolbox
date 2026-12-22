@@ -8,7 +8,7 @@ import { formatBytes } from "./file-dropzone.jsx";
 import { DismissibleMessage } from "./dismissible-message.jsx";
 import { historyReopenMode, rememberHistoryEdit } from "./history-edit.js";
 import { historyPinKey, historyPinTokens, isHistoryItemPinned } from "./history-pins.js";
-import { deleteLocalHistory, getLocalHistory, openLocalResultsFolder } from "./processing-client.js";
+import { deleteLocalHistory, deleteServerHistory, getLocalHistory, getServerHistory, openLocalResultsFolder } from "./processing-client.js";
 import { AdsterraResponsiveBanner } from "./adsterra-responsive-banner.jsx";
 
 const toolNames = {
@@ -17,6 +17,7 @@ const toolNames = {
   "video-repair": "Video repair",
   "video-compressor": "Video compression",
   "audio-extractor": "Audio extraction",
+  "video-url-to-mp4": "Video URL to MP4",
   "pdf-to-images": "PDF to images",
   "pdf-editor": "PDF editing",
   "pdf-text-editor": "PDF text editing",
@@ -30,6 +31,7 @@ const toolIcons = {
   "video-repair": Film,
   "video-compressor": FileVideo,
   "audio-extractor": FileMusic,
+  "video-url-to-mp4": FileVideo,
   "pdf-to-images": FileImage,
   "pdf-editor": FileText,
   "pdf-text-editor": FileText,
@@ -102,8 +104,9 @@ async function loadLocalHistory(tool) {
   }
 }
 
-export function ToolHistory({ tool }) {
+export function ToolHistory({ tool, includeServer = false, adsEnabled = true }) {
   const [local, setLocal] = useState({ status: "loading", items: [], message: "" });
+  const [server, setServer] = useState({ status: includeServer ? "loading" : "unavailable", items: [], message: "" });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [deletingId, setDeletingId] = useState("");
@@ -125,12 +128,18 @@ export function ToolHistory({ tool }) {
     setMessage("");
     setSelectedIds(new Set());
     setPinnedIds(new Set());
-    const localResult = await loadLocalHistory(tool);
+    const [localResult, serverResult] = await Promise.all([
+      loadLocalHistory(tool),
+      includeServer
+        ? getServerHistory(tool).then((payload) => ({ status: "ready", items: Array.isArray(payload.items) ? payload.items : [], message: "" })).catch((error) => ({ status: "error", items: [], message: error instanceof Error ? error.message : "Server history could not be loaded." }))
+        : Promise.resolve({ status: "unavailable", items: [], message: "" }),
+    ]);
     setLocal(localResult);
-    if (localResult.status === "ready") {
+    setServer(serverResult);
+    if (localResult.status === "ready" || serverResult.status === "ready") {
       const storedPins = readHistoryPins(tool);
       const validPins = new Set();
-      localResult.items.forEach((item) => {
+      [...(localResult.status === "ready" ? localResult.items : []), ...(serverResult.status === "ready" ? serverResult.items : [])].forEach((item) => {
         const stableKey = historyPinKey(tool, item);
         if (storedPins.has(stableKey) || storedPins.has(String(item.id))) validPins.add(stableKey);
       });
@@ -142,9 +151,12 @@ export function ToolHistory({ tool }) {
 
   useEffect(() => {
     loadHistory().catch(() => undefined);
-  }, [tool]);
+  }, [tool, includeServer]);
 
-  const items = (local.status === "ready" ? local.items : []).map((item) => ({ ...item, storage: "local" }));
+  const items = [
+    ...(local.status === "ready" ? local.items : []).map((item) => ({ ...item, storage: "local" })),
+    ...(server.status === "ready" ? server.items : []).map((item) => ({ ...item, storage: "server" })),
+  ];
 
   const filteredItems = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -194,21 +206,22 @@ export function ToolHistory({ tool }) {
   };
 
   const removeItems = async (itemsToRemove) => {
-    const targets = itemsToRemove.filter((item) => item.storage === "local" && item.id);
+    const targets = itemsToRemove.filter((item) => ["local", "server"].includes(item.storage) && item.id);
     if (!targets.length || bulkDeleting) return;
     const prompt = targets.length === 1
-      ? `Delete ${targets[0].result?.filename || "this result"} from this device?`
-      : `Delete ${targets.length} selected results from this device?`;
+      ? `Delete ${targets[0].result?.filename || "this result"} from ${targets[0].storage === "local" ? "this device" : "server history"}?`
+      : `Delete ${targets.length} selected results from their current storage?`;
     if (!window.confirm(prompt)) return;
     setDeletingId(targets.length === 1 ? targets[0].id : "");
     setDeletingIds(new Set(targets.map((item) => item.id)));
     setBulkDeleting(true);
     setMessage("");
     try {
-      const results = await Promise.allSettled(targets.map((item) => deleteLocalHistory(item.id)));
+      const results = await Promise.allSettled(targets.map((item) => item.storage === "server" ? deleteServerHistory(item.id) : deleteLocalHistory(item.id)));
       const deletedIds = new Set(targets.filter((_, index) => results[index].status === "fulfilled").map((item) => item.id));
       const failed = results.filter((result) => result.status === "rejected");
       setLocal((current) => ({ ...current, items: current.items.filter((entry) => !deletedIds.has(entry.id)) }));
+      setServer((current) => ({ ...current, items: current.items.filter((entry) => !deletedIds.has(entry.id)) }));
       setSelectedIds((current) => {
         const next = new Set(current);
         deletedIds.forEach((id) => next.delete(id));
@@ -247,8 +260,10 @@ export function ToolHistory({ tool }) {
   };
 
   const localReady = local.status === "ready";
+  const serverReady = server.status === "ready";
+  const historyReady = localReady || serverReady;
   const isPdfTool = tool.startsWith("pdf-");
-  const historyState = loading ? "loading" : !localReady ? local.status : !items.length ? "empty" : filteredItems.length ? "ready" : "filtered-empty";
+  const historyState = loading ? "loading" : !historyReady ? (includeServer ? server.status : local.status) : !items.length ? "empty" : filteredItems.length ? "ready" : "filtered-empty";
 
   const openResultsFolder = async () => {
     setOpeningResults(true);
@@ -284,26 +299,26 @@ export function ToolHistory({ tool }) {
   };
 
   return <>
-    <AdsterraResponsiveBanner />
+    {adsEnabled && <AdsterraResponsiveBanner />}
     <section className={`history-panel${isPdfTool ? " pdf-history-panel" : ""}`} data-design={isPdfTool ? "design-2" : undefined} data-history-state={historyState} aria-labelledby={`${tool}-history-title`}>
     <div className="history-panel-heading">
-      <div><span className="section-kicker"><span className="kicker-line" /> Saved results</span><h2 id={`${tool}-history-title`}><Icon size={21} /> {toolNames[tool] || "Tool"} history</h2><p>Download or remove results kept by the Local agent.</p></div>
+      <div><span className="section-kicker"><span className="kicker-line" /> Saved results</span><h2 id={`${tool}-history-title`}><Icon size={21} /> {toolNames[tool] || "Tool"} history</h2><p>{includeServer ? "Review results saved by the Local Agent or server." : "Download or remove results kept by the Local agent."}</p></div>
       <div className="history-heading-actions">{localReady && <button className="secondary-button" type="button" onClick={openResultsFolder} disabled={openingResults || bulkDeleting}><FolderOpen size={16} /> {openingResults ? "Opening…" : "Open Results folder"}</button>}{selectedItems.length > 0 && <button className="secondary-button history-bulk-delete" type="button" onClick={() => removeItems(selectedItems)} disabled={bulkDeleting}><Trash2 size={16} /> {bulkDeleting ? "Deleting…" : `Delete selected (${selectedItems.length})`}</button>}<button className="secondary-button" type="button" onClick={loadHistory} disabled={loading || bulkDeleting}><RefreshCw className={loading ? "spin" : ""} size={16} /> Refresh</button></div>
     </div>
-    {loading && <div className="history-empty"><RefreshCw className="spin" size={24} /><strong>Loading history</strong><span>Checking saved results on this device.</span></div>}
-    {!loading && !localReady && <div className="history-empty"><AlertTriangle size={22} /><strong>History is unavailable</strong><span>{local.message || "Authorize the Local agent to view saved results."}</span><Link className="secondary-button" href="/local-agent">Open Local agent setup</Link></div>}
-    {!loading && local.status !== "ready" && <div className="history-source-note"><strong>{local.status === "unsupported" ? "Local history unavailable" : "Local agent"}</strong><span>{local.message || "Pair the Local agent to view files saved on this device."}</span><Link href="/local-agent">Open setup</Link></div>}
-    {!loading && localReady && !items.length && <div className="history-empty"><Icon size={25} /><strong>No saved results yet</strong><span>Results created with the Local agent appear here automatically.</span></div>}
-    {!loading && localReady && items.length > 0 && <div className="history-filters" aria-label="History filters"><label>Search<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filename or location" /></label><label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="saved">Saved</option><option value="completed">Completed</option></select></label><label>File size<select value={sizeFilter} onChange={(event) => setSizeFilter(event.target.value)}><option value="all">Any size</option><option value="small">Under 1 MB</option><option value="medium">1–10 MB</option><option value="large">10 MB or more</option></select></label><label>Sort<select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name</option><option value="size">Largest file</option></select></label></div>}
-    {!loading && localReady && filteredItems.length > 0 && <div className="history-selection-bar"><label><input ref={selectVisibleRef} type="checkbox" checked={allVisibleSelected} onChange={toggleVisibleSelection} disabled={bulkDeleting} aria-label="Select visible history results" /> <span>Select visible</span></label><span>{selectedIds.size ? `${selectedIds.size} selected` : "Select results to delete them together."}</span></div>}
-    {!loading && localReady && items.length > 0 && !filteredItems.length && <div className="history-empty history-filter-empty"><Icon size={25} /><strong>No matching results</strong><span>Change the search or filters to see saved results.</span></div>}
+    {loading && <div className="history-empty"><RefreshCw className="spin" size={24} /><strong>Loading history</strong><span>Checking saved results on this device and server.</span></div>}
+    {!loading && !historyReady && <div className="history-empty"><AlertTriangle size={22} /><strong>History is unavailable</strong><span>{local.message || "Authorize the Local agent to view saved results."}</span><Link className="secondary-button" href="/local-agent">Open Local agent setup</Link></div>}
+    {!loading && !localReady && (serverReady || includeServer) && <div className="history-source-note"><strong>{local.status === "unsupported" ? "Local history unavailable" : "Local agent"}</strong><span>{local.message || "Pair the Local agent to view files saved on this device."}</span><Link href="/local-agent">Open setup</Link></div>}
+    {!loading && historyReady && !items.length && <div className="history-empty"><Icon size={25} /><strong>No saved results yet</strong><span>Results created with the Local agent appear here automatically.</span></div>}
+    {!loading && historyReady && items.length > 0 && <div className="history-filters" aria-label="History filters"><label>Search<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filename or location" /></label><label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="saved">Saved</option><option value="completed">Completed</option></select></label><label>File size<select value={sizeFilter} onChange={(event) => setSizeFilter(event.target.value)}><option value="all">Any size</option><option value="small">Under 1 MB</option><option value="medium">1–10 MB</option><option value="large">10 MB or more</option></select></label><label>Sort<select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name</option><option value="size">Largest file</option></select></label></div>}
+    {!loading && historyReady && filteredItems.length > 0 && <div className="history-selection-bar"><label><input ref={selectVisibleRef} type="checkbox" checked={allVisibleSelected} onChange={toggleVisibleSelection} disabled={bulkDeleting} aria-label="Select visible history results" /> <span>Select visible</span></label><span>{selectedIds.size ? `${selectedIds.size} selected` : "Select results to delete them together."}</span></div>}
+    {!loading && historyReady && items.length > 0 && !filteredItems.length && <div className="history-empty history-filter-empty"><Icon size={25} /><strong>No matching results</strong><span>Change the search or filters to see saved results.</span></div>}
     {!loading && filteredItems.length > 0 && <div className="history-list">{filteredItems.map((item) => {
       const result = item.result || {};
       const isPinned = isHistoryItemPinned(tool, item, pinnedIds);
       return <article className={`history-item${isPinned ? " is-pinned" : ""}`} key={`${item.storage}-${item.id}`}>
         <label className="history-item-select"><input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item.id)} disabled={bulkDeleting} aria-label={`Select ${result.filename || "saved result"}`} /></label><div className="history-item-icon"><Icon size={19} /></div>
         <div className="history-item-copy"><strong title={result.filename}>{result.filename || "Saved result"}</strong><span>{historyDate(item.createdAt || item.updatedAt)} · {formatBytes(result.bytes || 0)} · {item.storage === "local" ? "Local" : "Saved result"}</span><small>{isPinned && <span className="history-pin-badge">Pinned</span>}<span className="history-status-badge">{(item.historyStatus || "completed") === "saved" ? "Saved" : "Completed"}</span><span className="history-item-location">{item.location || (item.storage === "local" ? "Local agent Results folder" : "Temporary processing storage")}</span></small></div>
-        <div className="history-item-actions"><button className={`icon-button history-pin-button${isPinned ? " is-pinned" : ""}`} type="button" onClick={() => togglePinned(item)} disabled={bulkDeleting} aria-pressed={isPinned} aria-label={`${isPinned ? "Unpin" : "Pin"} ${result.filename || "saved result"}`} title={isPinned ? "Remove pin" : "Pin to top"}><Star size={17} fill={isPinned ? "currentColor" : "none"} /></button>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="icon-button history-edit-button" type="button" onClick={() => editItem(item)} disabled={bulkDeleting} aria-label={`Edit ${result.filename || "saved result"}`} title="Edit file"><Pencil size={17} /></button>}<button className="icon-button history-preview-button" type="button" onClick={() => setPreviewItem(item)} disabled={bulkDeleting} aria-label={`Preview ${result.filename || "saved result"}`} title="Preview"><Eye size={17} /></button><a className="secondary-button" href={result.downloadUrl} download={result.filename} aria-disabled={bulkDeleting} onClick={(event) => { if (bulkDeleting) event.preventDefault(); }}><Download size={16} /> Download</a><button className="icon-button history-delete-button" type="button" onClick={() => removeItem(item)} disabled={deletingIds.has(item.id)} aria-label={`Delete ${result.filename || "saved result"}`} title={item.storage === "local" ? "Delete from device" : "Delete result"}><Trash2 size={17} /></button></div>
+        <div className="history-item-actions"><button className={`icon-button history-pin-button${isPinned ? " is-pinned" : ""}`} type="button" onClick={() => togglePinned(item)} disabled={bulkDeleting} aria-pressed={isPinned} aria-label={`${isPinned ? "Unpin" : "Pin"} ${result.filename || "saved result"}`} title={isPinned ? "Remove pin" : "Pin to top"}><Star size={17} fill={isPinned ? "currentColor" : "none"} /></button>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images", "video-url-to-mp4"].includes(tool) && <button className="icon-button history-edit-button" type="button" onClick={() => editItem(item)} disabled={bulkDeleting} aria-label={`Edit ${result.filename || "saved result"}`} title="Edit file"><Pencil size={17} /></button>}<button className="icon-button history-preview-button" type="button" onClick={() => setPreviewItem(item)} disabled={bulkDeleting} aria-label={`Preview ${result.filename || "saved result"}`} title="Preview"><Eye size={17} /></button><a className="secondary-button" href={result.downloadUrl} download={result.filename} aria-disabled={bulkDeleting} onClick={(event) => { if (bulkDeleting) event.preventDefault(); }}><Download size={16} /> Download</a><button className="icon-button history-delete-button" type="button" onClick={() => removeItem(item)} disabled={deletingIds.has(item.id)} aria-label={`Delete ${result.filename || "saved result"}`} title={item.storage === "local" ? "Delete from device" : "Delete result"}><Trash2 size={17} /></button></div>
       </article>;
     })}</div>}
     {!loading && <p className="history-note">Delete removes the selected result from its current storage. If the file is missing or the Local agent is unavailable, the history listing stays.</p>}
@@ -423,12 +438,12 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
       <div className="history-preview-body">
         {!previewUrl && <DismissibleMessage className="preview-unavailable" resetKey="missing-preview"><AlertTriangle size={18} /><span>This saved result is no longer available for preview.</span></DismissibleMessage>}
         {previewUrl && (tool === "image-converter" || tool === "svg-to-png" || (tool === "sign-images-pdfs" && !/\.pdf$/i.test(result.filename || ""))) && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-image-preview`}><AlertTriangle size={18} /><span>This image cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <img className="history-preview-image" src={previewUrl} alt={`Preview of ${result.filename || "saved image"}`} onError={() => setPreviewError(true)} />)}
-        {previewUrl && (tool === "video-repair" || tool === "video-compressor") && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-video-preview`}><AlertTriangle size={18} /><span>This video cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <video className="history-preview-video" controls autoPlay={false} preload="metadata" playsInline onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved video"}`}><source src={previewUrl} /></video>)}
+        {previewUrl && (tool === "video-repair" || tool === "video-compressor" || tool === "video-url-to-mp4") && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-video-preview`}><AlertTriangle size={18} /><span>This video cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <video className="history-preview-video" controls autoPlay={false} preload="metadata" playsInline onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved video"}`}><source src={previewUrl} /></video>)}
         {previewUrl && tool === "audio-extractor" && (previewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-audio-preview`}><AlertTriangle size={18} /><span>This audio cannot be previewed in this browser, but it can still be downloaded.</span></DismissibleMessage> : <audio className="history-preview-audio" controls preload="metadata" onError={() => setPreviewError(true)} aria-label={`Preview of ${result.filename || "saved audio"}`}><source src={previewUrl} /></audio>)}
         {tool === "pdf-to-images" && <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-archive-preview`}><FileImage size={18} /><span>This result is a ZIP archive containing {result.pageCount || "the"} numbered page images. Download it to view the images.</span></DismissibleMessage>}
         {previewUrl && isPdfResult && (pdfPreviewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-pdf-preview`}><AlertTriangle size={18} /><span>{pdfPreviewError} Download the PDF to view it.</span></DismissibleMessage> : pdfIframeSrc ? <iframe className="history-preview-pdf" src={pdfIframeSrc} title={`Preview of ${result.filename || "saved PDF"}`} loading="eager" referrerPolicy="no-referrer" /> : <p className="preview-loading">Loading PDF preview…</p>)}
       </div>
-      <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
+      <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images", "video-url-to-mp4"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
       </div>
     </div>
   </div>, portalRoot);

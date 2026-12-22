@@ -10,9 +10,10 @@ import { fileURLToPath } from "node:url";
 import buildConfigModule from "./build-config.cjs";
 import { getJob, getJobForPublic, claimNextJob, deleteJob, listExpiredJobs, listRetainedJobs, replaceRetainedJob, updateJob, appendJobLog } from "../lib/db.js";
 import { config, paths } from "../lib/config.js";
-import { createJobFromMultipart, likelyFileForTool, parseMultipart } from "../lib/job-intake.js";
+import { createJobFromMultipart, createVideoUrlToMp4Job, likelyFileForTool, parseMultipart, validateVideoUrlSource } from "../lib/job-intake.js";
 import { recognizePdfText } from "../lib/pdf-ocr.js";
 import { firstAvailable, runCommand } from "../lib/command.js";
+import { probeVideoUrl } from "../lib/video-url-probe.js";
 import { processJob, writeCapabilities } from "../worker/index.js";
 import { applyMockRequest, MOCK_API_LIMITS, MockApiError } from "../lib/mock-api.js";
 import { deleteMockProject, getMockProject, listMockProjects, saveMockProject } from "../lib/mock-api-storage.js";
@@ -27,7 +28,7 @@ const BUILD_CONFIG = resolveAgentBuildConfig();
 const DEFAULT_PORT = BUILD_CONFIG.agentPort;
 const DEFAULT_NATIVE_HTTP_PORT = BUILD_CONFIG.nativeHttpPort;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-const HISTORY_TOOLS = new Set(["image-converter", "svg-to-png", "video-repair", "video-compressor", "audio-extractor", "pdf-to-images", "pdf-editor", "pdf-text-editor", "pdf-compressor", "sign-images-pdfs"]);
+const HISTORY_TOOLS = new Set(["image-converter", "svg-to-png", "video-repair", "video-compressor", "audio-extractor", "video-url-to-mp4", "pdf-to-images", "pdf-editor", "pdf-text-editor", "pdf-compressor", "sign-images-pdfs"]);
 const state = {
   server: null,
   nativeHttpServer: null,
@@ -37,11 +38,19 @@ const state = {
   pairingCode: String(randomInt(100000, 1000000)),
   sessions: new Map(),
   audioAdminChallenges: new Map(),
+  videoUrlAdminChallenges: new Map(),
+  videoUrlPrivateData: new Map(),
   allowedOrigins: new Set(),
   queueRunning: false,
   cleanupTimer: null,
   authorizationMode: "locked",
 };
+let videoCaptureHost = null;
+
+export function setVideoCaptureHost(host) {
+  if (videoCaptureHost && videoCaptureHost !== host) videoCaptureHost.closeAll?.();
+  videoCaptureHost = host || null;
+}
 const adbReverseState = {
   command: null,
   serials: new Set(),
@@ -243,6 +252,9 @@ function pruneExpiredSessions() {
   for (const [challenge, entry] of state.audioAdminChallenges) {
     if (entry.expiresAt < now) state.audioAdminChallenges.delete(challenge);
   }
+  for (const [challenge, entry] of state.videoUrlAdminChallenges) {
+    if (entry.expiresAt < now) state.videoUrlAdminChallenges.delete(challenge);
+  }
   if (changed) rebuildAllowedOrigins();
 }
 
@@ -276,6 +288,34 @@ async function verifyWebAudioAdminGrant(grant, origin, session) {
     const pending = state.audioAdminChallenges.get(challenge);
     if (!pending || pending.expiresAt <= Date.now() || pending.origin !== requestedOrigin || pending.token !== session.token) return false;
     state.audioAdminChallenges.delete(challenge);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function verifyWebVideoUrlAdminGrant(grant, origin, session) {
+  const requestedGrant = String(grant || "").trim();
+  const requestedOrigin = String(origin || "").trim();
+  if (!requestedGrant || !requestedOrigin || !state.allowedOrigins.has(requestedOrigin) || !session) return false;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
+  try {
+    const response = await fetch(`${requestedOrigin}/api/admin/video-url-grant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ grant: requestedGrant }),
+      signal: controller.signal,
+    });
+    let body = {};
+    try { body = await response.json(); } catch { /* the status still explains the failure */ }
+    if (!response.ok || body.authorized !== true || body.origin !== requestedOrigin) return false;
+    const challenge = String(body.challenge || "");
+    const pending = state.videoUrlAdminChallenges.get(challenge);
+    if (!pending || pending.expiresAt <= Date.now() || pending.origin !== requestedOrigin || pending.token !== session.token) return false;
+    state.videoUrlAdminChallenges.delete(challenge);
     return true;
   } catch {
     return false;
@@ -449,6 +489,7 @@ function localJob(job, token) {
 }
 
 async function cleanupJob(jobId) {
+  state.videoUrlPrivateData.delete(jobId);
   const job = getJob(jobId);
   if (!job) return;
   const sourceDirectory = path.dirname(job.source_path);
@@ -604,7 +645,12 @@ async function processQueue() {
     while (true) {
       const job = claimNextJob();
       if (!job) break;
-      await processJob(job);
+      const privateData = state.videoUrlPrivateData.get(job.id);
+      try {
+        await processJob(privateData ? { ...job, privateRequestHeaders: privateData.headers, privateCookies: privateData.cookies } : job);
+      } finally {
+        state.videoUrlPrivateData.delete(job.id);
+      }
       const completed = getJob(job.id);
       if (completed?.status === "completed") await moveKeptResult(completed);
     }
@@ -925,6 +971,7 @@ async function handle(request, response) {
       platform: process.platform,
       arch: process.arch,
       mockApi: { nativeHttpPort: state.nativeHttpPort },
+      videoCapture: Boolean(videoCaptureHost),
       paired,
       sessionCount,
       trustedOrigin,
@@ -1012,6 +1059,95 @@ async function handle(request, response) {
     }
   }
 
+  if (url.pathname === "/v1/admin/video-url-grant/challenge" && request.method === "POST") {
+    try {
+      const body = await readJson(request);
+      const requestedOrigin = validateWebsiteOrigin(body.origin || request.headers.origin, request.headers.origin);
+      if (requestedOrigin !== auth.session.origin || auth.session.scope === "history") throw new Error("The video URL Admin grant must use the paired processing session.");
+      const challenge = randomUUID();
+      const expiresAt = Date.now() + 90 * 1000;
+      state.videoUrlAdminChallenges.set(challenge, { token: auth.token, origin: requestedOrigin, expiresAt });
+      return json(response, 200, { challenge, expiresAt }, request, origin);
+    } catch (error) {
+      return json(response, 400, { error: error instanceof Error ? error.message : "The video URL Admin grant could not be created." }, request, origin);
+    }
+  }
+
+  if (url.pathname === "/v1/video-url/probe" && request.method === "POST") {
+    const grant = String(request.headers["x-media-toolbox-admin-grant"] || "").trim();
+    const adminToken = String(request.headers["x-media-toolbox-admin-token"] || "").trim();
+    const websiteAdmin = grant ? await verifyWebVideoUrlAdminGrant(grant, auth.session.origin, auth.session) : false;
+    const permitted = authorization.mode === "admin" || (adminToken && await isLicenseAdminTokenValid(adminToken)) || websiteAdmin;
+    if (!permitted) return json(response, 403, { error: "Website Admin login or Local Agent Admin mode is required for video format checking.", code: "admin_required_for_video_probe" }, request, origin);
+    try {
+      return json(response, 200, await probeVideoUrl((await readJson(request)).sourceUrl), request, origin);
+    } catch (error) {
+      return json(response, Number(error?.statusCode) || 422, { error: error instanceof Error ? error.message : "The video formats could not be checked." }, request, origin);
+    }
+  }
+
+  const videoCaptureMatch = url.pathname.match(/^\/v1\/video-capture\/sessions(?:\/([^/]+)(?:\/(jobs|probe))?)?$/);
+  if (videoCaptureMatch) {
+    if (!videoCaptureHost) return json(response, 503, { error: "Video capture windows are available in the Local Agent desktop app only.", code: "video_capture_unavailable" }, request, origin);
+    const grant = String(request.headers["x-media-toolbox-admin-grant"] || "").trim();
+    const adminToken = String(request.headers["x-media-toolbox-admin-token"] || "").trim();
+    const websiteAdmin = grant ? await verifyWebVideoUrlAdminGrant(grant, auth.session.origin, auth.session) : false;
+    const permitted = authorization.mode === "admin" || (adminToken && await isLicenseAdminTokenValid(adminToken)) || websiteAdmin;
+    if (!permitted) return json(response, 403, { error: "Website Admin login or Local Agent Admin mode is required for video capture.", code: "admin_required_for_video_capture" }, request, origin);
+    const sessionId = videoCaptureMatch[1] ? decodeURIComponent(videoCaptureMatch[1]) : "";
+    const action = videoCaptureMatch[2] || "";
+    const jobsAction = action === "jobs";
+    const probeAction = action === "probe";
+    try {
+      if (!sessionId && request.method === "GET") return json(response, 200, { sessions: videoCaptureHost.list() }, request, origin);
+      if (!sessionId && request.method === "POST") {
+        const body = await readJson(request);
+        const sourceUrl = validateVideoUrlSource(body.sourceUrl);
+        return json(response, 201, { session: await videoCaptureHost.open(sourceUrl) }, request, origin);
+      }
+      if (sessionId && probeAction && request.method === "POST") {
+        const body = await readJson(request);
+        const source = await videoCaptureHost.source(sessionId, body.mediaId, { preferManifest: true });
+        return json(response, 200, await probeVideoUrl(source.url, { headers: source.headers, cookies: source.cookies }), request, origin);
+      }
+      if (sessionId && jobsAction && request.method === "POST") {
+        const body = await readJson(request);
+        const captureMode = ["browser-full", "browser-buffered", "browser-stream"].includes(body.captureMode) ? body.captureMode : "browser-stream";
+        const source = await videoCaptureHost.source(sessionId, body.mediaId, { preferManifest: captureMode !== "browser-buffered" });
+        const id = randomUUID();
+        const jobDir = path.join(paths.jobs, id);
+        await fsp.mkdir(jobDir, { recursive: true });
+        try {
+          await createVideoUrlToMp4Job({
+            id,
+            jobDir,
+          fields: { tool: "video-url-to-mp4", sourceUrl: source.url, filename: body.filename, videoHeight: body.videoHeight, videoAxis: body.videoAxis, audioLanguage: body.audioLanguage, captureMode, captureSourceKind: source.kind, retention: "keep", historyStatus: "completed" },
+            allowRemoteMediaUrl: true,
+            captureSource: true,
+          });
+          state.videoUrlPrivateData.set(id, { headers: source.headers || {}, cookies: source.cookies || [] });
+          processQueue().catch((error) => console.error("Local agent video URL queue failed", error));
+          return json(response, 202, { jobId: id, status: "queued" }, request, origin);
+        } catch (error) {
+          await fsp.rm(jobDir, { recursive: true, force: true });
+          throw error;
+        }
+      }
+      if (sessionId && !jobsAction && request.method === "GET") {
+        const session = videoCaptureHost.list().find((entry) => entry.id === sessionId);
+        return session ? json(response, 200, { session }, request, origin) : json(response, 404, { error: "The Local Agent capture window is no longer open." }, request, origin);
+      }
+      if (sessionId && !jobsAction && request.method === "DELETE") {
+        return videoCaptureHost.close(sessionId)
+          ? json(response, 200, { ok: true }, request, origin)
+          : json(response, 404, { error: "The Local Agent capture window is no longer open." }, request, origin);
+      }
+      return json(response, 405, { error: "Method not allowed." }, request, origin);
+    } catch (error) {
+      return json(response, Number(error?.statusCode) || 400, { error: error instanceof Error ? error.message : "The video capture request failed.", ...(error?.code ? { code: error.code } : {}) }, request, origin);
+    }
+  }
+
   if (url.pathname === "/v1/mock-apis" && request.method === "GET") {
     const projects = await listMockProjects();
     return json(response, 200, { items: projects }, request, origin);
@@ -1087,9 +1223,9 @@ async function handle(request, response) {
   if (url.pathname === "/v1/capabilities" && request.method === "GET") {
     try {
       const value = JSON.parse(await fsp.readFile(paths.capabilities, "utf8"));
-      return json(response, 200, { ...value, agentVersion: AGENT_VERSION, protocolVersion: PROTOCOL_VERSION, mockApi: { hosting: "localhost", nativeHttpPort: state.nativeHttpPort, postActions: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }, request, origin);
+      return json(response, 200, { ...value, video: { ...(value.video || {}), videoCapture: Boolean(videoCaptureHost) }, agentVersion: AGENT_VERSION, protocolVersion: PROTOCOL_VERSION, mockApi: { hosting: "localhost", nativeHttpPort: state.nativeHttpPort, postActions: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }, request, origin);
     } catch {
-      return json(response, 200, { status: "starting", agentVersion: AGENT_VERSION, protocolVersion: PROTOCOL_VERSION, pdf: { signing: true }, image: {}, video: {}, mockApi: { hosting: "localhost", nativeHttpPort: state.nativeHttpPort, postActions: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }, request, origin);
+      return json(response, 200, { status: "starting", agentVersion: AGENT_VERSION, protocolVersion: PROTOCOL_VERSION, pdf: { signing: true }, image: {}, video: { videoUrlToMp4: false, videoCapture: Boolean(videoCaptureHost) }, mockApi: { hosting: "localhost", nativeHttpPort: state.nativeHttpPort, postActions: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }, request, origin);
     }
   }
 
@@ -1177,18 +1313,20 @@ async function handle(request, response) {
     try {
       const unlimitedPdfEditor = authorization.mode === "admin";
       const { fields, files } = await parseMultipart(request, jobDir, unlimitedPdfEditor ? { fileSize: Number.POSITIVE_INFINITY, maxFiles: Number.POSITIVE_INFINITY } : undefined);
-      const remoteMediaRequested = fields.tool === "audio-extractor" && String(fields.sourceUrl || "").trim();
+      const remoteMediaRequested = ["audio-extractor", "video-url-to-mp4"].includes(fields.tool) && String(fields.sourceUrl || "").trim();
       const webAdminToken = String(request.headers["x-media-toolbox-admin-token"] || "").trim();
       const webAdminGrant = String(request.headers["x-media-toolbox-admin-grant"] || "").trim();
       const webAdminGrantAuthorized = remoteMediaRequested && webAdminGrant
-        ? await verifyWebAudioAdminGrant(webAdminGrant, auth.session.origin, auth.session)
+        ? fields.tool === "video-url-to-mp4"
+          ? await verifyWebVideoUrlAdminGrant(webAdminGrant, auth.session.origin, auth.session)
+          : await verifyWebAudioAdminGrant(webAdminGrant, auth.session.origin, auth.session)
         : false;
       const allowRemoteMediaUrl = Boolean(!remoteMediaRequested
         || authorization.mode === "admin"
         || (webAdminToken && await isLicenseAdminTokenValid(webAdminToken))
         || webAdminGrantAuthorized);
       if (remoteMediaRequested && !allowRemoteMediaUrl) {
-        const error = new Error("Media URL extraction is restricted to an authorized Admin session.");
+        const error = new Error("Media URL processing is restricted to an authorized Admin session.");
         error.statusCode = 403;
         error.code = "admin_required_for_media_url";
         throw error;
@@ -1462,6 +1600,9 @@ export async function stopAgentServer() {
   if (state.cleanupTimer) clearInterval(state.cleanupTimer);
   state.cleanupTimer = null;
   await stopAndroidReverse();
+  videoCaptureHost?.closeAll?.();
+  videoCaptureHost = null;
+  state.videoUrlPrivateData.clear();
   if (state.nativeHttpServer) await new Promise((resolve) => state.nativeHttpServer.close(resolve));
   state.nativeHttpServer = null;
   state.nativeHttpPort = null;

@@ -3,12 +3,18 @@ import path from "node:path";
 import { paths } from "../../../../lib/config.js";
 import { deleteJob, getJob, getJobForPublic, updateJob } from "../../../../lib/db.js";
 import { isValidJobId } from "../../../../lib/job-id.js";
+import { validSession } from "../../admin/session.js";
 
 export default async function handler(request, response) {
   const id = String(request.query.id || "");
   if (!isValidJobId(id)) return response.status(404).json({ error: "Job not found" });
   const job = getJob(id);
   if (!job) return response.status(404).json({ error: "Job not found" });
+  if (job.tool === "video-url-to-mp4") {
+    response.setHeader("X-Robots-Tag", "noindex, nofollow");
+    response.setHeader("Cache-Control", "private, no-store");
+    if (!validSession(request)) return response.status(404).json({ error: "Job not found" });
+  }
   if (request.method === "DELETE") {
     if (job.status === "processing") {
       updateJob(id, {

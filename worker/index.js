@@ -14,9 +14,12 @@ import { renderPdfToImageArchive } from "../lib/pdf-to-images.js";
 import { rotatedImageDrawPlacement } from "../lib/pdf-image-placement.js";
 import { layoutPdfTextRuns, textBoxColor, textBoxDrawPlacement, textBoxFontDefinition, textBoxFontName, textBoxTextRuns } from "../lib/pdf-text-box.js";
 import { readBundledPdfFont } from "../lib/pdf-font-assets.js";
-import { safePdfOutputFilename, validateMediaSourceUrl } from "../lib/job-intake.js";
+import { safePdfOutputFilename, validateMediaSourceUrl, validateVideoUrlSource } from "../lib/job-intake.js";
 import { pdfEditBaseStem } from "../lib/pdf-filenames.js";
 import { PDF_EDITOR_OBJECT_MARKER, attachEditablePdfProject, createEditableProject } from "../lib/pdf-editor-project.js";
+import { startPublicFetchProxy } from "../lib/video-url-security.js";
+import { videoDownloadProfile } from "../lib/video-download-profile.js";
+import { videoSyncPlan } from "../lib/video-sync-plan.js";
 
 let sharpPromise;
 let shutdownRequested = false;
@@ -193,6 +196,17 @@ function millisecondsToTime(value) {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${seconds}`;
 }
 
+function humanReadableDuration(value) {
+  if (!Number.isFinite(value) || value < 0) return "";
+  const totalSeconds = Math.max(0, Math.round(value / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours) return `${hours}h ${minutes}m ${seconds}s`;
+  if (minutes) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+}
+
 function cancellationRequested(jobId) {
   return shutdownRequested || Boolean(jobId && getJob(jobId)?.status === "cancelled");
 }
@@ -229,15 +243,22 @@ async function mediaDuration(ffprobe, file, jobId = "") {
   return lastTimestamp !== null ? lastTimestamp * 1000 : null;
 }
 
-async function runTrackedFfmpeg(ffmpeg, args, jobId, label, durationMs = null) {
+async function runTrackedFfmpeg(ffmpeg, args, jobId, label, durationMs = null, progressRange = null) {
   const progress = {};
   let buffer = "";
   let lastLoggedAt = 0;
+  const overallStart = Number.isFinite(progressRange?.start) ? progressRange.start : null;
+  const overallEnd = Number.isFinite(progressRange?.end) ? progressRange.end : null;
+  const hasOverallRange = overallStart !== null && overallEnd !== null && overallEnd >= overallStart;
 
   updateJob(jobId, {
     conversionProgress: durationMs ? 0 : -1,
     conversionCurrent: "00:00:00.0",
     conversionTotal: durationMs ? millisecondsToTime(durationMs) : "",
+    phaseProgress: durationMs ? 0 : -1,
+    phaseLabel: label,
+    phaseMessage: durationMs ? "Starting conversion." : "Conversion progress will appear when FFmpeg reports a duration.",
+    ...(hasOverallRange ? { progress: overallStart } : {}),
   });
 
   const readProgress = (chunk) => {
@@ -253,9 +274,10 @@ async function runTrackedFfmpeg(ffmpeg, args, jobId, label, durationMs = null) {
     const conversionProgress = durationMs && currentMs !== null
       ? Math.max(0, Math.min(99, Math.round((currentMs / durationMs) * 100)))
       : -1;
+    const readableTime = currentMs === null ? (progress.out_time || "") : humanReadableDuration(currentMs);
     const details = [
       progress.frame && `frame ${progress.frame}`,
-      progress.out_time && progress.out_time !== "N/A" && `time ${progress.out_time}`,
+      readableTime && progress.out_time !== "N/A" && `time ${readableTime}`,
       progress.speed && progress.speed !== "N/A" && `speed ${progress.speed}`,
       progress.total_size && `output ${formatProgressBytes(progress.total_size)}`,
     ].filter(Boolean);
@@ -265,6 +287,12 @@ async function runTrackedFfmpeg(ffmpeg, args, jobId, label, durationMs = null) {
       message,
       conversionProgress,
       conversionCurrent: currentMs === null ? (progress.out_time || "") : millisecondsToTime(currentMs),
+      phaseProgress: conversionProgress,
+      phaseLabel: label,
+      phaseMessage: message,
+      ...(hasOverallRange && conversionProgress >= 0
+        ? { progress: Math.max(overallStart, Math.min(overallEnd, overallStart + Math.round((overallEnd - overallStart) * conversionProgress / 100))) }
+        : {}),
     });
     appendJobLog(jobId, message, "info");
     lastLoggedAt = Date.now();
@@ -274,7 +302,13 @@ async function runTrackedFfmpeg(ffmpeg, args, jobId, label, durationMs = null) {
     onStderr: readProgress,
     cancelWhen: () => cancellationRequested(jobId),
   });
-  if (result.code === 0) updateJob(jobId, { conversionProgress: 100 });
+  if (result.code === 0) updateJob(jobId, {
+    conversionProgress: 100,
+    phaseProgress: 100,
+    phaseLabel: label,
+    phaseMessage: "Conversion complete.",
+    ...(hasOverallRange ? { progress: overallEnd } : {}),
+  });
   return result;
 }
 
@@ -1514,6 +1548,7 @@ async function processVideoCompressor(job) {
 
 async function downloadAudioSource(job, sourceUrl) {
   const publicMediaDownloader = await firstAvailable(["yt-dlp"]);
+  const deno = await firstAvailable(["deno"]);
   if (!publicMediaDownloader) throw new Error("URL audio extraction requires the public media downloader to be installed for this Server or Local-agent runtime.");
   const validatedUrl = validateMediaSourceUrl(sourceUrl);
   const jobDir = path.dirname(job.source_path);
@@ -1530,6 +1565,7 @@ async function downloadAudioSource(job, sourceUrl) {
     "--restrict-filenames",
     "--max-filesize",
     `${Math.ceil(config.videoMaxBytes / (1024 * 1024 * 1024))}G`,
+    ...(deno ? ["--js-runtimes", `deno:${deno}`] : []),
     "-f",
     // Prefer a directly downloadable M4A stream. Some media sites expose a
     // WebM stream first even when that stream is currently rejected with 403.
@@ -1557,6 +1593,9 @@ async function downloadAudioSource(job, sourceUrl) {
   if (result.code !== 0) {
     const detail = commandFailure(result).replaceAll(validatedUrl, "[source URL]");
     if (result.code === 125) throw new Error("URL audio extraction was canceled.");
+    if (/sign in to confirm|confirm you're not a bot|use --cookies-from-browser|use --cookies for the authentication/i.test(detail)) {
+      throw new Error("YouTube requires an authenticated session for this video. Use a permitted direct media URL or the signed-in Local Agent browser-capture workflow first.");
+    }
     if (/HTTP Error 403|403 Forbidden/i.test(detail)) {
       throw new Error("The media site rejected the selected stream (HTTP 403). Update the public media downloader and try again.");
     }
@@ -1605,6 +1644,242 @@ async function processAudioExtractor(job) {
   updateJob(job.id, { status: "completed", progress: 100, stage: "Complete", message: "The extracted audio is ready to download.", warnings: [], result: output });
 }
 
+async function probeVideoFile(ffprobe, filename, jobId = "") {
+  const result = await runCommand(ffprobe, ["-v", "error", "-show_entries", "format=format_name,duration:stream=codec_type,codec_name,start_time,duration,time_base", "-of", "json", filename], { timeoutMs: 30000, cancelWhen: jobId ? () => cancellationRequested(jobId) : undefined });
+  if (result.code !== 0) throw new Error("The downloaded video could not be inspected.");
+  try { return JSON.parse(result.stdout || "{}"); } catch { throw new Error("The downloaded video metadata could not be read."); }
+}
+
+async function downloadedVideoFiles(directory) {
+  const entries = await fsp.readdir(directory, { withFileTypes: true });
+  return Promise.all(entries
+    .filter((entry) => entry.isFile() && entry.name.startsWith("video-source.") && !/\.(?:part|ytdl)$/i.test(entry.name))
+    .map(async (entry) => ({ path: path.join(directory, entry.name), bytes: await bytes(path.join(directory, entry.name)) })));
+}
+
+function netscapeCookieJar(cookies) {
+  const lines = ["# Netscape HTTP Cookie File"];
+  for (const cookie of Array.isArray(cookies) ? cookies : []) {
+    const domain = String(cookie.domain || "").replace(/[\r\n\t]/g, "");
+    const name = String(cookie.name || "").replace(/[\r\n\t]/g, "");
+    const value = String(cookie.value || "").replace(/[\r\n\t]/g, "");
+    const cookiePath = String(cookie.path || "/").replace(/[\r\n\t]/g, "") || "/";
+    if (!domain || !name || !/^[.]?[a-z0-9.-]+$/i.test(domain)) continue;
+    const includeSubdomains = domain.startsWith(".") ? "TRUE" : "FALSE";
+    const secure = cookie.secure ? "TRUE" : "FALSE";
+    const expiry = cookie.session ? 0 : Math.max(0, Math.floor(Number(cookie.expirationDate) || 0));
+    lines.push(`${domain}\t${includeSubdomains}\t${cookiePath.startsWith("/") ? cookiePath : `/${cookiePath}`}\t${secure}\t${expiry}\t${name}\t${value}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function redactVideoSourceText(value) {
+  return String(value || "")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[video URL]")
+    .replace(/(authorization|cookie|set-cookie)\s*[:=]\s*[^\s,;]+/gi, "$1: [redacted]")
+    .slice(0, 500);
+}
+
+async function processVideoUrlToMp4(job) {
+  const options = JSON.parse(job.options_json || "{}");
+  const ffmpeg = await firstAvailable(["ffmpeg"]);
+  const ffprobe = await firstAvailable(["ffprobe"]);
+  const downloader = await firstAvailable(["yt-dlp"]);
+  const deno = await firstAvailable(["deno"]);
+  if (!ffmpeg || !ffprobe || !downloader || !deno) throw new Error("Video URL conversion requires FFmpeg, ffprobe, the verified yt-dlp downloader, and Deno. Update the Local Agent or use a Server with this capability.");
+  const sourceUrl = validateVideoUrlSource(options.sourceUrl);
+  const jobDir = path.dirname(job.source_path);
+  const outputName = safeOutputName(options.outputFilename, "downloaded-video.mp4").replace(/\.mp4$/i, "") + ".mp4";
+  const outputPath = path.join(jobDir, outputName);
+  const downloadTemplate = path.join(jobDir, "video-source.%(ext)s");
+  const cookiesPath = path.join(jobDir, ".video-cookies.txt");
+  await fsp.mkdir(jobDir, { recursive: true });
+  let proxy;
+  let lastProgress = -1;
+  let lastLogAt = 0;
+  let downloadTrack = "video";
+  let downloadDestinationCount = 0;
+  const selectedHeight = Number(options.videoHeight);
+  const selectedAxis = options.videoAxis === "width" ? "width" : "height";
+  const hasSelectedHeight = Number.isInteger(selectedHeight) && selectedHeight > 0;
+  const selectedLanguage = String(options.audioLanguage || "").trim();
+  const hasSelectedLanguage = /^[A-Za-z0-9_-]{1,32}$/.test(selectedLanguage);
+  const downloadProfile = videoDownloadProfile({ sourceUrl, sourceKind: options.captureSourceKind, captureMode: options.captureMode });
+  const preserveHlsTimestamps = /\.m3u8(?:$|[?#])/i.test(sourceUrl) || String(options.captureSourceKind || "").trim().toLowerCase() === "hls manifest";
+  try {
+    if (Array.isArray(job.privateCookies) && job.privateCookies.length) {
+      await fsp.chmod(jobDir, 0o700).catch(() => undefined);
+      await fsp.writeFile(cookiesPath, netscapeCookieJar(job.privateCookies), { mode: 0o600, flag: "wx" });
+    }
+    proxy = await startPublicFetchProxy();
+    updateJob(job.id, { progress: 3, stage: "Preparing download", message: "Checking the public video URL and preparing a safe connection." });
+    appendJobLog(job.id, "Preparing a single-video URL download.", "info");
+    if (hasSelectedHeight) appendJobLog(job.id, `Selected maximum video resolution: ${selectedHeight}p on the ${selectedAxis} axis.`, "info");
+    else appendJobLog(job.id, "No resolution limit selected. Using the source default video quality.", "info");
+    if (hasSelectedLanguage) appendJobLog(job.id, `Selected audio language: ${selectedLanguage}.`, "info");
+    else appendJobLog(job.id, "No audio language selected. Using the source default audio track.", "info");
+    appendJobLog(job.id, `Using up to ${downloadProfile.concurrentFragments} parallel fragments for ${downloadProfile.description}.`, "info");
+    if (preserveHlsTimestamps) appendJobLog(job.id, "Preserving the HLS audio/video timestamps during the media merge.", "info");
+    updateJob(job.id, { progress: 6, stage: "Downloading video", message: "Downloading the fastest supported video stream.", phaseProgress: 0, phaseLabel: "Downloading video", phaseMessage: "Starting download." });
+    const safeCaptureHeaders = Object.entries(job.privateRequestHeaders || {})
+      .filter(([name, value]) => /^(?:user-agent|referer|origin|accept|accept-language)$/i.test(name)
+        && String(value || "").length <= 8192
+        && !/[\r\n\u0000]/.test(String(value || "")))
+      .slice(0, 8)
+      .flatMap(([name, value]) => ["--add-headers", `${name}: ${value}`]);
+    const reportProgress = (chunk) => {
+      const line = String(chunk || "");
+      if (/\bDestination:\s+/i.test(line)) {
+        const isAudioDestination = /\b(?:faudio|audio[-_.]|audio-only|audio only)\b/i.test(line);
+        downloadTrack = isAudioDestination || downloadDestinationCount > 0 ? "audio" : "video";
+        downloadDestinationCount += 1;
+      }
+      const match = line.match(/(\d+(?:\.\d+)?)%/);
+      if (!match) return;
+      const percent = Math.max(0, Math.min(100, Math.round(Number(match[1]))));
+      const progress = Math.max(6, Math.min(55, 6 + Math.round(percent * 0.49)));
+      const speedMatch = line.match(/\bat\s+([\d.]+\s*(?:KiB|MiB|GiB|kB|MB|GB)\/s)/i);
+      const trackLabel = downloadTrack === "audio" ? "Downloading audio track" : "Downloading video";
+      const message = `${trackLabel}: ${percent}%${speedMatch ? ` · ${speedMatch[1]}` : ""}`;
+      updateJob(job.id, { progress, stage: trackLabel, message, phaseProgress: percent, phaseLabel: trackLabel, phaseMessage: message });
+      if (percent !== lastProgress && (Date.now() - lastLogAt >= 2500 || percent === 100)) {
+        appendJobLog(job.id, `${trackLabel}: ${percent}%.`, "info");
+        lastProgress = percent;
+        lastLogAt = Date.now();
+      }
+    };
+    const result = await runCommand(downloader, [
+      "--ignore-config",
+      "--no-playlist",
+      "--no-warnings",
+      "--newline",
+      "--progress",
+      "--restrict-filenames",
+      "--no-write-info-json",
+      "--no-write-description",
+      "--no-write-thumbnail",
+      "--no-write-subs",
+      "--no-write-auto-subs",
+      ...(Array.isArray(job.privateCookies) && job.privateCookies.length ? ["--cookies", cookiesPath] : []),
+      "--retries", "3",
+      "--fragment-retries", "3",
+      "--concurrent-fragments", String(downloadProfile.concurrentFragments),
+      ...(preserveHlsTimestamps ? ["--hls-use-mpegts", "--postprocessor-args", "Merger+ffmpeg:-copyts -start_at_zero -avoid_negative_ts disabled"] : []),
+      "--proxy", proxy.url,
+      "--js-runtimes", `deno:${deno}`,
+      ...safeCaptureHeaders,
+      "-f", hasSelectedHeight
+        ? `bestvideo[${selectedAxis}<=${selectedHeight}]+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/best[${selectedAxis}<=${selectedHeight}]`
+        : `bestvideo*+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/best`,
+      "--merge-output-format", "mp4",
+      "-o", downloadTemplate,
+      sourceUrl,
+    ], {
+      timeoutMs: 30 * 60 * 1000,
+      env: {
+        ...process.env,
+        http_proxy: "",
+        https_proxy: "",
+        all_proxy: "",
+        HTTP_PROXY: "",
+        HTTPS_PROXY: "",
+        ALL_PROXY: "",
+        no_proxy: "",
+        NO_PROXY: "",
+      },
+      cancelWhen: () => cancellationRequested(job.id),
+      onStdout: reportProgress,
+      onStderr: reportProgress,
+    });
+    if (result.code !== 0) {
+      if (cancellationRequested(job.id)) throw new Error("Video URL conversion was canceled.");
+      const detail = redactVideoSourceText(commandFailure(result));
+      if (/HTTP Error 429|Too Many Requests/i.test(result.stderr || "")) throw new Error("The video site is limiting requests right now. Wait a while and try again.");
+      if (/sign in to confirm you're not a bot|confirm you're not a bot|use --cookies-from-browser|use --cookies/i.test(result.stderr || "")) {
+        throw new Error("This video provider requires an authenticated browser session. Use Local Agent browser capture from a signed-in tab, or provide a supported direct media URL.");
+      }
+      if (/drm|widevine|encrypted|protected content/i.test(result.stderr || "")) throw new Error("This video uses protected or DRM media that this tool cannot convert.");
+      throw new Error(`The video could not be downloaded from this source. ${detail}`);
+    }
+    const downloadedFiles = (await downloadedVideoFiles(jobDir)).sort((left, right) => right.bytes - left.bytes);
+    const source = downloadedFiles[0];
+    if (!source?.path || source.bytes <= 0) throw new Error("The downloader finished without creating a video file.");
+    updateJob(job.id, { downloadedBytes: source.bytes });
+    appendJobLog(job.id, `Downloaded video size before conversion: ${formatProgressBytes(source.bytes)}.`, "info");
+    updateJob(job.id, { progress: 58, stage: "Preparing MP4", message: "Checking stream codecs and preparing an MP4 result.", phaseProgress: 100, phaseLabel: "Download complete", phaseMessage: `Downloaded ${formatProgressBytes(source.bytes)}.` });
+    appendJobLog(job.id, "Downloaded source received. Inspecting video and audio streams.", "info");
+    const sourceInfo = await probeVideoFile(ffprobe, source.path, job.id);
+    const sourceStreams = Array.isArray(sourceInfo.streams) ? sourceInfo.streams : [];
+    const videoStream = sourceStreams.find((stream) => stream.codec_type === "video");
+    if (!videoStream) throw new Error("The downloaded source did not contain a video track.");
+    const audioStream = sourceStreams.find((stream) => stream.codec_type === "audio");
+    const syncPlan = videoSyncPlan({
+      formatName: sourceInfo.format?.format_name,
+      videoCodec: videoStream.codec_name,
+      audioCodec: audioStream?.codec_name || "",
+      videoStream,
+      audioStream,
+    });
+    const durationMs = Math.max(0, Math.round(Number(sourceInfo.format?.duration || 0) * 1000)) || await mediaDuration(ffprobe, source.path, job.id);
+    const args = ["-y", "-hide_banner", "-nostdin", "-v", "error", "-i", source.path, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-map_metadata", "0"];
+    if (syncPlan.mode === "fast-remux") args.push("-c", "copy");
+    else if (syncPlan.mode === "audio-sync") {
+      const targetSeconds = Math.max(0, Number(syncPlan.targetDurationMs || durationMs) / 1000);
+      args.push("-c:v", "copy", "-af", "aresample=async=1000:first_pts=0,apad", "-c:a", "aac", "-b:a", "192k", "-t", targetSeconds.toFixed(3));
+      appendJobLog(job.id, `Audio/video durations differ by ${humanReadableDuration(syncPlan.durationDeltaMs)}. Correcting audio timestamps while copying the video stream.`, "warning");
+    } else args.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k");
+    args.push("-movflags", "+faststart", outputPath);
+    appendJobLog(job.id, syncPlan.mode === "fast-remux" ? "Source is compatible with MP4 and its stream durations are aligned. Remuxing without re-encoding." : syncPlan.mode === "audio-sync" ? "Source video is compatible with MP4. Re-encoding audio timestamps only to restore synchronization." : "Source needs conversion to H.264 video and AAC audio.", "info");
+    const conversion = await runTrackedFfmpeg(ffmpeg, args, job.id, syncPlan.label, durationMs, { start: 58, end: 99 });
+    logAttemptFailure(job.id, "Video URL to MP4 conversion", conversion);
+    if (conversion.code !== 0 || !fs.existsSync(outputPath)) throw new Error(`The downloaded video could not be prepared as an MP4. ${redactVideoSourceText(commandFailure(conversion))}`);
+    const outputInfo = await probeVideoFile(ffprobe, outputPath, job.id);
+    const outputStreams = Array.isArray(outputInfo.streams) ? outputInfo.streams : [];
+    if (!outputStreams.some((stream) => stream.codec_type === "video") || !/\bmp4\b/i.test(String(outputInfo.format?.format_name || ""))) {
+      throw new Error("The generated result did not pass MP4 video validation.");
+    }
+    const outputVideoStream = outputStreams.find((stream) => stream.codec_type === "video");
+    const outputAudioStream = outputStreams.find((stream) => stream.codec_type === "audio");
+    if (syncPlan.mode === "audio-sync" && outputVideoStream && outputAudioStream) {
+      const outputVideoDuration = Number(outputVideoStream.duration);
+      const outputAudioDuration = Number(outputAudioStream.duration);
+      const outputDurationDeltaMs = Number.isFinite(outputVideoDuration) && Number.isFinite(outputAudioDuration)
+        ? Math.abs(outputVideoDuration - outputAudioDuration) * 1000
+        : null;
+      if (outputDurationDeltaMs !== null) {
+        appendJobLog(job.id, `Validated final audio/video timeline: ${humanReadableDuration(outputDurationDeltaMs)} difference after correction.`, outputDurationDeltaMs > 250 ? "warning" : "info");
+        if (outputDurationDeltaMs > 250) throw new Error("The generated MP4 still has an audio/video timeline mismatch.");
+      }
+    }
+    const outputBytes = await bytes(outputPath);
+    if (!outputBytes) throw new Error("The generated MP4 was empty.");
+    const sizeDifference = outputBytes - source.bytes;
+    const sizeChange = sizeDifference === 0
+      ? "no size change"
+      : `${formatProgressBytes(Math.abs(sizeDifference))} ${sizeDifference < 0 ? "smaller" : "larger"}`;
+    appendJobLog(job.id, `Converted size: ${formatProgressBytes(source.bytes)} → ${formatProgressBytes(outputBytes)} (${sizeChange}).`, "info");
+    appendJobLog(job.id, "MP4 output validated successfully.", "info");
+    const output = {
+      path: outputPath,
+      filename: outputName,
+      bytes: outputBytes,
+      inputBytes: source.bytes,
+      durationMs: Math.max(0, Math.round(Number(outputInfo.format?.duration || 0) * 1000)) || durationMs,
+      format: "mp4",
+      sourceType: options.captureMode === "direct" ? "video-url" : "browser-capture",
+      method: syncPlan.method,
+    };
+    appendJobLog(job.id, "Created the MP4 successfully.", "complete");
+    updateJob(job.id, { status: "completed", progress: 100, stage: "Complete", message: "The downloaded MP4 is ready to preview and save.", warnings: [], result: output });
+  } catch (error) {
+    await fsp.rm(jobDir, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  } finally {
+    await fsp.rm(cookiesPath, { force: true }).catch(() => undefined);
+    await proxy?.close().catch(() => undefined);
+  }
+}
+
 function safeOutputName(value, fallback) {
   const candidate = String(value || "").replace(/[^a-zA-Z0-9._-]/g, "_");
   return candidate || fallback;
@@ -1635,7 +1910,7 @@ async function processPdfToImages(job) {
 }
 
 async function processJob(job) {
-  appendJobLog(job.id, `Worker started ${job.tool === "image-converter" ? "image conversion" : job.tool === "svg-to-png" ? "SVG to PNG conversion" : job.tool === "pdf-editor" ? "PDF editing" : job.tool === "pdf-text-editor" ? "PDF text editing" : job.tool === "pdf-compressor" ? "PDF compression" : job.tool === "sign-images-pdfs" ? "image and PDF signing" : job.tool === "video-compressor" ? "video compression" : job.tool === "audio-extractor" ? "audio extraction" : job.tool === "pdf-to-images" ? "PDF to images" : "video repair"}.`, "info");
+  appendJobLog(job.id, `Worker started ${job.tool === "image-converter" ? "image conversion" : job.tool === "svg-to-png" ? "SVG to PNG conversion" : job.tool === "pdf-editor" ? "PDF editing" : job.tool === "pdf-text-editor" ? "PDF text editing" : job.tool === "pdf-compressor" ? "PDF compression" : job.tool === "sign-images-pdfs" ? "image and PDF signing" : job.tool === "video-compressor" ? "video compression" : job.tool === "audio-extractor" ? "audio extraction" : job.tool === "video-url-to-mp4" ? "video URL conversion" : job.tool === "pdf-to-images" ? "PDF to images" : "video repair"}.`, "info");
   try {
     if (job.tool === "image-converter") await processImage(job);
     else if (job.tool === "svg-to-png") await processSvgToPng(job);
@@ -1646,6 +1921,7 @@ async function processJob(job) {
     else if (job.tool === "video-repair") await processVideo(job);
     else if (job.tool === "video-compressor") await processVideoCompressor(job);
     else if (job.tool === "audio-extractor") await processAudioExtractor(job);
+    else if (job.tool === "video-url-to-mp4") await processVideoUrlToMp4(job);
     else if (job.tool === "pdf-to-images") await processPdfToImages(job);
     else throw new Error("Unknown tool.");
   } catch (error) {
@@ -1654,6 +1930,9 @@ async function processJob(job) {
       await fsp.rm(path.dirname(job.source_path), { recursive: true, force: true }).catch(() => undefined);
       deleteJob(job.id);
       return;
+    }
+    if (job.tool === "video-url-to-mp4") {
+      await fsp.rm(path.dirname(job.source_path), { recursive: true, force: true }).catch(() => undefined);
     }
     appendJobLog(job.id, detail, "error");
     updateJob(job.id, {
@@ -1687,6 +1966,7 @@ async function writeCapabilities() {
   const ffmpeg = await commandExists("ffmpeg");
   const ffprobe = await commandExists("ffprobe");
   const publicMediaDownloader = await commandExists("yt-dlp");
+  const deno = await commandExists("deno");
   const mkvmerge = await commandExists("mkvmerge");
   const values = {
     status: "ready",
@@ -1701,7 +1981,7 @@ async function writeCapabilities() {
       toImages: true,
     },
     image: { imagemagick: Boolean(imageTool), sharp: Boolean(sharp), sips, heic: heic || sips, libheif, formats: ["jpeg", "png", "heic", "tiff", "gif", "bmp"] },
-    video: { ffmpeg, ffprobe, publicMediaDownloader, mkvmerge, mkvFallback: ffmpeg, untrunc: Boolean(await firstAvailable(untruncCandidates)), defaultReference: fs.existsSync(config.untruncReferencePath), compressor: Boolean(ffmpeg && ffprobe), audioExtractor: Boolean(ffmpeg && ffprobe), mediaUrl: Boolean(ffmpeg && ffprobe && publicMediaDownloader) },
+    video: { ffmpeg, ffprobe, publicMediaDownloader, youtubeJavaScriptRuntime: deno, mkvmerge, mkvFallback: ffmpeg, untrunc: Boolean(await firstAvailable(untruncCandidates)), defaultReference: fs.existsSync(config.untruncReferencePath), compressor: Boolean(ffmpeg && ffprobe), audioExtractor: Boolean(ffmpeg && ffprobe), mediaUrl: Boolean(ffmpeg && ffprobe && publicMediaDownloader), videoUrlToMp4: Boolean(ffmpeg && ffprobe && publicMediaDownloader && deno) },
   };
   await fsp.mkdir(config.dataDir, { recursive: true });
   await fsp.writeFile(paths.capabilities, JSON.stringify(values, null, 2));
@@ -1749,7 +2029,7 @@ async function main() {
   }
 }
 
-export { acquireWorkerLock, processImage, processPdfEditor, processPdfCompressor, processPdfTextEditor, processVideo, processVideoCompressor, processAudioExtractor, processPdfToImages, processJob, writeCapabilities };
+export { acquireWorkerLock, processImage, processPdfEditor, processPdfCompressor, processPdfTextEditor, processVideo, processVideoCompressor, processAudioExtractor, processVideoUrlToMp4, processPdfToImages, processJob, writeCapabilities };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {

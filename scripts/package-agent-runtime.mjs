@@ -60,7 +60,8 @@ for (const file of [
 ]) {
   try { await copy(file); } catch (error) { if (!["agent/license-public-key.pem", "agent/license-server-url.txt"].includes(file) || error?.code !== "ENOENT") throw error; }
 }
-for (const directory of ["lib", "worker", "vendor/untrunc", "public/fonts"]) await copy(directory);
+await copy("config/agent-ports.cjs");
+for (const directory of ["lib", "worker", "vendor/untrunc", "vendor/yt-dlp", "vendor/deno", "public/fonts"]) await copy(directory);
 await copy("components/processing-client.js");
 
 const minimalPackage = {
