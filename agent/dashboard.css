@@ -107,7 +107,7 @@
 
 .automation-flow-result-timeline{margin-top:0;padding-top:14px;padding-bottom:4px}
 .automation-flow-result-timeline .automation-flow-timeline-item{min-height:92px}
-.automation-flow-step-label{display:flex;min-width:0;align-items:center;justify-content:center;gap:7px}
+.automation-flow-step-label{display:flex;min-width:0;align-items:center;justify-content:center;gap:6px;flex-direction:column}
 .automation-flow-step-label,.automation-flow-timeline-item>small{position:relative;z-index:2;background:#171c19;border-radius:6px;padding:0 8px}
 .automation-flow-step-label strong{min-width:0}
 .automation-flow-step-issue{position:relative;display:inline-flex;width:22px;height:22px;flex:0 0 22px;align-items:center;justify-content:center;border:1px solid #6e6045;border-radius:50%;background:#171c19;color:#d8b46f;cursor:pointer}

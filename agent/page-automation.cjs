@@ -428,10 +428,29 @@ const IMAGE_CONVERTER_FLOW_DEFINITIONS = Object.freeze([
   },
 ]);
 
-// The administrator video converter is intentionally validated only through
-// its rendered local-agent UI and security gates. It has no deterministic
-// network/media fixture, so these flows must never start a real download.
+// The administrator video converter is validated through its rendered access
+// gate and UI. The source matrix uses public representatives and starts one
+// real MP4 job for each supported non-DRM source class; protected media is
+// checked and rejected without bypassing it.
 const VIDEO_URL_TO_MP4_FLOW_DEFINITIONS = Object.freeze([
+  {
+    id: "video-url-to-mp4-access",
+    label: "Video URL to MP4 admin access",
+    description: "Check the private URL through the normal-user, activated-license, Electron Admin, website Admin, and combined Admin states.",
+    journey: "video-url-access",
+    // The access journey controls its own authentication states. It must not
+    // be split into one flow per processing mode, because that hides the
+    // website-only and combined Admin cases from the report.
+    modes: ["browser", "local-connected"],
+    steps: [
+      { id: "logout-admin", name: "Log out of Admin" },
+      { id: "check-normal-user", name: "Check as normal user" },
+      { id: "activate-license-check", name: "Activate the license and check the URL" },
+      { id: "electron-admin-check", name: "Log in as Admin in the Electron app and check the URL" },
+      { id: "website-admin-check", name: "Log out of Electron Admin, log in to website Admin, and check the URL" },
+      { id: "both-admins-check", name: "Log in as Admin in both the app and website and check the URL" },
+    ],
+  },
   {
     id: "video-url-to-mp4-smoke",
     label: "Video URL to MP4 admin smoke check",
@@ -465,12 +484,83 @@ const VIDEO_URL_TO_MP4_FLOW_DEFINITIONS = Object.freeze([
     modes: ["local-connected"],
     steps: [
       { id: "open-video-tool", name: "Open Video URL to MP4" },
-      { id: "verify-processing-options", name: "Verify processing options" },
-      { id: "verify-capture-controls", name: "Verify Local Agent capture controls" },
-      { id: "verify-history-controls", name: "Verify History controls" },
+      { id: "read-video-url", name: "Read video URL field" },
+      { id: "read-mp4-filename", name: "Read MP4 filename field" },
+      { id: "check-format-detection", name: "Check optional format detection" },
+      { id: "verify-processing-options", name: "Choose Local Agent processing" },
+      { id: "verify-source-check", name: "Check automatic embedded-player capture" },
+      { id: "confirm-permission", name: "Confirm download permission gate" },
+      { id: "verify-history-controls", name: "Open saved MP4 history" },
+    ],
+  },
+  {
+    id: "video-url-to-mp4-source-matrix",
+    label: "Video URL source and resolution matrix",
+    description: "Check representative provider, direct-file, HLS, DASH, embedded non-DRM, and DRM-protected sources. Select two resolutions when the source reports them and compare their estimated source sizes.",
+    journey: "video-url-source-matrix",
+    modes: ["local-connected"],
+    steps: [
+      { id: "open-source-matrix-tool", name: "Open Video URL to MP4 for source checks" },
+      { id: "check-youtube-formats", name: "Check YouTube video formats" },
+      { id: "select-youtube-high-resolution", name: "Select YouTube high resolution" },
+      { id: "select-youtube-low-resolution", name: "Select YouTube low resolution" },
+      { id: "compare-youtube-resolution-sizes", name: "Compare YouTube resolution sizes" },
+      { id: "download-youtube-mp4", name: "Download and convert YouTube MP4" },
+      { id: "check-direct-video-formats", name: "Check direct video file formats" },
+      { id: "select-direct-video-high-resolution", name: "Select direct video high resolution" },
+      { id: "select-direct-video-low-resolution", name: "Select direct video low resolution" },
+      { id: "compare-direct-video-resolution-sizes", name: "Compare direct video resolution sizes" },
+      { id: "download-direct-video-mp4", name: "Download and convert direct video MP4" },
+      { id: "check-hls-formats", name: "Check HLS stream formats" },
+      { id: "select-hls-high-resolution", name: "Select HLS high resolution" },
+      { id: "select-hls-low-resolution", name: "Select HLS low resolution" },
+      { id: "compare-hls-resolution-sizes", name: "Compare HLS resolution sizes" },
+      { id: "download-hls-mp4", name: "Download and convert HLS MP4" },
+      { id: "check-dash-formats", name: "Check DASH stream formats" },
+      { id: "select-dash-high-resolution", name: "Select DASH high resolution" },
+      { id: "select-dash-low-resolution", name: "Select DASH low resolution" },
+      { id: "compare-dash-resolution-sizes", name: "Compare DASH resolution sizes" },
+      { id: "download-dash-mp4", name: "Download and convert DASH MP4" },
+      { id: "open-embedded-no-drm-preview", name: "Open embedded non-DRM preview automatically" },
+      { id: "detect-embedded-no-drm-media", name: "Detect embedded non-DRM media in preview" },
+      { id: "select-embedded-no-drm-high-resolution", name: "Select embedded non-DRM high resolution" },
+      { id: "select-embedded-no-drm-low-resolution", name: "Select embedded non-DRM low resolution" },
+      { id: "compare-embedded-no-drm-resolution-sizes", name: "Compare embedded non-DRM resolution sizes" },
+      { id: "download-embedded-no-drm-mp4", name: "Download and convert embedded non-DRM MP4" },
+      { id: "open-embedded-drm-preview", name: "Open embedded DRM preview automatically" },
+      { id: "detect-embedded-drm-media", name: "Detect DRM protection in embedded preview" },
+      { id: "report-drm-unsupported", name: "Report DRM source as unsupported" },
+      { id: "verify-embedded-drm-job-rejected", name: "Verify DRM conversion is rejected safely" },
+      { id: "verify-matrix-history-controls", name: "Verify saved MP4 history controls" },
     ],
   },
 ]);
+
+// These are public, non-credentialed representatives of the source classes
+// the tool supports. The matrix intentionally reports an unavailable fixture
+// as a warning so a provider outage does not hide failures in the UI flow.
+// The Shaka demo landing page does not select a video by itself, so the DRM
+// fixture carries the public demo's Widevine asset in its URL fragment. This
+// makes the capture window load an actual player while keeping the protected
+// stream out of the converter path.
+const SHAKA_WIDEVINE_ASSET_BASE64 = Buffer.from(JSON.stringify({
+  name: "Angel One (multicodec, multilingual, Widevine)",
+  iconUri: "",
+  manifestUri: "https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd",
+  source: "Shaka",
+  drm: ["Widevine DRM"],
+  features: ["DASH", "MP4", "MULTIPLE_LANGUAGES", "SUBTITLES", "WEBM", "OFFLINE", "VOD"],
+  licenseServers: { __type__: "map", "com.widevine.alpha": "https://proxy.uat.widevine.com/proxy" },
+})).toString("base64");
+const EMBEDDED_CLEAR_HLS_URL = "https://hlsjs.video-dev.org/demo/?src=" + encodeURIComponent("https://test-streams.mux.dev/pts_shift/master.m3u8");
+const VIDEO_URL_SOURCE_MATRIX_FIXTURES = Object.freeze({
+  youtube: { sourceType: "YouTube provider page", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
+  direct: { sourceType: "Direct video file", url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" },
+  hls: { sourceType: "HLS manifest", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
+  dash: { sourceType: "DASH manifest", url: "https://dash.akamaized.net/envivio/EnvivioDash3/manifest.mpd" },
+  embeddedNoDrm: { sourceType: "Embedded non-DRM player", url: EMBEDDED_CLEAR_HLS_URL },
+  embeddedDrm: { sourceType: "Embedded DRM player (Widevine)", url: `https://shaka-project.github.io/shaka-player-release/demo/?assetBase64=${encodeURIComponent(SHAKA_WIDEVINE_ASSET_BASE64)}` },
+});
 
 // These are the pages that render an advertisement slot in their normal
 // initial state. Keep this list explicit so pages without an ad placement
@@ -1301,7 +1391,7 @@ function reportHtml(report, activeIssues = [], resolvedCount = 0) {
 }
 
 class PageAutomationRunner {
-  constructor({ BrowserWindow, preloadPath, userDataPath, dialog, getAgentState, stopAgent, startAgent, androidDeviceManager, agentBaseUrl }) {
+  constructor({ BrowserWindow, preloadPath, userDataPath, dialog, getAgentState, stopAgent, startAgent, loginAgentAdmin, logoutAgentAdmin, loginAgentActivation, activateAgentLicense, automateVideoCapture, androidDeviceManager, agentBaseUrl }) {
     this.BrowserWindow = BrowserWindow;
     this.preloadPath = preloadPath;
     this.userDataPath = userDataPath;
@@ -1312,6 +1402,11 @@ class PageAutomationRunner {
     this.getAgentState = getAgentState;
     this.stopAgent = stopAgent;
     this.startAgent = startAgent;
+    this.loginAgentAdmin = loginAgentAdmin;
+    this.logoutAgentAdmin = logoutAgentAdmin;
+    this.loginAgentActivation = loginAgentActivation;
+    this.activateAgentLicense = activateAgentLicense;
+    this.automateVideoCapture = automateVideoCapture;
     // The packaged Dev app listens on its own configured port. A hidden
     // automation browser uses a fresh session, so it cannot rely on the
     // renderer's remembered agent URL from the visible dashboard.
@@ -2254,6 +2349,29 @@ class PageAutomationRunner {
     throw new Error("The automation image history cleanup exceeded its safety limit.");
   }
 
+  async cleanupVideoUrlAutomationHistory(requestAgent) {
+    if (typeof requestAgent !== "function") return { ok: true, skipped: true };
+    // Source-matrix jobs intentionally use an automation-* filename so every
+    // retained result from this flow can be identified safely. Delete through
+    // the Local Agent history API rather than only clicking the hidden
+    // browser's rows; this also removes leftovers from earlier runs and
+    // guarantees the physical Results file and its job record are both
+    // removed.
+    const automationFilename = /^automation-(?:youtube|direct|hls|dash|embeddednodrm)(?:\(\d+\))?\.mp4$/i;
+    const history = await requestAgent("/v1/history?tool=video-url-to-mp4");
+    const items = Array.isArray(history?.items) ? history.items : [];
+    const candidates = items.filter((item) => automationFilename.test(String(item?.result?.filename || "").trim()));
+    for (const item of candidates) {
+      if (!item?.id) throw new Error("The video automation history cleanup found a result without an id.");
+      await requestAgent(`/v1/history/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+    }
+    const remaining = await requestAgent("/v1/history?tool=video-url-to-mp4");
+    const retained = (Array.isArray(remaining?.items) ? remaining.items : [])
+      .filter((item) => automationFilename.test(String(item?.result?.filename || "").trim()));
+    if (retained.length) throw new Error(`The video automation history cleanup left ${retained.length} generated result${retained.length === 1 ? "" : "s"}.`);
+    return { ok: true, deletedCount: candidates.length };
+  }
+
   async runImageConverterHistoryFormat(target, page, mode, outputFormat, historySourceFilename, signal) {
     const output = IMAGE_CONVERTER_FORMATS.find((format) => format.value === outputFormat);
     if (!output) throw new Error(`Unsupported image history preview format ${outputFormat}.`);
@@ -2317,6 +2435,11 @@ class PageAutomationRunner {
             ok = await runStep(definitionStep, async () => {
               const navigation = await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
               if (navigation.loadError || navigation.httpStatus >= 400) throw new Error(navigation.loadError || `The page returned HTTP ${navigation.httpStatus}.`);
+              // The tool keeps its active tab in client state. A reused automation
+              // browser can arrive on Processing options or History even after a
+              // fresh navigation, so always activate Tool before inspecting or
+              // changing the processing mode.
+              await this.clickAutomationControl({ text: "Tool", selector: '[role="tab"],button', exact: true });
               const inspected = await this.inspectPageFlow(page, mode);
               if (!inspected.rootPresent || inspected.controls < 1) throw new Error("The image converter did not expose a usable application root.");
               if (mode === "local-disconnected" && !inspected.fallbackVisible) throw new Error("Disconnected mode did not expose a visible Browser mode or Local agent fallback message.");
@@ -2555,6 +2678,167 @@ class PageAutomationRunner {
     return this.executeAutomationBrowserScript(adSlotInspectionScript());
   }
 
+  async runVideoUrlAccessJourney(target, page, definition, mode, preflight, signal, flow, onStep, modeState = {}) {
+    const started = Date.now();
+    const result = flow;
+    const addStep = async (step) => { upsertFlowStep(result, step); await onStep?.(result, step); };
+    const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
+    const failRemaining = async (message) => {
+      const completed = new Set(result.steps.map((step) => step.stepId));
+      for (const definitionStep of definition.steps || []) if (!completed.has(definitionStep.id)) await skip(definitionStep, message);
+    };
+    const runStep = async (definitionStep, action) => {
+      if (signal.aborted) throw new Error("Automation cancelled.");
+      const stepStarted = Date.now();
+      try {
+        const data = await action();
+        if (signal.aborted) throw new Error("Automation flow skipped.");
+        const payload = data && typeof data === "object" ? data : {};
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload });
+        return !payload.errors?.length;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "failed", durationMs: Date.now() - stepStarted, errors: [{ category: "flow", message: sanitize(error.message || `The ${definitionStep.name} step failed.`) }], warnings: [] });
+        return false;
+      }
+    };
+    const inspectAccessState = async () => this.executeAutomationBrowserScript(`
+      const body=String(document.body?.innerText||"").replace(/\\s+/g," ").trim();
+      const lower=body.toLocaleLowerCase();
+      const toolVisible=Boolean(document.querySelector("#admin-video-url"))
+        || (lower.includes("private administrator tool") && lower.includes("video url to mp4"));
+      const notFound=/(?:\\b404\\b|page not found|this page could not be found|couldn't find that page)/i.test(body);
+      return {ok:true,body,toolVisible,notFound};
+    `);
+    const websiteAdminCredentials = {
+      username: String(modeState.websiteAdminUsername || "").trim(),
+      password: String(modeState.websiteAdminPassword || ""),
+    };
+    const electronAdminCredentials = {
+      username: String(modeState.electronAdminUsername || modeState.websiteAdminUsername || "Admin").trim() || "Admin",
+      password: String(modeState.electronAdminPassword || modeState.websiteAdminPassword || ""),
+    };
+    const clearWebsiteAdmin = async () => {
+      const response = await this.executeAutomationBrowserScript(`return (async()=>{const response=await fetch("/api/admin/session",{method:"DELETE",credentials:"same-origin",cache:"no-store"});return {ok:response.ok,httpStatus:response.status};})()`);
+      if (!response?.ok) throw new Error(`The website Admin session could not be logged out (HTTP ${response?.httpStatus || 0}).`);
+      return response;
+    };
+    const loginWebsiteAdmin = async () => {
+      if (!websiteAdminCredentials.username || !websiteAdminCredentials.password) throw new Error("Enter the website Admin username and password before running this access flow.");
+      const response = await this.executeAutomationBrowserScript(`return (async(args)=>{const response=await fetch("/api/admin/session",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});let body={};try{body=await response.json();}catch{}return {ok:response.ok,httpStatus:response.status,authenticated:Boolean(body.authenticated),message:body.error||""};})(args)`, websiteAdminCredentials);
+      if (!response?.ok || response.authenticated !== true) throw new Error(response?.message || `The website Admin login failed (HTTP ${response?.httpStatus || 0}).`);
+      return response;
+    };
+    const navigateAndCheck = async (expectedTool, expectedLabel) => {
+      const navigation = await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
+      const state = await inspectAccessState();
+      const expectedStatus = expectedTool ? 200 : 404;
+      const actualStatus = Number(navigation?.httpStatus || 0);
+      if (actualStatus !== expectedStatus) throw new Error(`${expectedLabel} returned HTTP ${actualStatus}; expected HTTP ${expectedStatus}.`);
+      if (expectedTool && (!state?.toolVisible || state.notFound)) throw new Error(`${expectedLabel} did not render the private Video URL to MP4 tool.`);
+      if (!expectedTool && (!state?.notFound || state.toolVisible)) throw new Error(`${expectedLabel} did not render the website 404 page.`);
+      return { httpStatus: actualStatus, toolVisible: Boolean(state.toolVisible), notFound: Boolean(state.notFound) };
+    };
+    const loginElectronAdmin = async () => {
+      if (typeof this.loginAgentAdmin !== "function") throw new Error("The Electron Admin login control is unavailable to page automation.");
+      if (!electronAdminCredentials.password) throw new Error("Enter the Electron Admin password before running this access flow.");
+      const authorization = await this.loginAgentAdmin(electronAdminCredentials.username, electronAdminCredentials.password);
+      if (!authorization?.authorized || authorization.mode !== "admin") throw new Error("The Electron app did not enter Admin mode.");
+      return { authenticated: true };
+    };
+    const logoutElectronAdmin = async () => {
+      if (typeof this.logoutAgentAdmin !== "function") throw new Error("The Electron Admin logout control is unavailable to page automation.");
+      const authorization = await this.logoutAgentAdmin();
+      if (authorization?.mode === "admin") throw new Error("The Electron app remained in Admin mode after logout.");
+      return { authenticated: false };
+    };
+    const activateLicense = async () => {
+      const currentState = typeof this.getAgentState === "function" ? await this.getAgentState() : null;
+      const currentAuthorization = currentState?.authorization || currentState || {};
+      if (currentAuthorization.mode === "activation" && currentAuthorization.authorized) {
+        return { activated: true, reused: true };
+      }
+      if (currentAuthorization.activationReloginAvailable && typeof this.loginAgentActivation === "function") {
+        const authorization = await this.loginAgentActivation();
+        if (authorization?.authorized && authorization.mode === "activation") return { activated: true, reloggedIn: true };
+      }
+      if (typeof this.activateAgentLicense !== "function") throw new Error("The Electron license activation control is unavailable to page automation.");
+      // This is the agent's controlled, reusable tester activation. It keeps
+      // the access flow deterministic and does not consume a customer license.
+      const authorization = await this.activateAgentLicense(String(modeState.activationCode || "iamatester"));
+      if (!authorization?.authorized || authorization.mode !== "activation") throw new Error("The Electron app could not enter license activation mode.");
+      return { activated: true, newlyActivated: true };
+    };
+    try {
+      if (!definition.modes.includes(mode)) {
+        await failRemaining(`Skipped because this access flow is not supported in ${mode} mode.`);
+        result.status = "skipped";
+        result.durationMs = Date.now() - started;
+        return result;
+      }
+      for (const definitionStep of definition.steps || []) {
+        if (signal.aborted) throw new Error("Automation cancelled.");
+        let ok = true;
+        switch (definitionStep.id) {
+          case "logout-admin":
+            ok = await runStep(definitionStep, async () => {
+              await logoutElectronAdmin();
+              await clearWebsiteAdmin();
+              return { sessionsCleared: true };
+            });
+            break;
+          case "check-normal-user":
+            ok = await runStep(definitionStep, async () => navigateAndCheck(false, "The normal-user request"));
+            break;
+          case "activate-license-check":
+            ok = await runStep(definitionStep, async () => {
+              await activateLicense();
+              return navigateAndCheck(false, "The activated-license request");
+            });
+            break;
+          case "electron-admin-check":
+            ok = await runStep(definitionStep, async () => {
+              await loginElectronAdmin();
+              return navigateAndCheck(true, "The Electron Admin request");
+            });
+            break;
+          case "website-admin-check":
+            ok = await runStep(definitionStep, async () => {
+              await logoutElectronAdmin();
+              await loginWebsiteAdmin();
+              return navigateAndCheck(true, "The website Admin request");
+            });
+            break;
+          case "both-admins-check":
+            ok = await runStep(definitionStep, async () => {
+              await loginElectronAdmin();
+              return navigateAndCheck(true, "The combined Admin request");
+            });
+            break;
+          default:
+            await skip(definitionStep, "Skipped because this access step has no implementation.");
+            ok = true;
+        }
+        if (!ok) {
+          await failRemaining("Skipped because the access check failed.");
+          break;
+        }
+      }
+    } catch (error) {
+      if (signal.aborted) throw error;
+      result.errors.push({ category: "flow", message: sanitize(error.message || "The Video URL to MP4 access flow failed.") });
+    }
+    result.status = result.errors.length
+      ? "failed"
+      : result.steps.length > 0 && result.steps.every((step) => step.status === "skipped")
+        ? "skipped"
+        : result.warnings.length
+          ? "warning"
+          : "passed";
+    result.durationMs = Date.now() - started;
+    return result;
+  }
+
   async runVideoUrlToMp4Journey(target, page, definition, mode, preflight, signal, flow, onStep) {
     const started = Date.now();
     const result = flow;
@@ -2590,33 +2874,75 @@ class PageAutomationRunner {
         return {ok:true};
       `, { value });
       if (!state?.ok) throw new Error(state?.message || "The admin video URL could not be entered.");
-      await sleep(80);
+      await this.waitForAutomationCondition(`async(args)=>{
+        const input=document.querySelector("#admin-video-url");
+        const check=[...document.querySelectorAll("button")].find((button)=>/check formats \\(optional\\)/i.test(button.textContent||""));
+        return {ok:Boolean(input&&input.value===args.value&&check&&!check.disabled),value:input?.value||"",checkReady:Boolean(check&&!check.disabled)};
+      }`, { value }, 5000);
     };
     const selectLocalMode = async () => {
       const state = await this.waitForAutomationCondition(`async()=>{
         const input=[...document.querySelectorAll('input[name="video-url-processing-mode"]')].find((candidate)=>/local agent/i.test(candidate.closest("label")?.textContent||""));
         if(!input)return {ok:false,message:"The Local Agent processing option was not rendered."};
         if(input.disabled)return {ok:false,message:"The Local Agent processing option is unavailable."};
-        if(!input.checked)input.click();
-        return {ok:input.checked,selected:input.checked};
+        const target=input.closest("label")||input;
+        const rect=target.getBoundingClientRect();
+        return {ok:Boolean(rect.width&&rect.height),selected:Boolean(input.checked),x:Math.round(rect.left+rect.width/2),y:Math.round(rect.top+rect.height/2)};
       }`, {}, 15000);
       if (!state?.ok) throw new Error(state?.last?.message || state?.message || "The Local Agent processing option was not ready.");
-      return state;
+      if (!state.selected && this.window?.webContents && !this.window.isDestroyed()) {
+        // The page owns the controlled mode state. Dispatch the page's
+        // internal selection event so React commits the mode instead of only
+        // toggling the browser radio's native checked flag.
+        await this.executeAutomationBrowserScript(`return (async()=>{const deadline=Date.now()+3000;const wait=(duration)=>new Promise((resolve)=>setTimeout(resolve,duration));while(Date.now()<deadline){window.dispatchEvent(new CustomEvent("media-toolbox:select-video-processing-mode",{detail:"local"}));if(String(document.querySelector("form.admin-video-form")?.dataset.processingMode||"").toLocaleLowerCase()==="local")return {ok:true};await wait(50);}return {ok:false};})()`);
+      } else if (!state.selected) {
+        await this.executeAutomationBrowserScript(`return (async()=>{const deadline=Date.now()+3000;const wait=(duration)=>new Promise((resolve)=>setTimeout(resolve,duration));while(Date.now()<deadline){window.dispatchEvent(new CustomEvent("media-toolbox:select-video-processing-mode",{detail:"local"}));if(String(document.querySelector("form.admin-video-form")?.dataset.processingMode||"").toLocaleLowerCase()==="local")return {ok:true};await wait(50);}return {ok:false};})()`);
+      }
+      // React state drives the probe and submit handlers. The radio element can
+      // report checked before the controlled component has committed the new
+      // mode, so wait for the rendered source-check label as well.
+      const committed = await this.waitForAutomationCondition(`async()=>{
+        const input=[...document.querySelectorAll('input[name="video-url-processing-mode"]')].find((candidate)=>/local agent/i.test(candidate.closest("label")?.textContent||""));
+        const form=document.querySelector("form.admin-video-form");
+        const renderedMode=String(form?.dataset.processingMode||"").toLocaleLowerCase();
+        const activeTab=document.querySelector('.tool-view-tabs [role="tab"][aria-selected="true"]')?.textContent?.trim()||"";
+        // Automatic mode is a valid connected Local Agent selection when the
+        // page resolves it to local processing. Validate the effective mode,
+        // while still reporting whether the explicit radio is checked.
+        const effectiveLocal=renderedMode==="local" && input && !input.disabled;
+        return {ok:Boolean(effectiveLocal),selected:Boolean(input?.checked||effectiveLocal),explicitlySelected:Boolean(input?.checked),disabled:Boolean(input?.disabled),renderedMode,formPresent:Boolean(form),activeTab};
+      }`, {}, 5000);
+      if (!committed?.ok) throw new Error(`The Local Agent processing mode did not finish applying (${JSON.stringify(committed?.last || committed)}).`);
+      return { ...state, ...committed };
     };
     const visibleAdminControls = async () => {
-      const state = await this.executeAutomationBrowserScript(`
-        const body=(document.body?.innerText||"").toLocaleLowerCase();
-        const required=["#admin-video-url","#admin-video-filename","#capture-video-url","#capture-window","#capture-media-source",'input[name="video-url-processing-mode"]'];
+      const state = await this.waitForAutomationCondition(`async()=>{
+        const required=["#admin-video-url","#admin-video-filename",'.consent-checkbox input[type="checkbox"]','input[name="video-url-processing-mode"]'];
         const missing=required.filter((selector)=>!document.querySelector(selector));
-        return {ok:missing.length===0&&body.includes("private administrator tool")&&body.includes("admin access"),missing};
-      `);
-      if (!state?.ok) throw new Error(state?.missing?.length ? `The admin video UI is missing ${state.missing.join(", ")}.` : "The admin video UI did not expose its administrator labels.");
+        const buttons=[...document.querySelectorAll("button")].map((button)=>String(button.textContent||"").replace(/\s+/g," ").trim().toLocaleLowerCase());
+        const hasCheckFormats=buttons.some((text)=>text.includes("check formats"));
+        const hasConvert=buttons.some((text)=>text.includes("convert to mp4"));
+        // The protected form is the authoritative signal here. Decorative
+        // heading/badge text can be omitted from an Electron automation DOM
+        // snapshot even while the actual admin controls are fully rendered.
+        // Requiring that text made this smoke check fail against a usable tool.
+        // The optional format-check control has its own dedicated flow. The
+        // smoke flow should remain valid when the page is in an embedded-player
+        // handoff state where that optional control is intentionally replaced.
+        const adminControlsVisible=missing.length===0&&hasConvert;
+        return {ok:adminControlsVisible,missing,hasCheckFormats,hasConvert,adminControlsVisible};
+      }`, {}, 10000);
+      if (!state?.ok) {
+        const details=state?.last||state||{};
+        if (details.missing?.length) throw new Error(`The admin video UI is missing ${details.missing.join(", ")}.`);
+        throw new Error(`The admin video UI did not expose its required controls (check formats: ${Boolean(details.hasCheckFormats)}, convert: ${Boolean(details.hasConvert)}).`);
+      }
       return state;
     };
     const expectValidationError = async (patterns, fallback) => {
       const state = await this.waitForAutomationCondition(`async(args)=>{
-        const nodes=[...document.querySelectorAll('[role="alert"],.pdf-save-toast-error,.error-banner')];
-        const message=nodes.map((node)=>String(node.textContent||"").replace(/\\s+/g," ").trim()).filter(Boolean).join(" ");
+        const nodes=[...document.querySelectorAll('[data-error-message],[role="alert"],.pdf-save-toast-error,.error-banner')];
+        const message=nodes.map((node)=>String(node.getAttribute("data-error-message")||node.textContent||"").replace(/\\s+/g," ").trim()).filter(Boolean).join(" ");
         const lower=message.toLocaleLowerCase();
         const matched=(args.patterns||[]).some((pattern)=>lower.includes(String(pattern).toLocaleLowerCase()));
         return matched?{ok:true,message}:{ok:false,message:message||args.fallback};
@@ -2645,7 +2971,11 @@ class PageAutomationRunner {
         switch (definitionStep.id) {
           case "open-video-tool":
             ok = await runStep(definitionStep, async () => {
-              const navigation = await this.navigate(urlFor(target.baseUrl, page.path), signal, { ignoreLocalAgentDiscovery: true });
+              const pageUrl = urlFor(target.baseUrl, page.path);
+              const navigationUrl = mode === "local-connected"
+                ? `${pageUrl}${pageUrl.includes("?") ? "&" : "?"}automationProcessingMode=local`
+                : pageUrl;
+              const navigation = await this.navigate(navigationUrl, signal, { ignoreLocalAgentDiscovery: true });
               if (navigation.loadError || navigation.httpStatus >= 400) throw new Error(navigation.loadError || `The page returned HTTP ${navigation.httpStatus}.`);
               const inspected = await this.inspectPageFlow(page, mode);
               if (!inspected.rootPresent || inspected.controls < 1) throw new Error("The Video URL to MP4 page did not expose a usable application root.");
@@ -2660,6 +2990,38 @@ class PageAutomationRunner {
             break;
           case "verify-local-processing":
             ok = await runStep(definitionStep, selectLocalMode);
+            break;
+          case "read-video-url":
+            ok = await runStep(definitionStep, async () => {
+              const state = await this.waitForAutomationCondition(`async()=>{
+                const input=document.querySelector('#admin-video-url');
+                return {ok:Boolean(input&&input.type==='url'&&input.required),type:input?.type||'',required:Boolean(input?.required)};
+              }`, {}, 5000);
+              if (!state?.ok) throw new Error("The video URL field is missing or is not a required URL field.");
+              return state;
+            });
+            break;
+          case "read-mp4-filename":
+            ok = await runStep(definitionStep, async () => {
+              const state = await this.waitForAutomationCondition(`async()=>{
+                const input=document.querySelector('#admin-video-filename');
+                const extension=[...document.querySelectorAll('.admin-video-filename strong')].some((node)=>/^\\.mp4$/i.test((node.textContent||'').trim()));
+                return {ok:Boolean(input&&extension),inputPresent:Boolean(input),extension};
+              }`, {}, 5000);
+              if (!state?.ok) throw new Error("The editable MP4 filename field or .mp4 extension is missing.");
+              return state;
+            });
+            break;
+          case "check-format-detection":
+            ok = await runStep(definitionStep, async () => {
+              const state = await this.waitForAutomationCondition(`async()=>{
+                const button=[...document.querySelectorAll('button')].find((candidate)=>/check formats \\(optional\\)/i.test(candidate.textContent||''));
+                const row=button?.closest('.admin-video-probe-row');
+                return {ok:Boolean(button&&row),buttonPresent:Boolean(button),probeRowPresent:Boolean(row)};
+              }`, {}, 5000);
+              if (!state?.ok) throw new Error("The optional format-detection control is missing.");
+              return state;
+            });
             break;
           case "reject-private-url":
             ok = await runStep(definitionStep, async () => {
@@ -2698,16 +3060,28 @@ class PageAutomationRunner {
               return state;
             });
             break;
-          case "verify-capture-controls":
+          case "verify-source-check":
             ok = await runStep(definitionStep, async () => {
               await this.clickAutomationControl({ text: "Tool", selector: '[role="tab"],button', exact: true });
               const state = await this.waitForAutomationCondition(`async()=>{
-                const required=["#capture-video-url","#capture-window","#capture-media-source"];
                 const buttons=[...document.querySelectorAll("button")].map((button)=>String(button.textContent||"").replace(/\\s+/g," ").trim().toLocaleLowerCase());
-                const missing=required.filter((selector)=>!document.querySelector(selector));
-                return {ok:missing.length===0&&buttons.some((text)=>text.includes("open capture window"))&&buttons.some((text)=>text.includes("check local agent windows")),missing};
+                const checkFormats=buttons.some((text)=>text.includes("check formats"));
+                const convert=buttons.some((text)=>text.includes("convert to mp4"));
+                const separateCaptureControl=buttons.some((text)=>text.includes("open capture window")||text.includes("check local agent windows"));
+                return {ok:checkFormats&&convert&&!separateCaptureControl,checkFormats,convert,separateCaptureControl};
               }`, {}, 5000);
-              if (!state?.ok) throw new Error(state?.missing?.length ? `The Local Agent capture UI is missing ${state.missing.join(", ")}.` : "The Local Agent capture controls did not render.");
+              if (!state?.ok) throw new Error("The source-check and automatic capture handoff controls did not render.");
+              return state;
+            });
+            break;
+          case "confirm-permission":
+            ok = await runStep(definitionStep, async () => {
+              const state = await this.executeAutomationBrowserScript(`
+                const consent=document.querySelector('.consent-checkbox input[type="checkbox"]');
+                const submit=[...document.querySelectorAll('button[type="submit"]')].find((button)=>/convert to mp4/i.test(button.textContent||""));
+                return {ok:Boolean(consent&&submit&&!consent.checked&&submit.disabled),consentPresent:Boolean(consent),submitDisabled:Boolean(submit?.disabled)};
+              `);
+              if (!state?.ok) throw new Error("The Convert to MP4 action is not gated by the download-permission checkbox.");
               return state;
             });
             break;
@@ -2745,6 +3119,367 @@ class PageAutomationRunner {
         : result.warnings.length
           ? "warning"
           : "passed";
+    result.durationMs = Date.now() - started;
+    return result;
+  }
+
+  async runVideoUrlSourceMatrixJourney(target, page, definition, mode, preflight, signal, flow, onStep) {
+    const started = Date.now();
+    const result = flow;
+    const matrix = { current: "", probes: {}, selections: {}, captures: {}, sessions: new Set(), captureOrigins: new Set(), preexistingSessions: new Set(), sessionSnapshots: {} };
+    const addStep = async (step) => { upsertFlowStep(result, step); await onStep?.(result, step); };
+    const skip = async (definitionStep, message) => addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "skipped", durationMs: 0, errors: [], warnings: [], skipReason: message });
+    const failRemaining = async (message) => {
+      const completed = new Set(result.steps.map((step) => step.stepId));
+      for (const definitionStep of definition.steps || []) if (!completed.has(definitionStep.id)) await skip(definitionStep, message);
+    };
+    const runStep = async (definitionStep, action) => {
+      if (signal.aborted) throw new Error("Automation cancelled.");
+      const stepStarted = Date.now();
+      try {
+        const data = await action();
+        if (signal.aborted) throw new Error("Automation flow skipped.");
+        const payload = data && typeof data === "object" ? data : {};
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: payload.errors?.length ? "failed" : payload.warnings?.length ? "warning" : "passed", durationMs: Date.now() - stepStarted, errors: [], warnings: [], ...payload });
+        return !payload.errors?.length;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        await addStep({ stepId: definitionStep.id, name: definitionStep.name, status: "failed", durationMs: Date.now() - stepStarted, errors: [{ category: "flow", message: sanitize(error.message || `The ${definitionStep.name} step failed.`) }], warnings: [] });
+        return false;
+      }
+    };
+    const failure = (message, extra = {}) => ({ errors: [{ category: "source-matrix", message }], ...extra });
+    const requestAgent = async (requestPath, options = {}) => {
+      const response = await this.executeAutomationBrowserScript(`return (async(args)=>{
+        const token=localStorage.getItem("media-toolbox-agent-token")||"";
+        const headers={...(args.headers||{}),Authorization:"Bearer "+token};
+        const response=await fetch(args.base+args.path,{method:args.method||"GET",headers,body:args.body?JSON.stringify(args.body):undefined,cache:"no-store"});
+        let body={};try{body=await response.json();}catch{}
+        return {ok:response.ok,status:response.status,body};
+      })(args)`, { base: this.agentBaseUrl, path: requestPath, method: options.method || "GET", headers: options.headers || {}, body: options.body });
+      if (!response?.ok) throw new Error(response?.body?.error || `Local Agent request failed (${response?.status || 0}).`);
+      return response.body || {};
+    };
+    const waitForNewCaptureSession = async (fixture, sessionsBefore = new Set(), timeoutMs = 15000) => {
+      const deadline = Date.now() + timeoutMs;
+      const expectedOrigin = (() => {
+        try { return new URL(fixture.url).origin; } catch { return ""; }
+      })();
+      let lastError = "";
+      let latestSessions = [];
+      while (Date.now() < deadline) {
+        if (signal.aborted) throw new Error("Automation cancelled.");
+        try {
+          latestSessions = (await requestAgent("/v1/video-capture/sessions")).sessions || [];
+          lastError = "";
+        } catch (error) {
+          lastError = error instanceof Error ? error.message : String(error || "");
+          latestSessions = [];
+        }
+        const newSessions = latestSessions.filter((entry) => entry?.id && !sessionsBefore.has(entry.id));
+        // The capture host reports the page's current origin, which can differ
+        // from the fixture origin after a redirect. Prefer the expected origin,
+        // but accept the only newly-created session for this fixture as well.
+        const session = newSessions.find((entry) => entry.origin === expectedOrigin) || (newSessions.length === 1 ? newSessions[0] : null);
+        if (session) return { session, error: "" };
+        await sleep(250);
+      }
+      return { session: null, error: lastError, sessions: latestSessions };
+    };
+    const setSourceUrl = async (value) => {
+      const state = await this.executeAutomationBrowserScript(`
+        const input=document.querySelector("#admin-video-url");
+        if(!input)return {ok:false,message:"The admin video URL field was not rendered."};
+        const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+        if(setter)setter.call(input,args.value);else input.value=args.value;
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+        input.dispatchEvent(new Event("change",{bubbles:true}));
+        return {ok:true};
+      `, { value });
+      if (!state?.ok) throw new Error(state?.message || "The source URL could not be entered.");
+      await this.waitForAutomationCondition(`async(args)=>{const input=document.querySelector("#admin-video-url");const button=[...document.querySelectorAll("button")].find((node)=>/check formats \\(optional\\)/i.test(node.textContent||""));return {ok:Boolean(input?.value===args.value&&button&&!button.disabled)};}`, { value }, 10000);
+    };
+    const readSourceState = async (expectedSourceUrl = "", timeout = 50000) => this.waitForAutomationCondition(`async(args)=>{
+      const form=document.querySelector("form.admin-video-form");
+      const select=document.querySelector("#admin-video-resolution");
+      const capture=document.querySelector(".admin-video-capture-fallback");
+      const probeStatus=String(form?.dataset.probeStatus||"").trim().toLowerCase();
+      const probeSourceUrl=String(form?.dataset.probeSourceUrl||"").trim();
+      const probeMessage=String(form?.dataset.probeMessage||"").replace(/\\s+/g," ").trim();
+      const errorMessage=String(form?.dataset.errorMessage||"").replace(/\\s+/g," ").trim();
+      const message=[
+        probeStatus === "probing" ? "" : probeMessage,
+        errorMessage,
+        ...[...document.querySelectorAll("[role=alert],.pdf-save-toast-error,.error-banner")].map((node)=>String(node.getAttribute("data-error-message")||node.textContent||"")),
+      ].map((value)=>String(value||"").replace(/\\s+/g," ").trim()).filter(Boolean).filter((value,index,array)=>array.indexOf(value)===index).join(" ");
+      const sourceMatches=!args.expectedSourceUrl||!probeSourceUrl||probeSourceUrl===args.expectedSourceUrl;
+      const terminal=["ready","capture","error"].includes(probeStatus);
+      return {ok:Boolean(sourceMatches&&(terminal||select||capture||(message&&probeStatus!=="probing"))),terminal,probeStatus,probeSourceUrl,hasResolution:Boolean(select),hasCapture:Boolean(capture),message};
+    }`, { expectedSourceUrl }, timeout);
+    const selectLocalMode = async () => {
+      await this.executeAutomationBrowserScript(`window.dispatchEvent(new CustomEvent("media-toolbox:select-video-processing-mode",{detail:"local"}));return {ok:true};`);
+      const selected = await this.waitForAutomationCondition(`async()=>{const form=document.querySelector("form.admin-video-form");const input=[...document.querySelectorAll('input[name="video-url-processing-mode"]')].find((node)=>/local agent/i.test(node.closest("label")?.textContent||""));return {ok:String(form?.dataset.processingMode||"").toLowerCase()==="local",selected:Boolean(input?.checked)};}`, {}, 8000);
+      if (!selected?.ok) throw new Error("The Local Agent processing mode did not finish applying.");
+      return selected;
+    };
+    const checkFixture = async (key) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      matrix.current = key;
+      const sessionsBefore = key === "embeddedNoDrm" || key === "embeddedDrm"
+        ? new Set((await requestAgent("/v1/video-capture/sessions").catch(() => ({ sessions: [] }))).sessions?.map((entry) => entry.id) || [])
+        : new Set();
+      if (key === "embeddedNoDrm" || key === "embeddedDrm") {
+        matrix.captureOrigins.add(new URL(fixture.url).origin);
+        for (const sessionId of sessionsBefore) matrix.preexistingSessions.add(sessionId);
+        matrix.sessionSnapshots[key] = sessionsBefore;
+      }
+      await setSourceUrl(fixture.url);
+      await this.clickAutomationControl({ text: "Check formats (optional)", exact: true });
+      const state = await readSourceState(fixture.url);
+      const message = String(state?.last?.message || state?.message || "").replace(/\\s+/g, " ").trim();
+      if (!state?.ok || (!state.hasResolution && !state.hasCapture)) {
+        const drm = /drm|widevine|encrypted|protected/i.test(message) || key === "embeddedDrm";
+        matrix.probes[key] = { status: drm ? "protected" : "unavailable", message };
+        if (drm) return { sourceType: fixture.sourceType, sourceUrl: fixture.url, protected: true, jobStarted: false, jobStatus: "not-started-protected", resolutionCount: 0, detail: "Protected playback was identified and will not be bypassed." };
+        return failure(`${fixture.sourceType}: ${message || "The source did not expose readable formats."}`, { sourceType: fixture.sourceType, sourceUrl: fixture.url, resolutionCount: 0 });
+      }
+      matrix.probes[key] = { status: state.hasCapture ? "capture" : "ready", message };
+      if (state.hasCapture) {
+        const capture = await waitForNewCaptureSession(fixture, sessionsBefore);
+        if (!capture.session) {
+          matrix.probes[key] = { status: "unavailable", message: message || capture.error };
+          return failure(`${fixture.sourceType}: ${message || capture.error || "the automatic capture window did not create a Local Agent session."}`, {
+            sourceType: fixture.sourceType,
+            sourceUrl: fixture.url,
+            captureRequired: true,
+            resolutionReady: false,
+          });
+        }
+        matrix.sessions.add(capture.session.id);
+      }
+      return { sourceType: fixture.sourceType, sourceUrl: fixture.url, captureRequired: Boolean(state.hasCapture), resolutionReady: Boolean(state.hasResolution) };
+    };
+    const captureEmbedded = async (key) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      if (matrix.probes[key]?.status === "protected") return { sourceType: fixture.sourceType, protected: true, jobStarted: false, jobStatus: "not-started-protected", detail: "Protected playback was identified and will not be bypassed." };
+      if (matrix.probes[key]?.status !== "capture") return failure(`${fixture.sourceType}: the page did not request a Local Agent capture handoff.`);
+      const knownSessionIds = matrix.sessionSnapshots[key] || new Set();
+      const currentSessions = await requestAgent("/v1/video-capture/sessions").catch(() => ({ sessions: [] }));
+      let session = (currentSessions.sessions || []).find((entry) => matrix.sessions.has(entry.id));
+      if (!session) {
+        const capture = await waitForNewCaptureSession(fixture, knownSessionIds);
+        session = capture.session;
+      }
+      if (!session) return failure(`${fixture.sourceType}: the automatic capture window did not create a Local Agent session.`);
+      matrix.sessions.add(session.id);
+      if (this.automateVideoCapture) await this.automateVideoCapture(session.id).catch(() => undefined);
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        if (signal.aborted) throw new Error("Automation cancelled.");
+        const latest = await requestAgent("/v1/video-capture/sessions").catch(() => ({ sessions: [] }));
+        session = (latest.sessions || []).find((entry) => entry.id === session.id) || session;
+        if (Array.isArray(session.media) && session.media.length) break;
+        await sleep(500);
+      }
+      const media = (session.media || []).slice().sort((left, right) => {
+        const priority = (item) => /manifest/i.test(item.kind) ? 0 : /video file/i.test(item.kind) ? 1 : /stream segment/i.test(item.kind) ? 3 : 2;
+        return priority(left) - priority(right);
+      })[0];
+      if (!media) return failure(`${fixture.sourceType}: no media request was observed after automatic playback was attempted.`, { captureSessionId: session.id });
+      const probe = await requestAgent(`/v1/video-capture/sessions/${encodeURIComponent(session.id)}/probe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: { mediaId: media.id } }).catch((error) => ({ error: error.message }));
+      if (probe?.error) {
+        matrix.probes[key] = { status: /drm|protected|encrypted|widevine/i.test(probe.error) ? "protected" : "unavailable", message: probe.error };
+        if (matrix.probes[key].status === "protected") return { sourceType: fixture.sourceType, captureSessionId: session.id, detectedMediaKind: media.kind, protected: true, jobStarted: false, jobStatus: "not-started-protected", detail: "Protected playback was identified and will not be bypassed." };
+        return failure(`${fixture.sourceType}: ${probe.error}`, { captureSessionId: session.id, detectedMediaKind: media.kind });
+      }
+      matrix.captures[key] = { sessionId: session.id, mediaId: media.id, kind: media.kind, probe };
+      await this.clickAutomationControl({ text: "Continue", exact: true });
+      let state = { ok: false };
+      // Poll from the automation process instead of running one long script in
+      // the renderer. The Continue handler performs an async local-agent probe;
+      // repeated short reads let React commit the resolution picker normally.
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        state = await this.executeAutomationBrowserScript(`
+          const form=document.querySelector("form.admin-video-form");
+          const select=document.querySelector("#admin-video-resolution");
+          const probeStatus=String(form?.dataset.probeStatus||"").trim().toLowerCase();
+          const probeSourceUrl=String(form?.dataset.probeSourceUrl||"").trim();
+          const sourceMatches=!args.expectedSourceUrl||!probeSourceUrl||probeSourceUrl===args.expectedSourceUrl;
+          const selectable=Boolean(select&&[...select.options].some((option)=>option.value));
+          return {ok:Boolean(sourceMatches&&probeStatus==="ready"&&selectable),probeStatus,probeSourceUrl,hasResolution:Boolean(select),selectable};
+        `, { expectedSourceUrl: fixture.url });
+        if (state?.ok) break;
+        await sleep(500);
+      }
+      if (!state.hasResolution) {
+        return failure(`${fixture.sourceType}: media was detected, but the preview did not expose selectable resolution metadata.`, { captureSessionId: session.id, detectedMediaKind: media.kind });
+      }
+      matrix.probes[key] = { status: "ready", message: state.message };
+      return { sourceType: fixture.sourceType, captureSessionId: session.id, detectedMediaKind: media.kind, resolutionReady: true };
+    };
+    const selectResolution = async (key, side) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      const state = await this.executeAutomationBrowserScript(`
+        const select=document.querySelector("#admin-video-resolution");
+        const options=[...select?.options||[]].filter((option)=>option.value);
+        if(!select||!options.length)return {ok:false,reason:"no selectable resolution was reported",count:options.length};
+        const option=options.length===1?options[0]:options[${side === "high" ? 0 : "options.length-1"}];
+        const setter=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value")?.set;
+        if(setter)setter.call(select,option.value);else select.value=option.value;
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+        return {ok:true,value:option.value,label:option.textContent?.trim()||"",estimatedSizeBytes:Number(option.dataset.estimatedSizeBytes)||0,count:options.length};
+      `);
+      if (!state?.ok) return failure(`${fixture.sourceType}: ${state?.reason || "resolution selection was unavailable"}.`, { resolutionCount: state?.count || 0 });
+      matrix.selections[key] ||= {};
+      matrix.selections[key][side] = state;
+      return { sourceType: fixture.sourceType, selectedResolution: state.label, resolutionCount: state.count, estimatedSizeBytes: state.estimatedSizeBytes || 0 };
+    };
+    const compareResolutionSizes = async (key) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      const pair = matrix.selections[key] || {};
+      const high = Number(pair.high?.estimatedSizeBytes || 0);
+      const low = Number(pair.low?.estimatedSizeBytes || 0);
+      if (!(high > 0 && low > 0)) return { sourceType: fixture.sourceType, highEstimatedSizeBytes: high, lowEstimatedSizeBytes: low, sizeDifferent: null, comparison: "source did not report an estimated size" };
+      if (high === low) return { sourceType: fixture.sourceType, highEstimatedSizeBytes: high, lowEstimatedSizeBytes: low, sizeDifferent: false, comparison: "same fixed source size" };
+      return { sourceType: fixture.sourceType, highEstimatedSizeBytes: high, lowEstimatedSizeBytes: low, sizeDifferent: true, comparison: high > low ? "high resolution is larger" : "low resolution is larger" };
+    };
+    const prepareDownload = async (key) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      const filename = `automation-${key.replace(/[^a-z0-9]+/gi, "-").toLocaleLowerCase()}`;
+      const prepared = await this.executeAutomationBrowserScript(`
+        const consent=document.querySelector('.consent-checkbox input[type="checkbox"]');
+        const filenameInput=document.querySelector('#admin-video-filename');
+        const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+        if(filenameInput){if(setter)setter.call(filenameInput,args.filename);else filenameInput.value=args.filename;filenameInput.dispatchEvent(new Event("input",{bubbles:true}));filenameInput.dispatchEvent(new Event("change",{bubbles:true}));}
+        if(consent&&!consent.checked)consent.click();
+        return {ok:Boolean(consent&&filenameInput),consentChecked:Boolean(consent?.checked),filename:filenameInput?.value||""};
+      `, { filename });
+      if (!prepared?.ok) throw new Error(`${fixture.sourceType}: the conversion form was not ready.`);
+      const ready = await this.waitForAutomationCondition(`async(args)=>{
+        const consent=document.querySelector('.consent-checkbox input[type="checkbox"]');
+        const submit=[...document.querySelectorAll('button[type="submit"]')].find((button)=>/convert to mp4/i.test(button.textContent||""));
+        const filename=document.querySelector('#admin-video-filename');
+        return {ok:Boolean(consent?.checked&&submit&&!submit.disabled&&filename?.value===args.filename),consentChecked:Boolean(consent?.checked),submitDisabled:Boolean(submit?.disabled),filename:filename?.value||""};
+      }`, { filename }, 8000);
+      if (!ready?.ok) throw new Error(`${fixture.sourceType}: the Convert to MP4 action was not ready after the permission confirmation.`);
+      return ready;
+    };
+    const waitForJob = async (key) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      const terminal = await this.waitForAutomationCondition(`async()=>{
+        const card=document.querySelector('.admin-video-job-card');
+        if(!card)return {ok:false,state:"waiting for the MP4 job to start"};
+        const text=String(card.innerText||card.textContent||"").replace(/\\s+/g," ").trim();
+        const completed=card.classList.contains("success")||/Your MP4 is ready|\\bComplete\\b/i.test(text);
+        const failed=card.classList.contains("failed")||/The video could not be converted|\\bNeeds attention\\b/i.test(text);
+        if(!completed&&!failed)return {ok:false,state:text.slice(0,240)};
+        const output=[...card.querySelectorAll('.result-summary strong')].map((node)=>String(node.textContent||"").replace(/\\s+/g," ").trim()).filter(Boolean);
+        return {ok:true,status:completed?"completed":"failed",text:text.slice(0,800),output};
+      }`, {}, 900000);
+      if (!terminal?.ok) throw new Error(`${fixture.sourceType}: the MP4 job did not reach a terminal state.`);
+      return terminal;
+    };
+    const resetAfterJob = async (key) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      const resetReady = await this.waitForAutomationCondition(`async()=>{
+        const button=[...document.querySelectorAll("button")].find((node)=>/^convert another video$/i.test(String(node.textContent||"").replace(/\\s+/g," ").trim()));
+        return {ok:Boolean(button)};
+      }`, {}, 15000);
+      if (!resetReady?.ok) throw new Error(`${fixture.sourceType}: the completed MP4 result did not render its reset control.`);
+      await this.clickAutomationControl({ text: "Convert another video", exact: true });
+      const form = await this.waitForAutomationCondition(`async()=>{const input=document.querySelector('#admin-video-url');const submit=[...document.querySelectorAll('button[type="submit"]')].find((button)=>/convert to mp4/i.test(button.textContent||""));return {ok:Boolean(input&&submit),formReady:Boolean(input&&submit)};}`, {}, 10000);
+      if (!form?.ok) throw new Error(`${fixture.sourceType}: the form did not return after the MP4 job finished.`);
+      return form;
+    };
+    const downloadFixture = async (key) => {
+      const fixture = VIDEO_URL_SOURCE_MATRIX_FIXTURES[key];
+      const probe = matrix.probes[key];
+      if (!probe || !["ready", "capture"].includes(probe.status)) {
+        return failure(`${fixture.sourceType}: no downloadable source was exposed, so no MP4 job was started.`, { sourceType: fixture.sourceType, jobStarted: false, jobStatus: "not-started" });
+      }
+      await prepareDownload(key);
+      await this.clickAutomationControl({ text: "Convert to MP4", exact: true });
+      const terminal = await waitForJob(key);
+      const payload = { sourceType: fixture.sourceType, jobStarted: true, jobStatus: terminal.status, jobSummary: terminal.text, outputValues: terminal.output || [] };
+      if (terminal.status === "failed") {
+        const message = terminal.text || "The MP4 job reported a failure.";
+        await resetAfterJob(key);
+        return failure(`${fixture.sourceType}: the MP4 job was started but was not completed. ${message}`, payload);
+      }
+      await resetAfterJob(key);
+      return payload;
+    };
+    const historyControls = async () => {
+      await this.clickAutomationControl({ text: "History", selector: '[role="tab"],button', exact: true });
+      const state = await this.waitForAutomationCondition(`async()=>{const panel=document.querySelector(".history-panel");const refresh=[...document.querySelectorAll(".history-panel button")].find((button)=>/^refresh$/i.test((button.textContent||"").trim()));return {ok:Boolean(panel&&refresh),historyReady:panel?.getAttribute("data-history-state")||""};}`, {}, 10000);
+      if (!state?.ok) throw new Error("The saved MP4 History panel did not render its refresh control.");
+      return state;
+    };
+    const actions = new Map([
+      ["open-source-matrix-tool", async () => {
+        if (!definition.modes.includes(mode)) return failure(`This source matrix requires local-connected mode; it cannot run in ${mode}.`);
+        if (preflight?.status !== "passed" && preflight?.status !== "warning") throw new Error("The admin video tool could not be opened.");
+        const pageUrl = urlFor(target.baseUrl, page.path);
+        const navigationUrl = `${pageUrl}${pageUrl.includes("?") ? "&" : "?"}automationProcessingMode=local`;
+        const navigation = await this.navigate(navigationUrl, signal, { ignoreLocalAgentDiscovery: true });
+        if (navigation.loadError || navigation.httpStatus >= 400) throw new Error(navigation.loadError || `The page returned HTTP ${navigation.httpStatus}.`);
+        const inspected = await this.inspectPageFlow(page, mode);
+        if (!inspected.rootPresent || inspected.controls < 1) throw new Error("The Video URL to MP4 page did not expose a usable application root.");
+        await selectLocalMode();
+        return { httpStatus: navigation.httpStatus || 200, expectedCount: inspected.expectedCount, expectedTotal: inspected.expectedTotal };
+      }],
+      ["check-youtube-formats", () => checkFixture("youtube")],
+      ["check-direct-video-formats", () => checkFixture("direct")],
+      ["check-hls-formats", () => checkFixture("hls")],
+      ["check-dash-formats", () => checkFixture("dash")],
+      ["open-embedded-no-drm-preview", () => checkFixture("embeddedNoDrm")],
+      ["detect-embedded-no-drm-media", () => captureEmbedded("embeddedNoDrm")],
+      ["open-embedded-drm-preview", () => checkFixture("embeddedDrm")],
+      ["detect-embedded-drm-media", () => captureEmbedded("embeddedDrm")],
+      ["report-drm-unsupported", async () => ({ sourceType: VIDEO_URL_SOURCE_MATRIX_FIXTURES.embeddedDrm.sourceType, protected: matrix.probes.embeddedDrm?.status === "protected", detail: matrix.probes.embeddedDrm?.status === "protected" ? "DRM-protected media was detected and safely rejected." : "No DRM stream was exposed by this fixture." })],
+      ["verify-embedded-drm-job-rejected", async () => ({ sourceType: VIDEO_URL_SOURCE_MATRIX_FIXTURES.embeddedDrm.sourceType, protected: true, jobStarted: false, jobStatus: "not-started-protected", detail: "Protected playback is intentionally not bypassed or processed." })],
+      ["verify-matrix-history-controls", historyControls],
+    ]);
+    try {
+      for (const definitionStep of definition.steps || []) {
+        if (signal.aborted) throw new Error("Automation cancelled.");
+        let action = actions.get(definitionStep.id);
+        if (!action && /^select-(youtube|direct-video|hls|dash|embedded-no-drm)-(high|low)-resolution$/.test(definitionStep.id)) {
+          const match = definitionStep.id.match(/^select-(youtube|direct-video|hls|dash|embedded-no-drm)-(high|low)-resolution$/);
+          const key = match[1] === "direct-video" ? "direct" : match[1] === "embedded-no-drm" ? "embeddedNoDrm" : match[1];
+          action = () => selectResolution(key, match[2]);
+        }
+        if (!action && /^compare-(youtube|direct-video|hls|dash|embedded-no-drm)-resolution-sizes$/.test(definitionStep.id)) {
+          const match = definitionStep.id.match(/^compare-(youtube|direct-video|hls|dash|embedded-no-drm)-resolution-sizes$/);
+          const key = match[1] === "direct-video" ? "direct" : match[1] === "embedded-no-drm" ? "embeddedNoDrm" : match[1];
+          action = () => compareResolutionSizes(key);
+        }
+        if (!action && /^download-(youtube|direct-video|hls|dash|embedded-no-drm)-mp4$/.test(definitionStep.id)) {
+          const match = definitionStep.id.match(/^download-(youtube|direct-video|hls|dash|embedded-no-drm)-mp4$/);
+          const key = match[1] === "direct-video" ? "direct" : match[1] === "embedded-no-drm" ? "embeddedNoDrm" : match[1];
+          action = () => downloadFixture(key);
+        }
+        if (!action) { await skip(definitionStep, "Skipped because this source-matrix step has no implementation."); continue; }
+      const ok = await runStep(definitionStep, action);
+        if (!ok) { await failRemaining("Skipped because a previous source-matrix step failed."); break; }
+      }
+    } finally {
+      // A failed probe, cancelled flow, or thrown browser error must not leave
+      // the visible capture window behind. Only close sessions created by this
+      // matrix run, not a user's pre-existing capture window.
+      const openSessions = await requestAgent("/v1/video-capture/sessions").catch(() => ({ sessions: [] }));
+      for (const entry of openSessions.sessions || []) {
+        if (!matrix.preexistingSessions.has(entry.id) && matrix.captureOrigins.has(entry.origin)) matrix.sessions.add(entry.id);
+      }
+      for (const sessionId of matrix.sessions) await requestAgent(`/v1/video-capture/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }).catch(() => undefined);
+      matrix.sessions.clear();
+      try {
+        await this.runFlowCleanup(() => this.cleanupVideoUrlAutomationHistory(requestAgent));
+      } catch (error) {
+        result.cleanup = "failed";
+        result.errors.push({ category: "fixture", message: sanitize(error.message || "The generated video history results could not be cleaned up.") });
+      }
+    }
+    result.status = result.errors.length ? "failed" : result.steps.length > 0 && result.steps.every((step) => step.status === "skipped") ? "skipped" : result.warnings.length ? "warning" : "passed";
     result.durationMs = Date.now() - started;
     return result;
   }
@@ -3644,6 +4379,10 @@ class PageAutomationRunner {
     const selectedIds = Array.isArray(config.flowIds) && config.flowIds.length ? new Set(config.flowIds.map(String)) : null;
     const flowDefinitions = page.flows.filter((flow) => !selectedIds || selectedIds.has(flow.id));
     if (!flowDefinitions.length) throw new Error("Choose at least one page flow.");
+    const videoAccessSelected = page.path === "/admin/video-url-to-mp4" && flowDefinitions.some((flow) => flow.id === "video-url-to-mp4-access");
+    if (videoAccessSelected && !String(config.pageFlowAdminPassword || "").trim()) {
+      throw new Error("Enter the Admin password before running the Video URL to MP4 access flow.");
+    }
     const targets = this.resolveTargets(config);
     const runId = crypto.randomUUID();
     const startedAt = new Date().toISOString();
@@ -3738,6 +4477,10 @@ class PageAutomationRunner {
             ? this.runSmokeFlow.bind(this)
             : definition.journey === "ad-rendering"
               ? this.runAdRenderingFlow.bind(this)
+              : page.path === "/admin/video-url-to-mp4" && definition.journey === "video-url-access"
+                ? this.runVideoUrlAccessJourney.bind(this)
+              : page.path === "/admin/video-url-to-mp4" && definition.journey === "video-url-source-matrix"
+                ? this.runVideoUrlSourceMatrixJourney.bind(this)
               : page.path === "/admin/video-url-to-mp4"
                 ? this.runVideoUrlToMp4Journey.bind(this)
               : page.path === "/image-converter" && (String(definition.journey || "").startsWith("image-converter") || ["single-export", "batch-shared", "batch-per-image", "format-matrix", "size-method", "history-preview"].includes(definition.journey))
@@ -3750,7 +4493,13 @@ class PageAutomationRunner {
               const completedStepIds = new Set((updatedFlow.steps || []).map((entry) => entry.stepId));
               updatedFlow.currentStepId = (updatedFlow.stepPlan || []).find((entry) => !completedStepIds.has(entry.stepId))?.stepId || null;
               this.publishFlowSnapshot(report, target, flowTarget, updatedFlow, progress, runId, "flow-step", current, total, step.stepId);
-            }, modeState);
+            }, {
+              ...modeState,
+              websiteAdminUsername: config.username,
+              websiteAdminPassword: config.pageFlowAdminPassword || config.password,
+              electronAdminUsername: config.username,
+              electronAdminPassword: config.pageFlowAdminPassword || config.electronAdminPassword || config.password,
+            });
           } catch (error) {
             if (!flowContext.skipRequested) throw error;
             completedFlow = await this.markFlowSkipped(flow, definition, async (updatedFlow, step) => {

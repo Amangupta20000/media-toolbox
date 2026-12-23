@@ -211,6 +211,17 @@ function cancellationRequested(jobId) {
   return shutdownRequested || Boolean(jobId && getJob(jobId)?.status === "cancelled");
 }
 
+function pauseRequested(jobId) {
+  return Boolean(jobId && getJob(jobId)?.status === "paused");
+}
+
+async function waitForJobResume(jobId) {
+  while (pauseRequested(jobId)) {
+    await sleep(400);
+  }
+  if (cancellationRequested(jobId)) throw new Error("Video URL conversion was canceled.");
+}
+
 async function mediaDuration(ffprobe, file, jobId = "") {
   const result = await runCommand(ffprobe, ["-v", "error", "-show_entries", "format=duration:stream=duration", "-of", "default=noprint_wrappers=1:nokey=1", file], {
     timeoutMs: 120000,
@@ -1695,15 +1706,20 @@ async function processVideoUrlToMp4(job) {
   const cookiesPath = path.join(jobDir, ".video-cookies.txt");
   await fsp.mkdir(jobDir, { recursive: true });
   let proxy;
-  let lastProgress = -1;
+  let lastTrackProgress = -1;
+  let lastLoggedTrack = "";
+  let lastLoggedProgress = -1;
   let lastLogAt = 0;
   let downloadTrack = "video";
   let downloadDestinationCount = 0;
+  let overallDownloadProgress = 6;
+  let audioProgressStart = null;
   const selectedHeight = Number(options.videoHeight);
   const selectedAxis = options.videoAxis === "width" ? "width" : "height";
   const hasSelectedHeight = Number.isInteger(selectedHeight) && selectedHeight > 0;
   const selectedLanguage = String(options.audioLanguage || "").trim();
   const hasSelectedLanguage = /^[A-Za-z0-9_-]{1,32}$/.test(selectedLanguage);
+  const fixedMediaSource = /\.(?:mp4|m4v|mov|webm|mkv|avi)(?:$|[?#])/i.test(sourceUrl);
   const downloadProfile = videoDownloadProfile({ sourceUrl, sourceKind: options.captureSourceKind, captureMode: options.captureMode });
   const preserveHlsTimestamps = /\.m3u8(?:$|[?#])/i.test(sourceUrl) || String(options.captureSourceKind || "").trim().toLowerCase() === "hls manifest";
   try {
@@ -1733,27 +1749,49 @@ async function processVideoUrlToMp4(job) {
         const isAudioDestination = /\b(?:faudio|audio[-_.]|audio-only|audio only)\b/i.test(line);
         downloadTrack = isAudioDestination || downloadDestinationCount > 0 ? "audio" : "video";
         downloadDestinationCount += 1;
+        if (downloadTrack === "audio" && audioProgressStart === null) {
+          audioProgressStart = Math.max(55, overallDownloadProgress);
+          lastTrackProgress = -1;
+        }
       }
       const match = line.match(/(\d+(?:\.\d+)?)%/);
       if (!match) return;
       const percent = Math.max(0, Math.min(100, Math.round(Number(match[1]))));
-      const progress = Math.max(6, Math.min(55, 6 + Math.round(percent * 0.49)));
+      // Some yt-dlp sources emit a second progress sequence when the audio
+      // track starts, without printing a distinct Destination line. Treat a
+      // reset after a completed video as the audio phase as well.
+      if (downloadTrack === "video" && lastTrackProgress >= 95 && percent < 10) {
+        downloadTrack = "audio";
+        audioProgressStart = Math.max(55, overallDownloadProgress);
+        lastTrackProgress = -1;
+      }
+      lastTrackProgress = percent;
+      const progress = downloadTrack === "audio"
+        ? Math.max(55, Math.min(58, (audioProgressStart ?? 55) + Math.round(percent * 0.03)))
+        : Math.max(6, Math.min(55, 6 + Math.round(percent * 0.49)));
+      // The overall job bar represents the complete job, not the current
+      // media track. Audio must never reset it to 0% after video reaches the
+      // end, so keep this value monotonic while the phase bar shows the
+      // current track's own 0–100% progress.
+      overallDownloadProgress = Math.max(overallDownloadProgress, progress);
       const speedMatch = line.match(/\bat\s+([\d.]+\s*(?:KiB|MiB|GiB|kB|MB|GB)\/s)/i);
       const trackLabel = downloadTrack === "audio" ? "Downloading audio track" : "Downloading video";
       const message = `${trackLabel}: ${percent}%${speedMatch ? ` · ${speedMatch[1]}` : ""}`;
-      updateJob(job.id, { progress, stage: trackLabel, message, phaseProgress: percent, phaseLabel: trackLabel, phaseMessage: message });
-      if (percent !== lastProgress && (Date.now() - lastLogAt >= 2500 || percent === 100)) {
+      updateJob(job.id, { progress: overallDownloadProgress, stage: trackLabel, message, phaseProgress: percent, phaseLabel: trackLabel, phaseMessage: message });
+      if ((percent !== lastLoggedProgress || downloadTrack !== lastLoggedTrack) && (Date.now() - lastLogAt >= 2500 || percent === 100)) {
         appendJobLog(job.id, `${trackLabel}: ${percent}%.`, "info");
-        lastProgress = percent;
+        lastLoggedProgress = percent;
+        lastLoggedTrack = downloadTrack;
         lastLogAt = Date.now();
       }
     };
-    const result = await runCommand(downloader, [
+    const downloaderArgs = [
       "--ignore-config",
       "--no-playlist",
       "--no-warnings",
       "--newline",
       "--progress",
+      "--continue",
       "--restrict-filenames",
       "--no-write-info-json",
       "--no-write-description",
@@ -1768,13 +1806,18 @@ async function processVideoUrlToMp4(job) {
       "--proxy", proxy.url,
       "--js-runtimes", `deno:${deno}`,
       ...safeCaptureHeaders,
-      "-f", hasSelectedHeight
-        ? `bestvideo[${selectedAxis}<=${selectedHeight}]+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/best[${selectedAxis}<=${selectedHeight}]`
+      "-f", fixedMediaSource
+        ? "bestvideo*+bestaudio/best"
+        : hasSelectedHeight
+        ? `bestvideo[${selectedAxis}<=${selectedHeight}][vcodec^=avc1]+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/bestvideo[${selectedAxis}<=${selectedHeight}]+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/best[${selectedAxis}<=${selectedHeight}]`
         : `bestvideo*+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/best`,
       "--merge-output-format", "mp4",
       "-o", downloadTemplate,
       sourceUrl,
-    ], {
+    ];
+    let result;
+    do {
+      result = await runCommand(downloader, downloaderArgs, {
       timeoutMs: 30 * 60 * 1000,
       env: {
         ...process.env,
@@ -1788,9 +1831,14 @@ async function processVideoUrlToMp4(job) {
         NO_PROXY: "",
       },
       cancelWhen: () => cancellationRequested(job.id),
+      pauseWhen: () => pauseRequested(job.id),
+      onPaused: () => appendJobLog(job.id, "Download paused. The partial source is being kept so it can continue from the same point.", "info"),
+      onResumed: () => appendJobLog(job.id, "Download resumed from the saved partial source.", "info"),
       onStdout: reportProgress,
       onStderr: reportProgress,
-    });
+      });
+      if (result.paused) await waitForJobResume(job.id);
+    } while (result.paused);
     if (result.code !== 0) {
       if (cancellationRequested(job.id)) throw new Error("Video URL conversion was canceled.");
       const detail = redactVideoSourceText(commandFailure(result));

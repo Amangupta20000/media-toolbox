@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Archive, ArrowRight, AudioLines, Code2, FileImage, FileText, Film, Image as ImageIcon, Laptop, PenLine, ShieldCheck, Sparkles } from "lucide-react";
+import { Archive, ArrowRight, AudioLines, Code2, FileImage, FileText, Film, Image as ImageIcon, Laptop, Link2, PenLine, ShieldCheck, Sparkles } from "lucide-react";
 import { AppShell } from "../components/app-shell.jsx";
 import { AdsterraResponsiveBanner } from "../components/adsterra-responsive-banner.jsx";
 import { HomeRecommendedCarousel } from "../components/home-recommended-carousel.jsx";
@@ -15,6 +15,7 @@ const toolDirectory = [
   { href: "/video-repair", label: "Video repair", description: "Repair damaged video files with layered recovery methods.", icon: Film, category: "Media tools" },
   { href: "/video-compressor", label: "Video compressor", description: "Reduce video size with useful quality presets.", icon: Film, category: "Media tools" },
   { href: "/audio-extractor", label: "Audio extractor", description: "Create an audio file from a video locally.", icon: AudioLines, category: "Media tools" },
+  { href: "/file-transfer", label: "File transfer", description: "Share a file directly between browsers with a QR code.", icon: Link2, category: "Extra tools" },
   { href: "/sign-pdf-online", label: "Sign PDFs and images", description: "Place a visible signature on PDFs and images.", icon: PenLine, category: "Extra tools", badge: "Beta" },
   { href: "/mock-api", label: "Mock API", description: "Build JSON APIs for frontend testing.", icon: Code2, category: "Extra tools" },
 ];

@@ -369,11 +369,17 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardRenderer, /automation-flow-status-tabs/);
   assert.match(dashboardRenderer, /automation-flow-target-tabs/);
   assert.match(dashboardRenderer, /automationFlowStatus = "running";/);
+  assert.match(dashboardRenderer, /automationFlowStatus = "all";/);
   assert.doesNotMatch(dashboardRenderer, /flowOptions/);
   assert.doesNotMatch(dashboardRenderer, /automation-flow-jump/);
   assert.match(dashboardRenderer, /automation-flow-timeline/);
   assert.match(dashboardRenderer, /displayFlow\.status === "running" && displayFlow\.currentStepId === plannedStep\.stepId/);
   assert.match(dashboardRenderer, /data-tooltip=/);
+  assert.match(dashboardRenderer, /data-check-id=/);
+  assert.match(dashboardRenderer, /class="automation-flow-timeline-dot" data-check-label=/);
+  assert.doesNotMatch(dashboardRenderer, /automation-flow-timeline-dots/);
+  assert.doesNotMatch(dashboardRenderer, /automation-flow-action-dot/);
+  assert.doesNotMatch(dashboardRenderer, /automation-flow-step-check/);
   assert.doesNotMatch(dashboardRenderer, /automation-flow-step-issue[^>]*\stitle=/);
   assert.match(dashboardRenderer, /showRunningTimeline/);
   assert.match(dashboardRenderer, /gridColumn/);
@@ -409,6 +415,9 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(dashboardCss, /\.automation-flow-timeline-item\.turn-down-center::after/);
   assert.match(dashboardCss, /\.automation-flow-step-issue::after\{content:attr\(data-tooltip\)/);
   assert.match(dashboardCss, /\.automation-flow-step-issue\{[^}]*cursor:pointer/);
+  assert.doesNotMatch(dashboardCss, /\.automation-flow-timeline-dots/);
+  assert.doesNotMatch(dashboardCss, /\.automation-flow-action-dot/);
+  assert.doesNotMatch(dashboardCss, /\.automation-flow-step-check/);
   assert.match(dashboardCss, /\.automation-flow-step-label,\.automation-flow-timeline-item>small\{position:relative;z-index:2/);
   assert.match(dashboardHtml, /id="check-updates-bottom"/);
   assert.match(dashboardHtml, /id="start-license-server"/);
@@ -519,6 +528,8 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(electronMain, /hasDeveloperIdSignature/);
   assert.match(electronMain, /net\.fetch/);
   assert.match(electronMain, /const desktopAgentProtocol = developmentInstance \? "http" : process\.platform === "darwin" \? "https" : "http"/);
+  assert.match(electronMain, /const automationAgentProtocol = BUILD_CONFIG\.mode === "dev" \? "http" : process\.platform === "darwin" \? "https" : "http"/);
+  assert.match(electronMain, /agentBaseUrl: `\$\{automationAgentProtocol\}:\/\/127\.0\.0\.1:\$\{BUILD_CONFIG\.agentPort\}`/);
   assert.match(electronMain, /if \(desktopAgentProtocol === "https"\)/);
   assert.match(electronMain, /process\.env\.AGENT_PROTOCOL = desktopAgentProtocol/);
   assert.match(electronMain, /checkPublicLicenseServer/);
@@ -1458,6 +1469,13 @@ test("website local-agent setup does not expose license-request controls", async
   const source = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "components", "local-agent-setup.jsx"), "utf8");
   assert.doesNotMatch(source, /createLicenseRequest|getLicenseRequest|license-request-box|Request activation/);
   assert.match(source, /request a code.*desktop dashboard|request a code.*desktop/i);
+});
+
+test("website local-agent URL copy is hydration-safe", async () => {
+  const source = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "components", "local-agent-setup.jsx"), "utf8");
+  assert.match(source, /const localAgentDisplayUrl = String\(/);
+  assert.match(source, /The website checks \$\{localAgentDisplayUrl\}/);
+  assert.doesNotMatch(source, /The website checks \$\{agentBaseUrl\(\)\}/);
 });
 
 test("website local-agent setup exposes installers for all supported desktop platforms", async () => {

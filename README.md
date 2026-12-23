@@ -21,6 +21,31 @@ Native-agent powered image conversion, video repair, and PDF editing tools. The 
 - Public website APIs with authorization enforced by the NativeMedia Agent Local agent, plus automatic temporary-file cleanup.
 - Processing runs through the connected Local agent on the user's computer.
 
+## Direct file transfer signaling
+
+The `/file-transfer` tool uses a Vercel Function and Upstash Redis only for
+short-lived pairing metadata. The selected file never goes to Vercel, Redis,
+or the Local agent. After pairing, the browsers transfer the file directly
+over WebRTC in chunks with public STUN discovery and no TURN relay.
+
+For the deployed Vercel project, connect one Upstash Redis database through the
+Vercel Marketplace and add these server-side environment variables:
+
+```bash
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+FILE_TRANSFER_SIGNALING_ENABLED=true
+FILE_TRANSFER_SESSION_TTL_SECONDS=600
+```
+
+Local development uses an in-memory signaling store when Redis variables are
+not present. Vercel's Upstash integration may name the first two variables
+`KV_REST_API_URL` and `KV_REST_API_TOKEN`; the signaling route accepts those
+names automatically. Production deployments refuse the in-memory fallback, so
+configure Redis before enabling short-code pairing. If direct WebRTC
+negotiation fails on a restrictive network, the UI reports that a relay is
+unavailable; no file traffic is sent through the signaling endpoint.
+
 ## NativeMedia Agent local processing
 
 The NativeMedia Agent is a desktop application for macOS, Windows, and Linux. It listens only on its configured loopback endpoint, starts at login after installation, and processes one job at a time. Packaged agents use a per-install HTTPS certificate on the loopback endpoint so an HTTPS production website can connect in Safari without a mixed-content block; the installer adds that certificate to the user's trust store where the platform supports it. A trusted browser can upload to it without sending the source files to a processing server. The agent never accepts shell commands or arbitrary filesystem paths from the website; its download-delete action accepts only a named regular file inside the user's Downloads folder.

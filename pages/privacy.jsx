@@ -21,6 +21,8 @@ export default function PrivacyPolicyPage() {
         <li><strong>Server mode:</strong> If a deployment shows Server mode as available, selected files are sent to its configured processing server for the requested job. That deployment may temporarily retain files, previews, and job records for processing, security, support, and cleanup according to its configuration.</li>
       </ul>
 
+      <p>The File transfer tool sends file chunks directly between the two participating browsers after a QR-based pairing exchange; it does not upload or store the file on this website. Internet mode may contact a public STUN discovery service, which can see network connection information but does not receive file bytes. Direct peers may see each other’s network addresses.</p>
+
       <h2>Files and results</h2>
       <p>Browser-mode files are not sent to the website for processing, and browser previews/results are temporary in the active tab. Local-agent files and results remain on the connected desktop computer unless the Local agent needs a licensing or connectivity request. Server-mode files follow the configured server deployment’s processing and cleanup rules. Do not select files unless you have the right to process them.</p>
 

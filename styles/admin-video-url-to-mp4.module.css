@@ -473,6 +473,21 @@
   line-height: 1.6;
 }
 
+.page :global(.admin-video-job-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 4px;
+}
+
+.page :global(.admin-video-job-actions .secondary-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
 .page :global(.admin-video-job-card .job-topline),
 .page :global(.admin-video-job-card .progress-meta) {
   color: var(--video-muted);

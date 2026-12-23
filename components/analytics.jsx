@@ -28,6 +28,7 @@ const PAGE_METADATA = Object.freeze({
   "/how-to-setup-agent": { pageType: "static_page", pageName: "how_to_setup_agent" },
   "/browser-vs-local-agent": { pageType: "guide", pageName: "browser_vs_local_agent" },
   "/mock-api": { pageType: "tool", pageName: "mock_api" },
+  "/file-transfer": { pageType: "tool", pageName: "file_transfer" },
 });
 
 function publicPath(pathname) {

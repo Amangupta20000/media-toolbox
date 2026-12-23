@@ -173,6 +173,22 @@ function createVideoCaptureHost({ BrowserWindow, session, validatePublicUrl, cre
 
   return {
     open,
+    async automate(windowId) {
+      const entry = windows.get(String(windowId || ""));
+      if (!entry || entry.window.isDestroyed()) throw new Error("The Local Agent capture window is no longer open.");
+      entry.lastUsedAt = Date.now();
+      if (!entry.window.webContents || entry.window.webContents.isDestroyed?.()) throw new Error("The Local Agent capture page is no longer available.");
+      return entry.window.webContents.executeJavaScript(`(async()=>{
+        const videos=[...document.querySelectorAll("video")];
+        const results=[];
+        const playTimeout=(video)=>new Promise((resolve)=>setTimeout(()=>resolve({timedOut:true}),4000));
+        for(const video of videos){
+          try{video.muted=true;const outcome=await Promise.race([video.play().then(()=>({timedOut:false})).catch((error)=>({error:String(error?.message||"Playback did not start.").slice(0,160)})),playTimeout(video)]);results.push({playing:!video.paused,duration:Number(video.duration)||0,...outcome});}
+          catch(error){results.push({playing:false,message:String(error?.message||"Playback did not start.").slice(0,160)});}
+        }
+        return {videoCount:videos.length,playingCount:results.filter((item)=>item.playing).length,results};
+      })()`, true);
+    },
     list() { return [...windows.values()].map(describe).filter(Boolean); },
     async source(windowId, mediaId, { preferManifest = false } = {}) {
       const entry = windows.get(String(windowId || ""));

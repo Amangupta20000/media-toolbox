@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Download, Eye, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Eye, LoaderCircle, LockKeyhole, Pause, Play, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { AppShell } from "./app-shell.jsx";
 import { Design2Page } from "./design2-page.jsx";
 import { Toast } from "./toast.jsx";
 import { formatBytes } from "./file-dropzone.jsx";
 import { ToolHistory, ToolViewTabs } from "./tool-history.jsx";
-import { downloadFilename, downloadUrlWithFilename, filenameStem } from "./result-filename.jsx";
-import { createAdminVideoUrlJob, deleteProcessingJob, getProcessingJob, probeAdminVideoUrl, probeLocalCapturedVideo, probeLocalVideoUrl, probeProcessingLocations, requestVideoCaptureJson, requestVideoUrlAdminGrant, uploadWithProgress } from "./processing-client.js";
+import { downloadFilename, downloadUrlWithFilename, filenameStem, ResultFilenameField } from "./result-filename.jsx";
+import { createAdminVideoUrlJob, deleteProcessingJob, getProcessingJob, probeAdminVideoUrl, probeLocalCapturedVideo, probeLocalVideoUrl, probeProcessingLocations, requestVideoCaptureJson, requestVideoUrlAdminGrant, setProcessingJobPaused, uploadWithProgress } from "./processing-client.js";
 import { selectedVideoOptions } from "../lib/video-url-options.js";
 import styles from "../styles/admin-video-url-to-mp4.module.css";
 
@@ -31,6 +31,11 @@ function sizeChangeLabel(inputBytes, outputBytes) {
   return difference < 0
     ? `${formatBytes(Math.abs(difference))} smaller (${percent}% less)`
     : `${formatBytes(difference)} larger (${percent}% more)`;
+}
+
+function resolutionSizeLabel(bytes) {
+  const value = Number(bytes);
+  return Number.isFinite(value) && value > 0 ? ` · ~${formatBytes(value)}` : "";
 }
 
 function formatLogTime(value) {
@@ -85,6 +90,7 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
   const [jobMode, setJobMode] = useState("local");
   const [job, setJob] = useState(null);
   const [cancelRequested, setCancelRequested] = useState(false);
+  const [pauseBusy, setPauseBusy] = useState(false);
   const [captureUrl, setCaptureUrl] = useState("");
   const [captureSessions, setCaptureSessions] = useState([]);
   const [captureSessionId, setCaptureSessionId] = useState("");
@@ -112,6 +118,12 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
   }, [websiteAdmin, localAgentAdmin]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    if (new URLSearchParams(window.location.search).get("automationProcessingMode") === "local") setMode("local");
+    return undefined;
+  }, []);
+
+  useEffect(() => {
     if (!jobId) return undefined;
     let active = true;
     let timer;
@@ -121,7 +133,7 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
         if (!active) return;
         setJob(current);
         setJobFilename(current.result?.filename || "");
-        if (["queued", "processing", "cancelled"].includes(current.status)) timer = window.setTimeout(poll, 1200);
+        if (["queued", "processing", "paused", "cancelled"].includes(current.status)) timer = window.setTimeout(poll, 1200);
         else setCancelRequested(false);
       } catch (pollError) {
         if (!active) return;
@@ -179,6 +191,12 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
     if (!processingMode || !chosenModeReady) { setError("Select an available Server or Local Agent processing mode first."); return; }
     const probeKey = normalizedSourceUrl;
     const probeMode = processingMode;
+    const sourcePath = (() => {
+      try { return new URL(normalizedSourceUrl).pathname.toLocaleLowerCase(); } catch { return normalizedSourceUrl.toLocaleLowerCase(); }
+    })();
+    const looksLikeDirectMedia = /\.(?:mp4|m4v|mov|webm|mkv|avi|m3u8|mpd)(?:$|[?#])/i.test(sourcePath);
+    const isYouTubePage = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(normalizedSourceUrl);
+    const probeTimeoutMs = isYouTubePage ? 150000 : 30000;
     setResolutionProbe({ status: "probing", sourceUrl: probeKey, mode: probeMode, resolutions: [], languages: [], message: "Checking the source formats before downloading…" });
     setSelectedResolution("");
     setSelectedLanguage("");
@@ -186,11 +204,18 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
     try {
       const value = processingMode === "server"
         ? await probeAdminVideoUrl(normalizedSourceUrl)
-        : await probeLocalVideoUrl(normalizedSourceUrl, { websiteAdmin });
+        : await probeLocalVideoUrl(normalizedSourceUrl, { websiteAdmin, timeoutMs: probeTimeoutMs });
+      if (processingMode === "local" && localCaptureReady && value?.hasVideo !== true && !looksLikeDirectMedia) {
+        if (mode === "auto") setMode("local");
+        setResolutionProbe({ status: "capture", sourceUrl: normalizedSourceUrl, mode: "local", resolutions: [], languages: [], message: "This page uses an embedded player. The Local Agent capture window is opening automatically." });
+        setError("");
+        await openCaptureWindow(normalizedSourceUrl);
+        return;
+      }
       setResolutionProbe({ status: "ready", sourceUrl: probeKey, mode: probeMode, resolutions: Array.isArray(value.resolutions) ? value.resolutions : [], languages: Array.isArray(value.languages) ? value.languages : [], message: value.message || "No selectable video resolution or audio language was reported. The converter will use the source default." });
     } catch (probeError) {
       const detail = probeError instanceof Error ? probeError.message : "";
-      if (mode !== "server" && localCaptureReady && /unsupported URL/i.test(detail)) {
+      if (processingMode === "local" && localCaptureReady && !looksLikeDirectMedia) {
         if (mode === "auto") setMode("local");
         setResolutionProbe({ status: "capture", sourceUrl: normalizedSourceUrl, mode: "local", resolutions: [], languages: [], message: "This page uses an embedded player. The Local Agent capture window is opening automatically." });
         setError("");
@@ -290,6 +315,7 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
     setJobId(id);
     setJob({ id, status: "queued", progress: 0, stage: "Queued", message: "Waiting for the worker.", logs: [], warnings: [], result: null });
     setCancelRequested(false);
+    setPauseBusy(false);
     setActiveView("tool");
   };
 
@@ -312,11 +338,15 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
       return;
     }
     if (processingMode === "local" && !resolutionProbeReady && resolutionProbe.status !== "capture") {
+      const sourcePath = (() => {
+        try { return new URL(normalizedSourceUrl).pathname.toLocaleLowerCase(); } catch { return normalizedSourceUrl.toLocaleLowerCase(); }
+      })();
+      const looksLikeDirectMedia = /\.(?:mp4|m4v|mov|webm|mkv|avi|m3u8|mpd)(?:$|[?#])/i.test(sourcePath);
+      const isYouTubePage = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(normalizedSourceUrl);
       try {
-        await probeLocalVideoUrl(normalizedSourceUrl, { websiteAdmin });
+        await probeLocalVideoUrl(normalizedSourceUrl, { websiteAdmin, timeoutMs: isYouTubePage ? 150000 : 30000 });
       } catch (probeError) {
-        const detail = probeError instanceof Error ? probeError.message : "";
-        if (/unsupported URL/i.test(detail)) {
+        if (!looksLikeDirectMedia) {
           if (mode === "auto") setMode("local");
           setResolutionProbe({ status: "capture", sourceUrl: normalizedSourceUrl, mode: "local", resolutions: [], languages: [], message: "This page uses an embedded player. The Local Agent capture window is opening automatically." });
           setError("");
@@ -394,6 +424,23 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
     }
   };
 
+  const togglePause = async () => {
+    if (!jobId || !job || pauseBusy || !["processing", "paused"].includes(job.status)) return;
+    const shouldPause = job.status === "processing";
+    setPauseBusy(true);
+    setError("");
+    setJob((current) => current ? { ...current, status: shouldPause ? "paused" : "processing", message: shouldPause ? "Pausing download and keeping the partial source…" : "Resuming download from the saved partial source…" } : current);
+    try {
+      const current = await setProcessingJobPaused(jobMode, jobId, shouldPause);
+      setJob(current);
+    } catch (pauseError) {
+      setError(pauseError instanceof Error ? pauseError.message : "The download could not be paused or resumed.");
+      try { setJob(await getProcessingJob(jobMode, jobId)); } catch { /* the normal poll will report the final state */ }
+    } finally {
+      setPauseBusy(false);
+    }
+  };
+
   if (!canAccess) {
     return <NotFoundPage />;
   }
@@ -415,9 +462,9 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
       <p>Server processing requires a website Admin session. Local Agent processing is available when its verified video downloader and FFmpeg tools are installed.</p>
       <ModeChoices mode={mode} setMode={setMode} serverReady={serverReady} localReady={localReady} />
     </section> : <>
-      {job ? <VideoJobCard job={job} mode={jobMode} cancelRequested={cancelRequested} filename={completeFilename} onCancel={cancelJob} onReset={() => { setJobId(""); setJob(null); setCancelRequested(false); setError(""); }} /> : <>
+      {job ? <VideoJobCard job={job} mode={jobMode} cancelRequested={cancelRequested} pauseBusy={pauseBusy} filename={completeFilename} onFilenameChange={setFilenameStemValue} onCancel={cancelJob} onPauseToggle={togglePause} onReset={() => { setJobId(""); setJob(null); setCancelRequested(false); setPauseBusy(false); setError(""); }} /> : <>
       <section className="admin-video-notice"><ShieldCheck size={18} /><p>Use this tool only for videos you own or have permission to download. It respects source access controls and throttling. DRM-protected or restricted sources are not processed.</p></section>
-      <form className="admin-video-form tool-card" onSubmit={submitDirectUrl}>
+      <form className="admin-video-form tool-card" onSubmit={submitDirectUrl} data-error-message={error || undefined} data-processing-mode={processingMode || "unavailable"} data-probe-status={resolutionProbe.status} data-probe-source-url={resolutionProbe.sourceUrl || undefined} data-probe-message={resolutionProbe.message || undefined}>
         <div className="card-heading"><div><span className="card-index">01</span><h2>Video source</h2></div><span className="required-label">One video</span></div>
         <label className="field-label" htmlFor="admin-video-url">Video URL</label>
         <input id="admin-video-url" className="url-input" type="url" inputMode="url" autoComplete="url" placeholder="https://example.com/video or .m3u8 / .mpd" value={sourceUrl} onChange={(event) => { setSourceUrl(event.target.value); setCaptureUrl(event.target.value); setResolutionProbe({ status: "idle", sourceUrl: "", mode: "", resolutions: [], languages: [], message: "" }); setSelectedResolution(""); setSelectedLanguage(""); setError(""); }} disabled={busy || isWorking} required />
@@ -440,25 +487,40 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
 }
 
 function ModeChoices({ mode, setMode, serverReady, localReady }) {
+  useEffect(() => {
+    const handleAutomationMode = (event) => {
+      const nextMode = String(event.detail || "");
+      if (nextMode === "auto") setMode("auto");
+      if (nextMode === "server" && serverReady) setMode("server");
+      if (nextMode === "local" && localReady) setMode("local");
+    };
+    window.addEventListener("media-toolbox:select-video-processing-mode", handleAutomationMode);
+    return () => window.removeEventListener("media-toolbox:select-video-processing-mode", handleAutomationMode);
+  }, [localReady, serverReady, setMode]);
+  const chooseMode = (nextMode, available = true) => {
+    if (available) setMode(nextMode);
+  };
   return <fieldset className="admin-video-mode-picker"><legend>Processing mode</legend>
-    <label className={mode === "auto" ? "selected" : ""}><input type="radio" name="video-url-processing-mode" checked={mode === "auto"} onChange={() => setMode("auto")} /><span><strong>Automatic</strong><small>{serverReady ? "Prefer Server, then Local Agent" : "Use an available Local Agent"}</small></span></label>
-    <label className={`${mode === "server" ? "selected" : ""} ${!serverReady ? "unavailable" : ""}`}><input type="radio" name="video-url-processing-mode" checked={mode === "server"} onChange={() => setMode("server")} disabled={!serverReady} /><span><strong>Server</strong><small>{serverReady ? "Verified server converter ready" : "Server converter unavailable"}</small></span></label>
-    <label className={`${mode === "local" ? "selected" : ""} ${!localReady ? "unavailable" : ""}`}><input type="radio" name="video-url-processing-mode" checked={mode === "local"} onChange={() => setMode("local")} disabled={!localReady} /><span><strong>Local Agent</strong><small>{localReady ? "Runs on this computer" : "Connect Agent with video URL converter support"}</small></span></label>
+    <label className={mode === "auto" ? "selected" : ""} data-processing-mode-option="auto" onClick={() => chooseMode("auto")}><input type="radio" name="video-url-processing-mode" checked={mode === "auto"} onChange={() => chooseMode("auto")} /><span><strong>Automatic</strong><small>{serverReady ? "Prefer Server, then Local Agent" : "Use an available Local Agent"}</small></span></label>
+    <label className={`${mode === "server" ? "selected" : ""} ${!serverReady ? "unavailable" : ""}`} data-processing-mode-option="server" onClick={() => chooseMode("server", serverReady)}><input type="radio" name="video-url-processing-mode" checked={mode === "server"} onChange={() => chooseMode("server", serverReady)} disabled={!serverReady} /><span><strong>Server</strong><small>{serverReady ? "Verified server converter ready" : "Server converter unavailable"}</small></span></label>
+    <label className={`${mode === "local" ? "selected" : ""} ${!localReady ? "unavailable" : ""}`} data-processing-mode-option="local" onClick={() => chooseMode("local", localReady)}><input type="radio" name="video-url-processing-mode" checked={mode === "local"} onChange={() => chooseMode("local", localReady)} disabled={!localReady} /><span><strong>Local Agent</strong><small>{localReady ? "Runs on this computer" : "Connect Agent with video URL converter support"}</small></span></label>
   </fieldset>;
 }
 
 function FormatPicker({ resolutions = [], languages = [], selectedResolution, setSelectedResolution, selectedLanguage, setSelectedLanguage, disabled, message }) {
   return <div className="admin-video-format-picker">
-    {resolutions.length > 0 && <div className="admin-video-resolution-picker"><label className="field-label" htmlFor="admin-video-resolution">Video resolution <small>(optional)</small></label><select id="admin-video-resolution" className="select-input" value={selectedResolution} onChange={(event) => setSelectedResolution(event.target.value)} disabled={disabled}><option value="">Use source default</option>{resolutions.map((resolution) => <option key={resolution.key} value={resolution.key}>{resolution.label}</option>)}</select></div>}
+    {resolutions.length > 0 && <div className="admin-video-resolution-picker"><label className="field-label" htmlFor="admin-video-resolution">Video resolution <small>(optional)</small></label><select id="admin-video-resolution" className="select-input" value={selectedResolution} onChange={(event) => setSelectedResolution(event.target.value)} disabled={disabled}><option value="">Use source default</option>{resolutions.map((resolution) => <option key={resolution.key} value={resolution.key} data-estimated-size-bytes={resolution.estimatedSizeBytes || 0}>{resolution.label}{resolutionSizeLabel(resolution.estimatedSizeBytes)}</option>)}</select></div>}
     {languages.length > 0 && <div className="admin-video-language-picker"><label className="field-label" htmlFor="admin-video-language">Audio language <small>(optional)</small></label><select id="admin-video-language" className="select-input" value={selectedLanguage} onChange={(event) => setSelectedLanguage(event.target.value)} disabled={disabled}><option value="">Use source default</option>{languages.map((language) => <option key={language.key} value={language.value}>{language.label}</option>)}</select></div>}
     <p className="admin-video-helper">{message}</p>
   </div>;
 }
 
-function VideoJobCard({ job, mode, cancelRequested, filename, onCancel, onReset }) {
+function VideoJobCard({ job, mode, cancelRequested, pauseBusy, filename, onFilenameChange, onCancel, onPauseToggle, onReset }) {
   const completed = job.status === "completed";
   const failed = job.status === "failed";
+  const paused = job.status === "paused";
   const cancelled = job.status === "cancelled" && !cancelRequested;
+  const canPause = !completed && !failed && !cancelled && Number(job.downloadedBytes || 0) <= 0 && ["processing", "paused"].includes(job.status);
   const result = job.result;
   const overallProgress = progressValue(job.progress) ?? 0;
   const phase = job.phase || {};
@@ -474,8 +536,8 @@ function VideoJobCard({ job, mode, cancelRequested, filename, onCancel, onReset 
   const downloadUrl = result ? downloadUrlWithFilename(result.downloadUrl, filename || result.filename) : "";
   const previewUrl = result?.previewUrl || (result?.downloadUrl ? `${result.downloadUrl}${result.downloadUrl.includes("?") ? "&" : "?"}preview=1` : "");
   return <section className={`job-card admin-video-job-card ${completed ? "success" : failed ? "failed" : ""}`}>
-    <div className="job-topline"><span className="job-status-pill">{completed ? <CheckCircle2 size={15} /> : failed ? <AlertTriangle size={15} /> : <LoaderCircle className="spin" size={15} />}{completed ? "Complete" : failed ? "Needs attention" : cancelled ? "Cancelled" : cancelRequested ? "Cancelling" : job.status === "queued" ? "Queued" : "Processing"}</span><span className="job-id">{mode === "server" ? "Server" : "Local Agent"}</span></div>
-    <h2>{completed ? "Your MP4 is ready" : failed ? "The video could not be converted" : cancelled ? "Conversion cancelled" : job.stage || "Downloading video"}</h2>
+    <div className="job-topline"><span className="job-status-pill">{completed ? <CheckCircle2 size={15} /> : failed ? <AlertTriangle size={15} /> : paused ? <Play size={15} /> : <LoaderCircle className="spin" size={15} />}{completed ? "Complete" : failed ? "Needs attention" : cancelled ? "Cancelled" : paused ? "Paused" : cancelRequested ? "Cancelling" : job.status === "queued" ? "Queued" : "Processing"}</span><span className="job-id">{mode === "server" ? "Server" : "Local Agent"}</span></div>
+    <h2>{completed ? "Your MP4 is ready" : failed ? "The video could not be converted" : cancelled ? "Conversion cancelled" : paused ? "Download paused" : job.stage || "Downloading video"}</h2>
     <p className="job-message">{failed ? job.error : job.message}</p>
     {!completed && !failed && !cancelled && <div className="admin-video-progress-stack">
       <div className="admin-video-progress-block">
@@ -492,11 +554,12 @@ function VideoJobCard({ job, mode, cancelRequested, filename, onCancel, onReset 
     <VideoJobLog logs={job.logs || []} />
     {completed && result && <>
       <div className="admin-video-preview"><div className="preview-heading"><span>MP4 preview</span><small>Review before saving the output</small></div><video controls preload="metadata" playsInline aria-label={`Preview of ${result.filename}`}><source src={previewUrl} type="video/mp4" /></video></div>
-      <div className="result-summary"><div><span>Output</span><strong>{result.filename}</strong></div><div><span>Source size</span><strong>{formatBytes(result.inputBytes)}</strong></div><div><span>Converted size</span><strong>{formatBytes(result.bytes)}</strong></div><div><span>Size change</span><strong>{sizeChangeLabel(result.inputBytes, result.bytes)}</strong></div>{result.durationMs != null && <div><span>Duration</span><strong>{durationLabel(result.durationMs)}</strong></div>}<div><span>Method</span><strong>{result.method || "MP4 conversion"}</strong></div></div>
+      <div className="result-summary"><div><span>Output</span><strong>{filename || result.filename}</strong></div><div><span>Source size</span><strong>{formatBytes(result.inputBytes)}</strong></div><div><span>Converted size</span><strong>{formatBytes(result.bytes)}</strong></div><div><span>Size change</span><strong>{sizeChangeLabel(result.inputBytes, result.bytes)}</strong></div>{result.durationMs != null && <div><span>Duration</span><strong>{durationLabel(result.durationMs)}</strong></div>}<div><span>Method</span><strong>{result.method || "MP4 conversion"}</strong></div></div>
+      <ResultFilenameField originalFilename={result.filename} value={filenameStem(filename || result.filename)} onChange={onFilenameChange} />
       <div className="admin-video-result-actions"><a className="primary-button" href={downloadUrl} download={filename || result.filename}><Download size={17} /> Download MP4</a><a className="secondary-button" href={previewUrl} target="_blank" rel="noreferrer"><Eye size={16} /> Open preview</a></div>
       <p className="admin-video-helper">The result is retained in {mode === "local" ? "Local Agent history" : "server history"} until it is removed.</p>
     </>}
     {(failed || cancelled || completed) && <button className="secondary-button" type="button" onClick={onReset}>Convert another video</button>}
-    {!completed && !failed && !cancelled && <button className="secondary-button" type="button" onClick={onCancel} disabled={cancelRequested}>{cancelRequested ? "Cancelling…" : "Cancel conversion"}</button>}
+    {!completed && !failed && !cancelled && <div className="admin-video-job-actions">{canPause && <button className="secondary-button" type="button" onClick={onPauseToggle} disabled={pauseBusy || cancelRequested}>{pauseBusy ? "Updating…" : paused ? <><Play size={17} /> Continue download</> : <><Pause size={17} /> Pause download</>}</button>}<button className="secondary-button" type="button" onClick={onCancel} disabled={cancelRequested}>{cancelRequested ? "Cancelling…" : "Cancel conversion"}</button></div>}
   </section>;
 }

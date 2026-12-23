@@ -31,6 +31,7 @@ if (!app.requestSingleInstanceLock()) {
   let pairingWatch;
   let dashboardWindow;
   let pageAutomationRunner;
+  let videoCaptureHost;
   let licenseServerManager;
   let runtimeUpdater;
   let installedRuntimeDirectory = "";
@@ -285,6 +286,10 @@ if (!app.requestSingleInstanceLock()) {
 
   function registerDashboardIpc() {
     const androidDeviceManager = new AndroidDeviceManager({ homeDir: app.getPath("home") });
+    // Keep the hidden automation browser on the same loopback transport as
+    // the agent server. Dev builds always use HTTP, including macOS; the
+    // released macOS build uses its trusted HTTPS loopback endpoint.
+    const automationAgentProtocol = BUILD_CONFIG.mode === "dev" ? "http" : process.platform === "darwin" ? "https" : "http";
     pageAutomationRunner = new PageAutomationRunner({
       BrowserWindow,
       preloadPath: path.join(__dirname, "page-automation-preload.cjs"),
@@ -293,7 +298,12 @@ if (!app.requestSingleInstanceLock()) {
       getAgentState: () => agent?.getManagementState?.(),
       stopAgent: () => agent?.stopAgentServer?.(),
       startAgent: () => agent?.startAgentServer?.(),
-      agentBaseUrl: `${process.platform === "darwin" ? "https" : "http"}://127.0.0.1:${BUILD_CONFIG.agentPort}`,
+      loginAgentAdmin: (username, password) => agent?.loginAdmin?.(username, password),
+      logoutAgentAdmin: () => agent?.logoutAdmin?.(),
+      loginAgentActivation: () => agent?.loginActivation?.(),
+      activateAgentLicense: (code) => agent?.activateLicense?.(code),
+      automateVideoCapture: (sessionId) => videoCaptureHost?.automate?.(sessionId),
+      agentBaseUrl: `${automationAgentProtocol}://127.0.0.1:${BUILD_CONFIG.agentPort}`,
       androidDeviceManager,
     });
 
@@ -689,7 +699,7 @@ if (!app.requestSingleInstanceLock()) {
           : path.resolve(__dirname, "..", "lib", "video-url-security.js");
         const { validatePublicHttpUrl, startPublicFetchProxy } = await import(pathToFileURL(sharedSecurityModule).href);
         const { createVideoCaptureHost } = require("./video-capture.cjs");
-        const videoCaptureHost = createVideoCaptureHost({
+        videoCaptureHost = createVideoCaptureHost({
           BrowserWindow,
           session,
           createPublicProxy: startPublicFetchProxy,

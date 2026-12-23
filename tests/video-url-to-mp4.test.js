@@ -146,7 +146,11 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   const tool = await fs.readFile(new URL("../components/admin-video-url-to-mp4.jsx", import.meta.url), "utf8");
   const worker = await fs.readFile(new URL("../worker/index.js", import.meta.url), "utf8");
   const shell = await fs.readFile(new URL("../components/app-shell.jsx", import.meta.url), "utf8");
+  const processingClient = await fs.readFile(new URL("../components/processing-client.js", import.meta.url), "utf8");
   const electronMain = await fs.readFile(new URL("../agent/electron-main.cjs", import.meta.url), "utf8");
+  const probeSource = await fs.readFile(new URL("../lib/video-url-probe.js", import.meta.url), "utf8");
+  const dashboard = await fs.readFile(new URL("../agent/dashboard.html", import.meta.url), "utf8");
+  const dashboardRenderer = await fs.readFile(new URL("../agent/dashboard-renderer.js", import.meta.url), "utf8");
   const robots = await fs.readFile(new URL("../pages/robots.txt.js", import.meta.url), "utf8");
   assert.equal(metadataForPathname("/admin/video-url-to-mp4").noIndex, true);
   assert.equal(metadataForPathname("/admin/video-url-to-mp4").noFollow, true);
@@ -164,7 +168,11 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(tool, /Downloaded before conversion/);
   assert.match(tool, /Overall job progress/);
   assert.match(tool, /Conversion progress/);
+  assert.match(tool, /Pause download/);
+  assert.match(tool, /Continue download/);
   assert.match(tool, /Check formats \(optional\)/);
+  assert.match(tool, /media-toolbox:select-video-processing-mode/);
+  assert.match(tool, /data-processing-mode-option="local"/);
   assert.match(tool, /Audio language/);
   assert.match(tool, /This page uses an embedded player/);
   assert.match(tool, /admin-video-capture-fallback/);
@@ -183,6 +191,11 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(worker, /audioLanguage/);
   assert.match(worker, /phaseProgress/);
   assert.match(worker, /progressRange/);
+  assert.match(worker, /overallDownloadProgress/);
+  assert.match(worker, /--continue/);
+  assert.match(worker, /fixedMediaSource/);
+  assert.match(worker, /bestvideo\*\+bestaudio\/best/);
+  assert.match(worker, /pauseRequested/);
   assert.match(worker, /function humanReadableDuration\(value\)/);
   assert.match(worker, /time \$\{readableTime\}/);
   assert.match(shell, /import \{ getLocalAdminSession \} from "\.\/license-client\.js"/);
@@ -193,6 +206,16 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(shell, /window\.addEventListener\("media-toolbox-admin-auth", refreshWebsiteAdmin\)/);
   assert.ok(electronMain.lastIndexOf('agent = await import("./server.js")') < electronMain.indexOf('if (typeof agent.setVideoCaptureHost === "function")'), "Capture setup must run after the agent server module has loaded.");
   assert.match(electronMain, /const developmentInstance = BUILD_CONFIG\.mode === "dev"/);
+  assert.match(probeSource, /estimatedSizeBytes/);
+  assert.match(probeSource, /filesize_approx/);
+  assert.match(probeSource, /retryableProbeFailure/);
+  assert.match(processingClient, /probeLocalAgentJson|probeLocalVideoUrl/);
+  assert.match(processingClient, /150000/);
+  assert.match(dashboard, /page-flow-video-password-field/);
+  assert.match(dashboard, /page-flow-video-password/);
+  assert.match(dashboardRenderer, /updatePageFlowCredentials/);
+  assert.match(dashboardRenderer, /pageFlowAdminPassword/);
+  assert.match(dashboardRenderer, /Enter the Admin password before running the Video URL to MP4 access flow/);
   assert.match(robots, /Allow: \/admin\/video-url-to-mp4/);
 });
 

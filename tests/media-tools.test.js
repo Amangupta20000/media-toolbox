@@ -258,6 +258,28 @@ test("command runner cancels a tracked process when its job is canceled", async 
   assert.ok(Date.now() - startedAt < 3000);
 });
 
+test("command runner pauses and resumes a tracked process", { skip: process.platform === "win32" }, async () => {
+  let shouldPause = false;
+  let shouldCancel = false;
+  let paused = false;
+  let resumed = false;
+  const pauseTimer = setTimeout(() => { shouldPause = true; }, 200);
+  const resumeTimer = setTimeout(() => { shouldPause = false; }, 600);
+  const cancelTimer = setTimeout(() => { shouldCancel = true; }, 1000);
+  const result = await runCommand(process.execPath, ["-e", "setInterval(() => {}, 10000)"], {
+    pauseWhen: () => shouldPause,
+    cancelWhen: () => shouldCancel,
+    onPaused: () => { paused = true; },
+    onResumed: () => { resumed = true; },
+  });
+  clearTimeout(pauseTimer);
+  clearTimeout(resumeTimer);
+  clearTimeout(cancelTimer);
+  assert.equal(result.code, 125);
+  assert.equal(paused, true);
+  assert.equal(resumed, true);
+});
+
 test("worker startup marks interrupted jobs failed instead of blocking queued work", async () => {
   const interrupted = await createJob({ tool: "video-compressor", sourcePath: path.join(testRoot, "interrupted.webm"), sourceName: "interrupted.webm", options: {} });
   db.updateJob(interrupted.id, { status: "processing", progress: 20, stage: "Compressing video", message: "Working" });

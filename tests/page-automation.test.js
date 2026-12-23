@@ -119,7 +119,9 @@ test("page flow catalog registers the PDF editor journeys and ad rendering check
   assert.ok(PDF_EDITOR_FLOW_DEFINITIONS.every((flow) => flow.journey === "smoke" || flow.steps.length > 0));
   assert.ok(PAGE_FLOW_CATALOG.filter((page) => page.path !== "/pdf-editor").every((page) => {
     if (page.path === "/image-converter") return page.flows.length === 8 && page.flows[0].id === "image-converter-smoke" && page.flows.some((flow) => flow.journey === "history-preview");
-    if (page.path === "/admin/video-url-to-mp4") return page.flows.length === 3 && page.flows.every((flow) => flow.modes.join(",") === "local-connected");
+    if (page.path === "/admin/video-url-to-mp4") return page.flows.length === 5
+      && page.flows.find((flow) => flow.id === "video-url-to-mp4-access")?.modes.join(",") === "browser,local-connected"
+      && page.flows.filter((flow) => flow.id !== "video-url-to-mp4-access").every((flow) => flow.modes.join(",") === "local-connected");
     if (AD_FLOW_PAGE_PATHS.has(page.path)) return page.flows.length === 2 && page.flows[0].id.endsWith("-smoke") && page.flows[1].journey === "ad-rendering";
     return page.flows.length === 1 && page.flows[0].id.endsWith("-smoke");
   }));
@@ -138,12 +140,98 @@ test("page flow catalog registers the PDF editor journeys and ad rendering check
   assert.ok(PAGE_FLOW_CATALOG.every((page) => page.flows.every((flow) => flow.modes.every((mode) => PAGE_FLOW_MODES.includes(mode)))));
   const adminVideo = PAGE_FLOW_CATALOG.find((page) => page.path === "/admin/video-url-to-mp4");
   assert.deepEqual(adminVideo.flows.map((flow) => flow.id), [
+    "video-url-to-mp4-access",
     "video-url-to-mp4-smoke",
     "video-url-to-mp4-validation",
     "video-url-to-mp4-controls",
+    "video-url-to-mp4-source-matrix",
   ]);
-  assert.equal(VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.length, 3);
+  assert.equal(VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.length, 5);
   assert.ok(VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.every((flow) => flow.journey !== "smoke" && flow.steps.length > 0));
+  const accessFlow = VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.find((flow) => flow.id === "video-url-to-mp4-access");
+  assert.deepEqual(accessFlow?.steps.map((step) => step.id), [
+    "logout-admin",
+    "check-normal-user",
+    "activate-license-check",
+    "electron-admin-check",
+    "website-admin-check",
+    "both-admins-check",
+  ]);
+  assert.deepEqual(accessFlow?.steps.map((step) => step.name), [
+    "Log out of Admin",
+    "Check as normal user",
+    "Activate the license and check the URL",
+    "Log in as Admin in the Electron app and check the URL",
+    "Log out of Electron Admin, log in to website Admin, and check the URL",
+    "Log in as Admin in both the app and website and check the URL",
+  ]);
+  const controlsFlow = VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.find((flow) => flow.id === "video-url-to-mp4-controls");
+  assert.deepEqual(controlsFlow?.steps.map((step) => step.id), [
+    "open-video-tool",
+    "read-video-url",
+    "read-mp4-filename",
+    "check-format-detection",
+    "verify-processing-options",
+    "verify-source-check",
+    "confirm-permission",
+    "verify-history-controls",
+  ]);
+  assert.deepEqual(controlsFlow?.steps.map((step) => step.name), [
+    "Open Video URL to MP4",
+    "Read video URL field",
+    "Read MP4 filename field",
+    "Check optional format detection",
+    "Choose Local Agent processing",
+    "Check automatic embedded-player capture",
+    "Confirm download permission gate",
+    "Open saved MP4 history",
+  ]);
+  const matrixFlow = VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.find((flow) => flow.id === "video-url-to-mp4-source-matrix");
+  assert.equal(matrixFlow?.steps.length, 32);
+  assert.deepEqual(matrixFlow?.steps.filter((step) => /resolution sizes/.test(step.name)).map((step) => step.id), [
+    "compare-youtube-resolution-sizes",
+    "compare-direct-video-resolution-sizes",
+    "compare-hls-resolution-sizes",
+    "compare-dash-resolution-sizes",
+    "compare-embedded-no-drm-resolution-sizes",
+  ]);
+  assert.deepEqual(matrixFlow?.steps.filter((step) => /Download and convert/.test(step.name)).map((step) => step.id), [
+    "download-youtube-mp4",
+    "download-direct-video-mp4",
+    "download-hls-mp4",
+    "download-dash-mp4",
+    "download-embedded-no-drm-mp4",
+  ]);
+  assert.ok(matrixFlow?.steps.some((step) => step.id === "open-embedded-no-drm-preview"));
+  assert.ok(matrixFlow?.steps.some((step) => step.id === "open-embedded-drm-preview"));
+  assert.ok(matrixFlow?.steps.some((step) => step.id === "report-drm-unsupported"));
+  assert.ok(matrixFlow?.steps.some((step) => step.id === "verify-embedded-drm-job-rejected"));
+});
+
+test("Video URL to MP4 access flow checks normal, activated, Electron Admin, website Admin, and combined states", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-video-url-access", dialog: {} });
+  const page = PAGE_FLOW_CATALOG.find((entry) => entry.path === "/admin/video-url-to-mp4");
+  const definition = VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.find((entry) => entry.id === "video-url-to-mp4-access");
+  const target = { id: "local", baseUrl: "http://localhost:3000" };
+  let localMode = "admin";
+  let websiteAdmin = false;
+  runner.logoutAgentAdmin = async () => { localMode = "locked"; return { mode: localMode, authorized: false }; };
+  runner.loginAgentActivation = async () => { localMode = "activation"; return { mode: localMode, authorized: true }; };
+  runner.activateAgentLicense = async (code) => { assert.equal(code, "iamatester"); localMode = "activation"; return { mode: localMode, authorized: true }; };
+  runner.loginAgentAdmin = async () => { localMode = "admin"; return { mode: localMode, authorized: true }; };
+  runner.navigate = async () => ({ httpStatus: localMode === "admin" || websiteAdmin ? 200 : 404, loadError: null, resourceErrors: [], inspection: { finalUrl: `${target.baseUrl}${page.path}` } });
+  runner.executeAutomationBrowserScript = async (script) => {
+    if (script.includes('method:"DELETE"')) { websiteAdmin = false; return { ok: true, httpStatus: 200 }; }
+    if (script.includes('method:"POST"')) { websiteAdmin = true; return { ok: true, httpStatus: 200, authenticated: true }; }
+    if (script.includes("toolVisible")) return { ok: true, body: localMode === "admin" || websiteAdmin ? "Private administrator tool Video URL to MP4 Admin access" : "Page not found", notFound: !(localMode === "admin" || websiteAdmin), toolVisible: localMode === "admin" || websiteAdmin };
+    return { ok: true };
+  };
+  const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "browser", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
+  const result = await runner.runVideoUrlAccessJourney(target, page, definition, "browser", { status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] }, new AbortController().signal, flow, async () => {}, { websiteAdminUsername: "Admin", websiteAdminPassword: "Aman" });
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.steps.map((step) => [step.stepId, step.status]), definition.steps.map((step) => [step.id, "passed"]));
+  assert.equal(localMode, "admin");
+  assert.equal(websiteAdmin, true);
 });
 
 test("Video URL to MP4 admin flows validate local UI and security without starting media work", async () => {
@@ -159,7 +247,7 @@ test("Video URL to MP4 admin flows validate local UI and security without starti
   };
   runner.waitForAutomationCondition = async () => ({ ok: true, selected: true, radioCount: 3, historyReady: "empty" });
   runner.clickAutomationControl = async ({ text }) => { controls.push(text); return { ok: true }; };
-  for (const definition of VIDEO_URL_TO_MP4_FLOW_DEFINITIONS) {
+  for (const definition of VIDEO_URL_TO_MP4_FLOW_DEFINITIONS.filter((entry) => !["video-url-to-mp4-access", "video-url-to-mp4-source-matrix"].includes(entry.id))) {
     const flow = { flowId: definition.id, name: definition.label, pagePath: page.path, mode: "local-connected", status: "running", steps: [], errors: [], warnings: [], cleanup: "passed", durationMs: 0 };
     const result = await runner.runVideoUrlToMp4Journey(target, page, definition, "local-connected", { status: "passed", httpStatus: 200, durationMs: 1, errors: [], warnings: [] }, new AbortController().signal, flow, async () => {});
     assert.equal(result.status, "passed");
@@ -168,6 +256,30 @@ test("Video URL to MP4 admin flows validate local UI and security without starti
   assert.ok(controls.includes("Processing options"));
   assert.ok(controls.includes("Tool"));
   assert.ok(controls.includes("History"));
+});
+
+test("Video URL source-matrix cleanup removes retained automation MP4 history", async () => {
+  const runner = new PageAutomationRunner({ BrowserWindow: null, preloadPath: "", userDataPath: "/tmp/page-flow-video-url-history-cleanup", dialog: {} });
+  let items = [
+    { id: "youtube-1", result: { filename: "automation-youtube.mp4" } },
+    { id: "embedded-9", result: { filename: "automation-embeddednodrm(9).mp4" } },
+    { id: "user-file", result: { filename: "my-video.mp4" } },
+  ];
+  const requests = [];
+  const requestAgent = async (requestPath, options = {}) => {
+    requests.push({ requestPath, method: options.method || "GET" });
+    if (requestPath === "/v1/history?tool=video-url-to-mp4" && (options.method || "GET") === "GET") return { items };
+    if (requestPath.startsWith("/v1/history/") && options.method === "DELETE") {
+      items = items.filter((item) => `/v1/history/${encodeURIComponent(item.id)}` !== requestPath);
+      return { ok: true };
+    }
+    throw new Error(`Unexpected request ${options.method || "GET"} ${requestPath}`);
+  };
+
+  const result = await runner.cleanupVideoUrlAutomationHistory(requestAgent);
+  assert.deepEqual(result, { ok: true, deletedCount: 2 });
+  assert.deepEqual(items.map((item) => item.id), ["user-file"]);
+  assert.deepEqual(requests.map((request) => request.method), ["GET", "DELETE", "DELETE", "GET"]);
 });
 
 test("Video URL to MP4 security flow fails at the unsafe URL check and skips only remaining checks", async () => {

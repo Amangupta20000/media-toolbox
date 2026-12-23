@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { Archive, AudioLines, BookOpen, ChevronDown, Code2, ExternalLink, FileImage, FileText, Film, Gift, Home, Image as ImageIcon, LockKeyhole, Mail, Scale, ShieldCheck, WandSparkles } from "lucide-react";
+import { Archive, AudioLines, BookOpen, ChevronDown, Code2, ExternalLink, FileImage, FileText, Film, Gift, Home, Image as ImageIcon, Link2, LockKeyhole, Mail, Scale, ShieldCheck, WandSparkles } from "lucide-react";
 import { probeLocalAgent } from "./processing-client.js";
 import { AppFooter } from "./app-footer.jsx";
 import { FreeAccessModal } from "./free-access-modal.jsx";
@@ -27,6 +27,7 @@ const pdfNavigation = [
 ];
 
 const moreNavigation = [
+  { href: "/file-transfer", label: "File transfer", detail: "Share files directly with a QR code", icon: Link2 },
   { href: "/video-compressor", label: "Video compressor", detail: "Reduce video file size", icon: Film },
   { href: "/audio-extractor", label: "Audio extractor", detail: "Create an audio file from video", icon: AudioLines },
   { href: "/mock-api", label: "Mock API", detail: "Build JSON APIs for testing", icon: Code2 },

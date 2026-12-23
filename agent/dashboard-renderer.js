@@ -157,6 +157,20 @@
     button.setAttribute("aria-label", allSelected ? "Deselect all page flows" : "Select all page flows");
   }
 
+  function updatePageFlowCredentials(page = selectedPageFlowPage()) {
+    const field = el("page-flow-video-password-field");
+    const input = el("page-flow-video-password");
+    if (!field || !input) return;
+    const videoTool = page?.path === "/admin/video-url-to-mp4";
+    const accessSelected = selectedPageFlowIds.has("video-url-to-mp4-access");
+    field.classList.toggle("hidden", !videoTool);
+    field.setAttribute("aria-hidden", String(!videoTool));
+    input.required = videoTool && accessSelected;
+    input.setAttribute("aria-required", String(input.required));
+    input.placeholder = videoTool ? (accessSelected ? "Required before running access checks" : "Optional for the selected flows") : "";
+    if (!videoTool) input.value = "";
+  }
+
   function renderPageFlowList() {
     const page = selectedPageFlowPage();
     const select = el("page-flow-page");
@@ -165,7 +179,7 @@
     if (select && page && select.value !== page.path) select.value = page.path;
     if (targetSelect && targetSelect.value !== pageFlowTarget) targetSelect.value = pageFlowTarget;
     if (!list) return;
-    if (!page) { list.innerHTML = '<div class="empty">No page flows are available.</div>'; updatePageFlowSelectAllButton(null); return; }
+    if (!page) { list.innerHTML = '<div class="empty">No page flows are available.</div>'; updatePageFlowSelectAllButton(null); updatePageFlowCredentials(null); return; }
     if (!pageFlowSelectionInitialized) {
       page.flows.forEach((flow) => selectedPageFlowIds.add(flow.id));
       pageFlowSelectionInitialized = true;
@@ -176,9 +190,11 @@
       if (checkbox.checked) selectedPageFlowIds.add(checkbox.dataset.pageFlowId);
       else selectedPageFlowIds.delete(checkbox.dataset.pageFlowId);
       updatePageFlowSelectAllButton(page);
+      updatePageFlowCredentials(page);
     }));
     const warning = el("page-flow-mode-warning");
     if (warning) warning.classList.toggle("hidden", pageFlowMode !== "local-disconnected");
+    updatePageFlowCredentials(page);
   }
 
   function renderPageFlowCatalog(catalog = []) {
@@ -685,7 +701,8 @@
         const duration = Number(step.durationMs) > 0 ? ` · ${Math.round(Number(step.durationMs))} ms` : "";
         const name = step.name || step.stepId || "Step";
         const detailText = `${detail}${duration}`;
-        return `<div class="automation-flow-timeline-item ${escapeHtml(status)}${isCompleteStep(status) ? " is-complete" : ""}${connectorDirection}${turnClass}" style="grid-column:${gridColumn};grid-row:${rowIndex + 1}" role="listitem"${status === "running" ? ' aria-current="step"' : ""}><span class="automation-flow-timeline-dot" aria-hidden="true"></span><span class="automation-flow-step-label"><strong>${escapeHtml(name)}</strong><span class="automation-flow-step-issue" role="img" tabindex="0" data-tooltip="${escapeHtml(detailText)}" aria-label="${escapeHtml(`Details for ${name}: ${detailText}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></span></span><small>${escapeHtml(status)}</small></div>`;
+        const stepId = step.stepId || name;
+        return `<div class="automation-flow-timeline-item ${escapeHtml(status)}${isCompleteStep(status) ? " is-complete" : ""}${connectorDirection}${turnClass}" data-check-id="${escapeHtml(stepId)}" style="grid-column:${gridColumn};grid-row:${rowIndex + 1}" role="listitem"${status === "running" ? ' aria-current="step"' : ""}><span class="automation-flow-timeline-dot" data-check-label="${escapeHtml(detailText)}" title="${escapeHtml(detailText)}" aria-label="${escapeHtml(`Check ${name}: ${detailText}`)}"></span><span class="automation-flow-step-label"><strong>${escapeHtml(name)}</strong><span class="automation-flow-step-issue" role="img" tabindex="0" data-tooltip="${escapeHtml(detailText)}" aria-label="${escapeHtml(`Full details for ${name}: ${detailText}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></span></span><small>${escapeHtml(status)}</small></div>`;
       }).join("");
       return steps.length
         ? `<div class="automation-flow-timeline" style="--flow-columns:${columns}" role="list" aria-label="${escapeHtml(label)}">${items}</div>`
@@ -709,8 +726,11 @@
       const timeline = showRunningTimeline
         ? renderFlowTimeline(timelineSteps, `${displayFlow.name || displayFlow.flowId || "Flow"} progress`)
         : "";
+      const flowMeta = displayFlow.flowId === "video-url-to-mp4-access"
+        ? `${item.id || item.baseUrl || "target"} · ${displayFlow.pagePath || report.pagePath || ""}`
+        : `${item.id || item.baseUrl || "target"} · ${displayFlow.pagePath || report.pagePath || ""} · ${displayFlow.mode || report.processingMode || "browser"}`;
       if (showRunningTimeline) {
-        return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card" tabindex="-1"><div class="automation-flow-card-heading"><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-card-actions"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span>${renderSkipFlowButton(item, displayFlow)}<button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div>${timeline}</article>`;
+        return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card" tabindex="-1"><div class="automation-flow-card-heading"><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(flowMeta)}</small></div><div class="automation-flow-card-actions"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span>${renderSkipFlowButton(item, displayFlow)}<button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div>${timeline}</article>`;
       }
       const detailSteps = Array.isArray(displayFlow.stepPlan) && displayFlow.stepPlan.length
         ? displayFlow.stepPlan.map((plannedStep) => {
@@ -728,7 +748,7 @@
       const detailStepCount = detailSteps.length;
       const detailKey = `${item.id || item.baseUrl || "target"}::${displayFlow.flowId || displayFlow.name || targetFlowIndex}`;
       const openAttribute = automationFlowOpenDisclosures.has(detailKey) ? " open" : "";
-      return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card automation-flow-card-dropdown" tabindex="-1"><div class="automation-flow-card-heading"><details class="automation-flow-card-disclosure" data-flow-key="${escapeHtml(detailKey)}"${openAttribute}><summary><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(item.id || item.baseUrl || "target")} · ${escapeHtml(displayFlow.pagePath || report.pagePath || "")} · ${escapeHtml(displayFlow.mode || report.processingMode || "browser")}</small></div><div class="automation-flow-disclosure-meta"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><span class="automation-flow-step-count">${detailStepCount} ${detailStepCount === 1 ? "step" : "steps"}</span><span class="automation-flow-chevron" aria-hidden="true"></span></div></summary><div class="automation-flow-dropdown-content">${resultTimeline}</div></details><div class="automation-flow-card-actions">${renderSkipFlowButton(item, displayFlow)}<button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div></article>`;
+      return `<article id="automation-flow-card-${targetFlowIndex}" class="automation-flow-card automation-flow-card-dropdown" tabindex="-1"><div class="automation-flow-card-heading"><details class="automation-flow-card-disclosure" data-flow-key="${escapeHtml(detailKey)}"${openAttribute}><summary><div><strong>${escapeHtml(displayFlow.name || displayFlow.flowId || "Flow")}</strong><small>${escapeHtml(flowMeta)}</small></div><div class="automation-flow-disclosure-meta"><span class="${escapeHtml(displayFlow.status || "")}">${escapeHtml(displayFlow.status || "unknown")}</span><span class="automation-flow-step-count">${detailStepCount} ${detailStepCount === 1 ? "step" : "steps"}</span><span class="automation-flow-chevron" aria-hidden="true"></span></div></summary><div class="automation-flow-dropdown-content">${resultTimeline}</div></details><div class="automation-flow-card-actions">${renderSkipFlowButton(item, displayFlow)}<button class="button secondary automation-copy-flow" type="button" data-flow-index="${flowIndex}">Copy JSON</button></div></div></article>`;
     }).join("");
     const targetSection = targetFlows ? `<section class="automation-chart"><h3>${escapeHtml(selectedTarget?.label || "Target")}</h3>${targetFlows}</section>` : "";
     const targetTabs = flowTargets.map(({ key, label, item }) => `<button class="automation-issue-tab${automationFlowTarget === key ? " active" : ""}" type="button" data-flow-target="${escapeHtml(key)}" aria-selected="${automationFlowTarget === key}">${escapeHtml(label)}<span>${(item.flows || []).length}</span></button>`).join("");
@@ -1932,6 +1952,13 @@
     const page = selectedPageFlowPage();
     const flowIds = [...selectedPageFlowIds];
     if (!page || !flowIds.length) { showNotice("Choose at least one page flow."); return; }
+    const videoAccessSelected = page.path === "/admin/video-url-to-mp4" && flowIds.includes("video-url-to-mp4-access");
+    const pageFlowPassword = el("page-flow-video-password")?.value || "";
+    if (videoAccessSelected && !pageFlowPassword.trim()) {
+      el("page-flow-video-password")?.focus();
+      showNotice("Enter the Admin password before running the Video URL to MP4 access flow.");
+      return;
+    }
     if (pageFlowMode === "mobile-browser" && !androidDeviceState.connected) {
       showNotice("Connect an Android Studio device before running mobile flows.");
       return;
@@ -1963,6 +1990,7 @@
         onlyUrl: el("automation-only-url")?.value.trim() || "",
         username: el("automation-username").value,
         password: el("automation-password").value,
+        pageFlowAdminPassword: pageFlowPassword,
         showAutomationBrowser: el("page-flow-show-browser")?.checked === true,
         saveReport: el("automation-save-report").checked,
         storageFolder: automationFolder,
@@ -1982,11 +2010,16 @@
       showNotice(error.message || "The page flows could not be completed.");
     } finally {
       el("automation-password").value = "";
+      if (el("page-flow-video-password")) el("page-flow-video-password").value = "";
       automationRunning = false;
       button.disabled = false;
       cancel.disabled = true;
       cancel.textContent = "Cancel run";
       renderPageFlowProgress(null);
+      // A completed run should open on the full report. Leaving the live
+      // "Running" filter selected makes a finished run look empty because
+      // there are no running flows left to display.
+      automationFlowStatus = "all";
       if (automationReport) renderAutomationReport(automationReport);
       refreshAutomationState();
     }

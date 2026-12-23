@@ -258,11 +258,11 @@ async function fetchOcrProgress(url, options, onProgress, timeoutMs) {
   }
 }
 
-async function fetchLocalJson(path, options = {}) {
+async function fetchLocalJson(path, options = {}, timeoutMs = 8000) {
   let lastError;
   for (const base of agentBaseCandidates()) {
     try {
-      const payload = await fetchJson(`${base}${path}`, options);
+      const payload = await fetchJson(`${base}${path}`, options, timeoutMs);
       rememberAgentBase(base);
       return { payload, base };
     } catch (error) {
@@ -392,13 +392,13 @@ function requestOptions(mode, options = {}) {
   return { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } };
 }
 
-export async function requestLocalAgentJson(path, options = {}) {
+export async function requestLocalAgentJson(path, options = {}, timeoutMs = 8000) {
   const token = await ensureLocalAgentSession();
   const requestedPath = String(path || "");
   const agentPath = requestedPath.startsWith("/v1/")
     ? requestedPath
     : `/v1${requestedPath.startsWith("/") ? requestedPath : `/${requestedPath}`}`;
-  const { payload } = await fetchLocalJson(agentPath, requestOptions("local", { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } }));
+  const { payload } = await fetchLocalJson(agentPath, requestOptions("local", { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } }), timeoutMs);
   return payload;
 }
 
@@ -513,16 +513,20 @@ export async function probeAdminVideoUrl(sourceUrl) {
   return body;
 }
 
-export async function probeLocalVideoUrl(sourceUrl, { websiteAdmin = false } = {}) {
+export async function probeLocalVideoUrl(sourceUrl, { websiteAdmin = false, timeoutMs = 150000 } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (websiteAdmin) headers["X-Media-Toolbox-Admin-Grant"] = await requestVideoUrlAdminGrant();
-  return requestLocalAgentJson("/video-url/probe", { method: "POST", headers, body: JSON.stringify({ sourceUrl }) });
+  // A public provider probe can require downloader startup plus up to three
+  // bounded network retries. Keep the browser request alive for that whole
+  // operation instead of turning a slow-but-valid YouTube response into
+  // "Failed to fetch" at the eight-second default.
+  return requestLocalAgentJson("/video-url/probe", { method: "POST", headers, body: JSON.stringify({ sourceUrl }) }, timeoutMs);
 }
 
 export async function probeLocalCapturedVideo(sessionId, mediaId, { websiteAdmin = false } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (websiteAdmin) headers["X-Media-Toolbox-Admin-Grant"] = await requestVideoUrlAdminGrant();
-  return requestLocalAgentJson(`/video-capture/sessions/${encodeURIComponent(sessionId)}/probe`, { method: "POST", headers, body: JSON.stringify({ mediaId }) });
+  return requestLocalAgentJson(`/video-capture/sessions/${encodeURIComponent(sessionId)}/probe`, { method: "POST", headers, body: JSON.stringify({ mediaId }) }, 150000);
 }
 
 export async function createAdminVideoUrlJob({ sourceUrl, filename, videoHeight = "", videoAxis = "", audioLanguage = "" }) {
@@ -616,6 +620,17 @@ export async function getProcessingJob(mode, id) {
     requestOptions(mode),
     120 * 1000,
     "The request timed out while the worker is busy. It will keep processing."
+  );
+}
+
+export async function setProcessingJobPaused(mode, id, paused) {
+  return fetchJson(
+    endpoint(mode, `/jobs/${encodeURIComponent(id)}`),
+    requestOptions(mode, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: paused ? "pause" : "resume" }),
+    }),
   );
 }
 

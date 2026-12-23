@@ -12,6 +12,7 @@ vendor/untrunc-macos/
 vendor/untrunc/
 release/
 .agent-build/
+test-results/
 license-data/*
 !license-data/.gitkeep
 npm-debug.log*

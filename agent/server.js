@@ -1348,6 +1348,19 @@ async function handle(request, response) {
     const job = getJob(id);
     if (!job) return json(response, 404, { error: "Job not found" }, request, origin);
     if (historyOnlySession && action && !isRetainedJob(job)) return json(response, 404, { error: "History item not found." }, request, origin);
+    if (!action && request.method === "PATCH") {
+      if (job.tool !== "video-url-to-mp4") return json(response, 400, { error: "Pause and continue is only available for video URL downloads." }, request, origin);
+      let body = {};
+      try { body = await readJson(request); } catch (error) { return json(response, 400, { error: error instanceof Error ? error.message : "The pause request was invalid." }, request, origin); }
+      const actionName = String(body.action || "").trim().toLowerCase();
+      if (!["pause", "resume"].includes(actionName)) return json(response, 400, { error: "Choose pause or resume." }, request, origin);
+      if (actionName === "pause" && job.status !== "processing") return json(response, 409, { error: "This download is not currently running." }, request, origin);
+      if (actionName === "resume" && job.status !== "paused") return json(response, 409, { error: "This download is not paused." }, request, origin);
+      const paused = actionName === "pause";
+      updateJob(id, { status: paused ? "paused" : "processing", message: paused ? "Download paused. The partial download is being kept." : "Download resumed from the saved partial source." });
+      appendJobLog(id, paused ? "Download paused by the user. Partial source kept for resume." : "Download resumed by the user.", "info");
+      return json(response, 200, localJob(getJob(id), auth.token), request, origin);
+    }
     if (!action && request.method === "GET") return json(response, 200, localJob(job, auth.token), request, origin);
     if (action === "download" && (request.method === "GET" || request.method === "HEAD")) {
       return streamResult(request, response, job, url.searchParams.get("preview") === "1", () => {
