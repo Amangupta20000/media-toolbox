@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,9 @@ creates the production macOS DMG, ZIP, and reusable Mac build cache in
 .agent-build/release without publishing a GitHub release. Pass --upload to add
 the Mac assets and cache to the matching draft GitHub release. Windows and Linux
 GitHub jobs start in parallel; uploading the DMG allows the waiting release job
-to publish the completed release.`);
+to publish the completed release. The local runner also creates the signed Mac
+runtime manifest as a full update when the private key is available through
+AGENT_RUNTIME_UPDATE_PRIVATE_KEY or ~/.config/media-toolbox.`);
 }
 
 function argumentValue(name) {
@@ -144,6 +147,16 @@ if (!String(environment.AGENT_LICENSE_SERVER_URL || "").trim()) {
   throw new Error("Could not load AGENT_LICENSE_SERVER_URL. Authenticate gh or set the variable before running this script.");
 }
 
+const localRuntimePrivateKeyPath = path.join(os.homedir(), ".config", "media-toolbox", "agent-runtime-update-private.pem");
+let runtimePrivateKey = String(environment.AGENT_RUNTIME_UPDATE_PRIVATE_KEY || "").trim();
+if (!runtimePrivateKey) {
+  try { runtimePrivateKey = (await fs.readFile(String(environment.AGENT_RUNTIME_UPDATE_PRIVATE_KEY_FILE || localRuntimePrivateKeyPath), "utf8")).trim(); } catch { /* The signed runtime artifact is optional for local-only packaging. */ }
+}
+if (!runtimePrivateKey.includes("BEGIN PRIVATE KEY")) {
+  if (shouldUpload) throw new Error(`Could not load AGENT_RUNTIME_UPDATE_PRIVATE_KEY. Set AGENT_RUNTIME_UPDATE_PRIVATE_KEY or keep the private key at ${localRuntimePrivateKeyPath} before uploading a Mac release.`);
+  console.log("No runtime update private key found; the local-only Mac package will not include a signed runtime artifact.");
+}
+
 console.log(`Packaging NativeMedia Agent ${version} for macOS from ${tag}.`);
 console.log("Priming local macOS packaging inputs: Untrunc, staged dependencies, npm ci, and the Electron native rebuild.");
 await run("bash", ["scripts/prepare-untrunc.sh"], { env: environment });
@@ -162,6 +175,12 @@ await run(process.execPath, ["scripts/package-agent.mjs", "--mode", "prod", ...m
 const releaseDirectory = path.join(projectDirectory, ".agent-build", "release");
 const releaseFiles = (await fs.readdir(releaseDirectory)).filter((filename) => /\.(dmg|zip)$/i.test(filename)).sort();
 if (!releaseFiles.length) throw new Error(`Packaging finished but no DMG or ZIP was found in ${releaseDirectory}.`);
+if (runtimePrivateKey.includes("BEGIN PRIVATE KEY")) {
+  await run(process.execPath, ["scripts/package-agent-runtime.mjs", ".agent-build", "release", "darwin", process.arch], {
+    env: { ...environment, AGENT_RUNTIME_UPDATE_PRIVATE_KEY: runtimePrivateKey, AGENT_UPDATE_TYPE: "full" },
+  });
+  console.log("Created the signed macOS full-update runtime manifest and archive.");
+}
 const cache = await createCacheBundle({ rootDirectory: projectDirectory, outputDirectory: releaseDirectory });
 
 console.log("\nCreated macOS installer files:");

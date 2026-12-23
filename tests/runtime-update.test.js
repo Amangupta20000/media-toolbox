@@ -184,8 +184,13 @@ test("runtime updater version comparison and missing-key behavior are determinis
   assert.equal(manifestUpdateType({}), "runtime");
   assert.equal(manifestUpdateType({ updateType: "full" }), "full");
   assert.equal(manifestUpdateType({ updateType: "unsupported" }), "");
-  const updater = createRuntimeUpdater({ userDataPath: await fs.mkdtemp(path.join(os.tmpdir(), "media-toolbox-runtime-update-no-key-")), latestReleaseUrl: "https://updates.example.test/releases/latest", env: {}, getCurrentVersion: () => "1.0.26" });
-  assert.equal((await updater.check()).status, "unavailable");
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "media-toolbox-runtime-update-no-key-"));
+  try {
+    const updater = createRuntimeUpdater({ userDataPath: root, moduleDirectory: root, latestReleaseUrl: "https://updates.example.test/releases/latest", env: {}, getCurrentVersion: () => "1.0.26" });
+    assert.equal((await updater.check()).status, "unavailable");
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 
 test("full installer manifests block runtime installation and are surfaced clearly", async () => {
