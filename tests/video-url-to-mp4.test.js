@@ -44,8 +44,8 @@ test("preserves the selected resolution and audio language for job submission", 
 });
 
 test("requires an audio stream in every yt-dlp video selector", () => {
-  assert.equal(videoDownloadFormatSelector(), "bestvideo[vcodec^=avc1]+bestaudio/bestvideo+bestaudio/best");
-  assert.equal(videoDownloadFormatSelector({ segmented: true }), "best/bestvideo[vcodec^=avc1]+bestaudio/bestvideo+bestaudio");
+  assert.equal(videoDownloadFormatSelector(), "bestvideo*+bestaudio/best");
+  assert.equal(videoDownloadFormatSelector({ selectedLanguage: "ta" }), "bestvideo*+bestaudio[language=ta]/bestvideo*+bestaudio/best");
   const selected = videoDownloadFormatSelector({ selectedAxis: "height", selectedHeight: 720, selectedLanguage: "ta" });
   assert.equal(selected, "bestvideo[height<=720][vcodec^=avc1]+bestaudio[language=ta]/bestvideo[height<=720][vcodec^=avc1]+bestaudio/bestvideo[height<=720]+bestaudio[language=ta]/bestvideo[height<=720]+bestaudio/best[height<=720]");
   assert.match(videoDownloadFormatSelector({ selectedAxis: "width", selectedHeight: 1080, selectedLanguage: "ta" }), /bestaudio\[language=ta\]/);
@@ -216,6 +216,7 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(worker, /if \(!audioStream\)/);
   assert.match(worker, /if \(!outputAudioStream\)/);
   assert.match(videoOptions, /bestvideo\*\+bestaudio\/best/);
+  assert.doesNotMatch(worker, /--abort-on-unavailable-fragments/);
   assert.match(worker, /pauseRequested/);
   assert.match(worker, /function humanReadableDuration\(value\)/);
   assert.match(worker, /time \$\{readableTime\}/);

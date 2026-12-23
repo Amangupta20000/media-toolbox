@@ -1802,7 +1802,6 @@ async function processVideoUrlToMp4(job) {
       ...(Array.isArray(job.privateCookies) && job.privateCookies.length ? ["--cookies", cookiesPath] : []),
       "--retries", "3",
       "--fragment-retries", "3",
-      "--abort-on-unavailable-fragments",
       "--concurrent-fragments", String(downloadProfile.concurrentFragments),
       ...(preserveHlsTimestamps ? ["--hls-use-mpegts", "--postprocessor-args", "Merger+ffmpeg:-copyts -start_at_zero -avoid_negative_ts disabled"] : []),
       "--proxy", proxy.url,
@@ -1810,7 +1809,6 @@ async function processVideoUrlToMp4(job) {
       ...safeCaptureHeaders,
       "-f", videoDownloadFormatSelector({
         fixedMediaSource,
-        segmented: downloadProfile.segmented,
         selectedAxis,
         selectedHeight: hasSelectedHeight ? selectedHeight : null,
         selectedLanguage: hasSelectedLanguage ? selectedLanguage : "",
