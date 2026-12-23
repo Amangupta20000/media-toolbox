@@ -79,9 +79,13 @@ await fs.writeFile(path.join(runtimeDirectory, "package.json"), `${JSON.stringif
 const adjacentNpmCli = path.resolve(path.dirname(process.execPath), "../lib/node_modules/npm/bin/npm-cli.js");
 const npmCommand = fs.existsSync(adjacentNpmCli) ? process.execPath : process.platform === "win32" ? "npm.cmd" : "npm";
 const npmArguments = fs.existsSync(adjacentNpmCli) ? [adjacentNpmCli, "ls", "--omit=dev", "--all", "--parseable"] : ["ls", "--omit=dev", "--all", "--parseable"];
+const nodeBinDirectory = path.dirname(process.execPath);
+const pathEntries = String(process.env.PATH || "").split(path.delimiter).filter(Boolean);
+const npmEnvironment = { ...process.env, PATH: [nodeBinDirectory, ...pathEntries.filter((entry) => entry !== nodeBinDirectory)].join(path.delimiter) };
 const npmTree = spawnSync(npmCommand, npmArguments, {
   cwd: sourceDirectory,
   encoding: "utf8",
+  env: npmEnvironment,
   // Windows exposes npm as a .cmd shim. Node must invoke that shim through
   // the platform shell when this script is run from GitHub Actions.
   shell: process.platform === "win32",

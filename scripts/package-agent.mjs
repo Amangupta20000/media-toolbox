@@ -30,6 +30,9 @@ function readArguments(argumentsList) {
 const { mode, forwarded } = readArguments(process.argv.slice(2));
 const buildConfig = resolveAgentBuildConfig({ mode });
 process.env.AGENT_BUILD_MODE = buildConfig.mode;
+const nodeBinDirectory = path.dirname(process.execPath);
+const pathEntries = String(process.env.PATH || "").split(path.delimiter).filter(Boolean);
+if (!pathEntries.includes(nodeBinDirectory)) process.env.PATH = [nodeBinDirectory, ...pathEntries].join(path.delimiter);
 const packageArguments = forwarded;
 
 function run(command, args, cwd) {
