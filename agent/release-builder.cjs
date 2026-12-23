@@ -52,23 +52,34 @@ function meetsMinimumVersion(value, minimum = MIN_NODE_VERSION) {
 
 function nodeCandidates(environment) {
   const pathValue = String(environment.PATH || "").split(path.delimiter).filter(Boolean);
-  const candidates = pathValue.map((directory) => path.join(directory, "node"));
   const homeDirectory = os.homedir();
   const nvmDirectory = path.join(homeDirectory, ".nvm", "versions", "node");
+  const nvmCandidates = [];
   try {
-    candidates.push(...fs.readdirSync(nvmDirectory)
-      .sort()
-      .reverse()
+    nvmCandidates.push(...fs.readdirSync(nvmDirectory)
+      .sort((left, right) => {
+        const leftParts = versionParts(left) || [0, 0, 0];
+        const rightParts = versionParts(right) || [0, 0, 0];
+        const leftLts = leftParts[0] % 2 === 0;
+        const rightLts = rightParts[0] % 2 === 0;
+        if (leftLts !== rightLts) return leftLts ? -1 : 1;
+        for (let index = 0; index < 3; index += 1) {
+          if (leftParts[index] !== rightParts[index]) return rightParts[index] - leftParts[index];
+        }
+        return 0;
+      })
       .map((version) => path.join(nvmDirectory, version, "bin", "node")));
   } catch { /* NVM is optional. */ }
-  candidates.push(
+  const candidates = [
+    ...nvmCandidates,
+    ...pathValue.map((directory) => path.join(directory, "node")),
     path.join(homeDirectory, ".volta", "bin", "node"),
     path.join(homeDirectory, ".asdf", "shims", "node"),
     "/opt/homebrew/bin/node",
     "/usr/local/bin/node",
     "/usr/bin/node",
     "/bin/node",
-  );
+  ];
   return [...new Set(candidates)];
 }
 
@@ -111,11 +122,13 @@ function executable(command, environment = process.env) {
 function normalizedPath(environment, preferredExecutable = "") {
   const paths = String(environment.PATH || "").split(path.delimiter).filter(Boolean);
   const preferredDirectory = preferredExecutable ? path.dirname(preferredExecutable) : "";
-  if (preferredDirectory && !paths.includes(preferredDirectory)) paths.unshift(preferredDirectory);
+  const orderedPaths = preferredDirectory
+    ? [preferredDirectory, ...paths.filter((directory) => directory !== preferredDirectory)]
+    : paths;
   for (const directory of process.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] : ["/usr/local/bin", "/usr/bin", "/bin"]) {
-    if (!paths.includes(directory)) paths.push(directory);
+    if (!orderedPaths.includes(directory)) orderedPaths.push(directory);
   }
-  return paths.join(path.delimiter);
+  return orderedPaths.join(path.delimiter);
 }
 
 function loadConfiguration(filename) {
