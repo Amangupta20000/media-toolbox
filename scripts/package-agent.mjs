@@ -32,7 +32,7 @@ const buildConfig = resolveAgentBuildConfig({ mode });
 process.env.AGENT_BUILD_MODE = buildConfig.mode;
 const nodeBinDirectory = path.dirname(process.execPath);
 const pathEntries = String(process.env.PATH || "").split(path.delimiter).filter(Boolean);
-if (!pathEntries.includes(nodeBinDirectory)) process.env.PATH = [nodeBinDirectory, ...pathEntries].join(path.delimiter);
+process.env.PATH = [nodeBinDirectory, ...pathEntries.filter((entry) => entry !== nodeBinDirectory)].join(path.delimiter);
 process.env.NODE = process.execPath;
 process.env.npm_node_execpath = process.execPath;
 const packageArguments = forwarded;
