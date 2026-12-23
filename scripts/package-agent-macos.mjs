@@ -130,8 +130,8 @@ const updateType = String(requestedUpdateType || process.env.AGENT_UPDATE_TYPE |
 if (!new Set(["runtime", "full"]).has(updateType)) throw new Error("Update type must be either runtime or full.");
 const head = git(["rev-parse", "HEAD"]);
 const localTagCommit = git(["rev-list", "-n", "1", tag], { allowFailure: true });
-if (!localTagCommit) throw new Error(`Local tag ${tag} was not found. Create it on this commit before packaging.`);
-if (localTagCommit !== head) throw new Error(`Tag ${tag} does not point to HEAD. Check out the tagged commit before packaging.`);
+if (!localTagCommit) throw new Error(`Local tag ${tag} was not found. Fetch or create the tag before packaging.`);
+if (localTagCommit !== head) console.log(`Using the current workspace for ${tag}; the local tag points to ${localTagCommit.slice(0, 7)} and HEAD is ${head.slice(0, 7)}.`);
 if (!git(["ls-remote", "--tags", "origin", `refs/tags/${tag}`], { allowFailure: true })) {
   throw new Error(`Remote tag ${tag} was not found. Push it first, for example: git push origin ${tag}`);
 }

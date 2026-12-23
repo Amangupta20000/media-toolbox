@@ -1,3 +1,4 @@
+import * as fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -77,8 +78,8 @@ await fs.writeFile(path.join(runtimeDirectory, "package.json"), `${JSON.stringif
 // electron-builder out of the runtime update while preserving native modules
 // needed by the local worker on the target platform.
 const adjacentNpmCli = path.resolve(path.dirname(process.execPath), "../lib/node_modules/npm/bin/npm-cli.js");
-const npmCommand = fs.existsSync(adjacentNpmCli) ? process.execPath : process.platform === "win32" ? "npm.cmd" : "npm";
-const npmArguments = fs.existsSync(adjacentNpmCli) ? [adjacentNpmCli, "ls", "--omit=dev", "--all", "--parseable"] : ["ls", "--omit=dev", "--all", "--parseable"];
+const npmCommand = fsSync.existsSync(adjacentNpmCli) ? process.execPath : process.platform === "win32" ? "npm.cmd" : "npm";
+const npmArguments = fsSync.existsSync(adjacentNpmCli) ? [adjacentNpmCli, "ls", "--omit=dev", "--all", "--parseable"] : ["ls", "--omit=dev", "--all", "--parseable"];
 const nodeBinDirectory = path.dirname(process.execPath);
 const pathEntries = String(process.env.PATH || "").split(path.delimiter).filter(Boolean);
 const npmEnvironment = { ...process.env, PATH: [nodeBinDirectory, ...pathEntries.filter((entry) => entry !== nodeBinDirectory)].join(path.delimiter) };
