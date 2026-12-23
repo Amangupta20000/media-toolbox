@@ -182,7 +182,7 @@ const releaseDirectory = path.join(projectDirectory, ".agent-build", "release");
 const releaseFiles = (await fs.readdir(releaseDirectory)).filter((filename) => /\.(dmg|zip)$/i.test(filename)).sort();
 if (!releaseFiles.length) throw new Error(`Packaging finished but no DMG or ZIP was found in ${releaseDirectory}.`);
 if (runtimePrivateKey.includes("BEGIN PRIVATE KEY")) {
-  await run(process.execPath, ["scripts/package-agent-runtime.mjs", ".agent-build", "release", "darwin", process.arch], {
+  await run(process.execPath, ["scripts/package-agent-runtime.mjs", ".agent-build", path.join(".agent-build", "release"), "darwin", process.arch], {
     env: { ...environment, AGENT_RUNTIME_UPDATE_PRIVATE_KEY: runtimePrivateKey, AGENT_UPDATE_TYPE: updateType },
   });
   console.log(`Created the signed macOS ${updateType} runtime manifest and archive.`);
