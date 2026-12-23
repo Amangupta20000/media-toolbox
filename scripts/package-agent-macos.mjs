@@ -120,13 +120,14 @@ const packageJson = JSON.parse(await fs.readFile(packagePath, "utf8"));
 const version = String(packageJson.version || "").trim();
 if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) throw new Error(`Invalid agent version: ${version || "missing"}.`);
 
-const tag = `agent-v${version}`;
 const requestedTag = argumentValue("--tag");
+const tag = requestedTag || `agent-v${version}`;
+const releaseVersion = tag.replace(/^agent-v/i, "");
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(releaseVersion)) throw new Error(`Invalid agent release tag: ${tag}.`);
 const requestedUpdateType = argumentValue("--update-type");
 const shouldUpload = process.argv.includes("--upload");
 const updateType = String(requestedUpdateType || process.env.AGENT_UPDATE_TYPE || githubVariable("AGENT_UPDATE_TYPE") || "full").trim().toLowerCase();
 if (!new Set(["runtime", "full"]).has(updateType)) throw new Error("Update type must be either runtime or full.");
-if (requestedTag && requestedTag !== tag) throw new Error(`Tag ${requestedTag} does not match the agent package version ${version} (expected ${tag}).`);
 const head = git(["rev-parse", "HEAD"]);
 const localTagCommit = git(["rev-list", "-n", "1", tag], { allowFailure: true });
 if (!localTagCommit) throw new Error(`Local tag ${tag} was not found. Create it on this commit before packaging.`);
@@ -138,7 +139,7 @@ if (!git(["ls-remote", "--tags", "origin", `refs/tags/${tag}`], { allowFailure: 
 const status = git(["status", "--porcelain"]);
 if (status) throw new Error("The working tree is not clean. Commit or stash changes before creating a release installer.");
 
-const environment = { ...process.env, AGENT_UPDATE_TYPE: updateType };
+const environment = { ...process.env, AGENT_UPDATE_TYPE: updateType, AGENT_RELEASE_VERSION: releaseVersion };
 for (const name of ["AGENT_LICENSE_PUBLIC_KEY", "AGENT_LICENSE_SERVER_URL", "AGENT_RUNTIME_UPDATE_PUBLIC_KEY"]) {
   if (!String(environment[name] || "").trim()) environment[name] = githubVariable(name);
 }
@@ -162,7 +163,7 @@ if (!runtimePrivateKey.includes("BEGIN PRIVATE KEY")) {
   console.log("No runtime update private key found; the local-only Mac package will not include a signed runtime artifact.");
 }
 
-console.log(`Packaging NativeMedia Agent ${version} for macOS from ${tag} with ${updateType} update metadata.`);
+console.log(`Packaging NativeMedia Agent ${releaseVersion} for macOS from ${tag} with ${updateType} update metadata.`);
 console.log("Priming local macOS packaging inputs: Untrunc, staged dependencies, npm ci, and the Electron native rebuild.");
 await run("bash", ["scripts/prepare-untrunc.sh"], { env: environment });
 await run(process.execPath, ["scripts/stage-agent-license-public-key.mjs"], { env: environment });

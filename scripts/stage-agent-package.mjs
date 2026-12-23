@@ -36,6 +36,23 @@ await copy("electron-builder.yml");
 await copy("agent/package.json", "package.json");
 await copy("agent/package-lock.json", "package-lock.json");
 
+// Release tags are the source of truth for release versions. Keep the
+// checked-in development version independent so a release can be rebuilt from
+// an existing tag without requiring a source-version-only commit first.
+const releaseVersion = String(process.env.AGENT_RELEASE_VERSION || process.env.GITHUB_REF_NAME || "")
+  .trim()
+  .replace(/^agent-v/i, "");
+if (releaseVersion) {
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(releaseVersion)) throw new Error(`Invalid agent release version: ${releaseVersion}.`);
+  for (const filename of ["package.json", "package-lock.json"]) {
+    const packageFile = path.join(stagingDirectory, filename);
+    const packageValue = JSON.parse(await fs.readFile(packageFile, "utf8"));
+    packageValue.version = releaseVersion;
+    if (filename === "package-lock.json" && packageValue.packages?.[""]) packageValue.packages[""].version = releaseVersion;
+    await fs.writeFile(packageFile, `${JSON.stringify(packageValue, null, 2)}\n`);
+  }
+}
+
 // Electron does not reliably expose electron-builder's productName through
 // app.getName() before the main process selects its runtime configuration.
 // Embed the selected profile so installed Dev and production apps cannot
