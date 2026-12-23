@@ -84,7 +84,7 @@ test("large offer QR payloads become numbered browser-openable frame URLs", () =
 });
 
 test("mode configuration never includes TURN relays", () => {
-  assert.deepEqual(rtcConfigurationForMode("wifi"), { iceServers: [] });
+  assert.deepEqual(rtcConfigurationForMode("wifi").iceServers.map((server) => server.urls), ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"]);
   assert.deepEqual(rtcConfigurationForMode("internet").iceServers.map((server) => server.urls), ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"]);
   assert.ok(rtcConfigurationForMode("internet").iceServers.every((server) => String(server.urls).startsWith("stun:")));
 });
