@@ -14,6 +14,7 @@ import { YT_DLP_VERSION } from "../scripts/download-yt-dlp.mjs";
 import { videoDownloadProfile } from "../lib/video-download-profile.js";
 import { separateTracksMergeContainers } from "../lib/video-source-merge.js";
 import { videoSyncPlan } from "../lib/video-sync-plan.js";
+import { videoFormatDimensions, videoFormatHasVideo } from "../lib/video-url-probe.js";
 
 const require = createRequire(import.meta.url);
 const { createVideoCaptureHost } = require("../agent/video-capture.cjs");
@@ -57,6 +58,15 @@ test("requires an audio stream in every yt-dlp video selector", () => {
 test("merges compatible separate tracks into MP4 before falling back to MKV", () => {
   assert.deepEqual(separateTracksMergeContainers({ streams: [{ codec_type: "video", codec_name: "h264" }] }, { streams: [{ codec_type: "audio", codec_name: "aac" }] }), ["mp4", "mkv"]);
   assert.deepEqual(separateTracksMergeContainers({ streams: [{ codec_type: "video", codec_name: "vp9" }] }, { streams: [{ codec_type: "audio", codec_name: "opus" }] }), ["mkv"]);
+});
+
+test("recognizes HLS and DASH video resolutions from alternate yt-dlp fields", () => {
+  assert.deepEqual(videoFormatDimensions({ resolution: "1920x1080" }), { width: 1920, height: 1080 });
+  assert.deepEqual(videoFormatDimensions({ quality_label: "720p" }), { width: 0, height: 720 });
+  assert.deepEqual(videoFormatDimensions({ format_note: "DASH video 480p" }), { width: 0, height: 480 });
+  assert.deepEqual(videoFormatDimensions({ format_id: "hls-360p" }), { width: 0, height: 360 });
+  assert.equal(videoFormatHasVideo({ vcodec: "none", resolution: "audio only" }), false);
+  assert.equal(videoFormatHasVideo({ vcodec: "unknown", quality_label: "1080p" }), true);
 });
 
 test("uses bounded parallel fragments for captured manifests and a conservative profile otherwise", () => {
