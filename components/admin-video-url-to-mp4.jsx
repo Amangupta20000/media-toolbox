@@ -9,7 +9,7 @@ import { Toast } from "./toast.jsx";
 import { formatBytes } from "./file-dropzone.jsx";
 import { ToolHistory, ToolViewTabs } from "./tool-history.jsx";
 import { downloadFilename, downloadUrlWithFilename, filenameStem, ResultFilenameField } from "./result-filename.jsx";
-import { createAdminVideoUrlJob, deleteProcessingJob, getProcessingJob, probeAdminVideoUrl, probeLocalCapturedVideo, probeLocalVideoUrl, probeProcessingLocations, requestVideoCaptureJson, requestVideoUrlAdminGrant, setProcessingJobPaused, uploadWithProgress } from "./processing-client.js";
+import { createAdminVideoUrlJob, deleteProcessingJob, getProcessingJob, probeAdminVideoUrl, probeLocalAgent, probeLocalCapturedVideo, probeLocalVideoUrl, probeProcessingLocations, requestLocalWebsiteAdminHandoff, requestVideoCaptureJson, requestVideoUrlAdminGrant, setProcessingJobPaused, uploadWithProgress } from "./processing-client.js";
 import { selectedVideoOptions } from "../lib/video-url-options.js";
 import styles from "../styles/admin-video-url-to-mp4.module.css";
 
@@ -70,6 +70,20 @@ function VideoJobLog({ logs = [] }) {
 }
 
 function NotFoundPage() {
+  useEffect(() => {
+    let active = true;
+    probeLocalAgent().then(async (status) => {
+      if (!active || status.authorization?.mode !== "admin") return;
+      try {
+        await requestLocalWebsiteAdminHandoff();
+        if (active) window.location.reload();
+      } catch {
+        // Keep the real 404 for non-admin users and older agents.
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
   return <AppShell hideAds skipAccessChecks><Design2Page className={styles.page}><section className="video-admin-not-found" aria-labelledby="video-admin-not-found-title"><span className="section-kicker"><span className="kicker-line" /> Page not found</span><h1 id="video-admin-not-found-title">404 · Page not found</h1><p>The page you requested could not be found.</p><Link className="secondary-button" href="/">Return to NativeMedia Agent</Link></section></Design2Page></AppShell>;
 }
 

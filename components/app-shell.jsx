@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { Archive, AudioLines, BookOpen, ChevronDown, Code2, ExternalLink, FileImage, FileText, Film, Gift, Home, Image as ImageIcon, Link2, LockKeyhole, Mail, Scale, ShieldCheck, WandSparkles } from "lucide-react";
-import { probeLocalAgent } from "./processing-client.js";
+import { probeLocalAgent, requestLocalWebsiteAdminHandoff } from "./processing-client.js";
 import { AppFooter } from "./app-footer.jsx";
 import { FreeAccessModal } from "./free-access-modal.jsx";
 import { metadataForPathname, normalizeSitePath } from "../lib/site-metadata.js";
@@ -168,7 +168,22 @@ export function AppShell({ children, hideAds = false, skipAccessChecks = false }
     };
     window.addEventListener("media-toolbox-agent-status", handleAgentStatus);
 
-    const check = () => probeLocalAgent().then((value) => { if (active) setLocalAgentStatus(value); }).catch(() => { if (active) setLocalAgentStatus({ available: false, connected: false }); });
+    const check = () => probeLocalAgent().then(async (value) => {
+      if (active) setLocalAgentStatus(value);
+      if (active && value.authorization?.mode === "admin") {
+        try {
+          const session = await getLocalAdminSession();
+          if (!session.authenticated) {
+            await requestLocalWebsiteAdminHandoff();
+            if (active) setWebsiteAdmin(true);
+          }
+        } catch {
+          // The local agent may be an older release or the website password
+          // may differ. Keep the local Admin capability available for direct
+          // Local Agent processing; website Admin access remains unchanged.
+        }
+      }
+    }).catch(() => { if (active) setLocalAgentStatus({ available: false, connected: false }); });
     const refreshOnFocus = () => { if (document.visibilityState === "visible") check(); };
     window.addEventListener("focus", refreshOnFocus);
     document.addEventListener("visibilitychange", refreshOnFocus);

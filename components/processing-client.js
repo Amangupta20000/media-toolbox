@@ -402,6 +402,25 @@ export async function requestLocalAgentJson(path, options = {}, timeoutMs = 8000
   return payload;
 }
 
+export async function requestLocalWebsiteAdminHandoff() {
+  const handoff = await requestLocalAgentJson("/admin/website-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ origin: window.location.origin }),
+  });
+  const response = await fetch("/api/admin/session", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ handoff: handoff.handoff }),
+  });
+  let payload = {};
+  try { payload = await response.json(); } catch { /* use the status-based fallback */ }
+  if (!response.ok || payload.authenticated !== true) throw new Error(payload.error || "The website Admin session could not be synchronized.");
+  return payload;
+}
+
 export async function getLocalSignatures() {
   try {
     const payload = await requestLocalAgentJson("/signatures");

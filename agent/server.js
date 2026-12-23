@@ -18,7 +18,7 @@ import { processJob, writeCapabilities } from "../worker/index.js";
 import { applyMockRequest, MOCK_API_LIMITS, MockApiError } from "../lib/mock-api.js";
 import { deleteMockProject, getMockProject, listMockProjects, saveMockProject } from "../lib/mock-api-storage.js";
 import { deleteSignature, getSignature, listSignatures, saveSignature } from "../lib/signature-library.js";
-import { acceptLegalConsent as acceptLegalConsentAgent, activate as activateAgent, activateFreeAccess, activateOnline, activateTester, authorizeProcessing, ensureAgentAuth, getActivationRequestStatus as getActivationRequestStatusAgent, getAuthorizationState as getAuthorizationStateAgent, getDeviceId as getDeviceIdFromAuth, getLicenseAdminAudit as getLicenseAdminAuditAgent, getLicenseAdminRequests as getLicenseAdminRequestsAgent, getLicenseAdminState as getLicenseAdminStateAgent, getLicenseRequestConfig as getLicenseRequestConfigAgent, hasOnlineLicenseServer, isLicenseAdminTokenValid, loginActivation as loginActivationAgent, loginAdmin as loginAdminAgent, loginLicenseAdmin as loginLicenseAdminAgent, logoutActivation as logoutActivationAgent, logoutAdmin as logoutAdminAgent, logoutLicenseAdmin as logoutLicenseAdminAgent, requestActivationCode as requestActivationCodeAgent, approveLicenseRequest as approveLicenseRequestAgent, declineLicenseRequest as declineLicenseRequestAgent, startTrial as startTrialAgent, TESTER_ACTIVATION_CODE } from "./auth.js";
+import { acceptLegalConsent as acceptLegalConsentAgent, activate as activateAgent, activateFreeAccess, activateOnline, activateTester, authorizeProcessing, ensureAgentAuth, getActivationRequestStatus as getActivationRequestStatusAgent, getAuthorizationState as getAuthorizationStateAgent, getDeviceId as getDeviceIdFromAuth, getLicenseAdminAudit as getLicenseAdminAuditAgent, getLicenseAdminRequests as getLicenseAdminRequestsAgent, getLicenseAdminState as getLicenseAdminStateAgent, getLicenseRequestConfig as getLicenseRequestConfigAgent, hasOnlineLicenseServer, isLicenseAdminTokenValid, loginActivation as loginActivationAgent, loginAdmin as loginAdminAgent, loginLicenseAdmin as loginLicenseAdminAgent, logoutActivation as logoutActivationAgent, logoutAdmin as logoutAdminAgent, logoutLicenseAdmin as logoutLicenseAdminAgent, requestActivationCode as requestActivationCodeAgent, approveLicenseRequest as approveLicenseRequestAgent, declineLicenseRequest as declineLicenseRequestAgent, startTrial as startTrialAgent, ADMIN_PASSWORD, ADMIN_USERNAME, TESTER_ACTIVATION_CODE } from "./auth.js";
 import { isFreeAccessCode } from "./free-access.js";
 
 const AGENT_VERSION = process.env.AGENT_VERSION || "0.2.1";
@@ -44,6 +44,7 @@ const state = {
   queueRunning: false,
   cleanupTimer: null,
   authorizationMode: "locked",
+  adminHandoffPassword: "",
 };
 let videoCaptureHost = null;
 
@@ -1045,6 +1046,28 @@ async function handle(request, response) {
   // has already verified that it matches the origin used during pairing.
   if (origin && origin !== auth.session.origin && !isPdfViewerPreview(request, url)) return json(response, 403, { error: "This website origin is not paired with the local agent." }, request, origin);
 
+  if (url.pathname === "/v1/admin/website-session" && request.method === "POST") {
+    try {
+      const body = await readJson(request);
+      const requestedOrigin = validateWebsiteOrigin(body.origin || request.headers.origin, request.headers.origin);
+      if (requestedOrigin !== auth.session.origin || authorization.mode !== "admin") throw new Error("Local Agent Admin mode is required for website Admin access.");
+      const password = state.adminHandoffPassword || ADMIN_PASSWORD;
+      const responseFromWebsite = await fetch(`${requestedOrigin}/api/admin/session`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Origin: requestedOrigin },
+        body: JSON.stringify({ username: ADMIN_USERNAME, password }),
+      });
+      const payload = await responseFromWebsite.json().catch(() => ({}));
+      const cookieHeader = responseFromWebsite.headers.getSetCookie?.().join(",") || responseFromWebsite.headers.get("set-cookie") || "";
+      const cookieMatch = cookieHeader.match(/(?:^|,\s*)media-toolbox-admin-session=([^;,\s]+)/);
+      if (!responseFromWebsite.ok || payload.authenticated !== true || !cookieMatch) throw new Error("The website Admin session could not be created. Sign in on the website once to verify the shared Admin password.");
+      state.adminHandoffPassword = "";
+      return json(response, 200, { handoff: decodeURIComponent(cookieMatch[1]) }, request, origin);
+    } catch (error) {
+      return json(response, 403, { error: error instanceof Error ? error.message : "The Local Agent Admin handoff could not be completed." }, request, origin);
+    }
+  }
+
   if (url.pathname === "/v1/admin/audio-grant/challenge" && request.method === "POST") {
     try {
       const body = await readJson(request);
@@ -1420,6 +1443,7 @@ export function getAgentState() {
 
 export function loginAdmin(username, password) {
   const authorization = loginAdminAgent(username, password);
+  state.adminHandoffPassword = String(password || "");
   rebuildAllowedOrigins();
   return authorization;
 }
@@ -1437,6 +1461,7 @@ export function startTrial() {
 }
 
 export function logoutAdmin() {
+  state.adminHandoffPassword = "";
   const authorization = logoutAdminAgent();
   revokeAllSessions();
   return authorization;

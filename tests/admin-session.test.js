@@ -60,3 +60,13 @@ test("website Admin sessions can mint and verify short-lived audio URL grants", 
     expiresAt: verified.body.expiresAt,
   });
 });
+
+test("Local Agent Admin handoffs can establish the same website session", () => {
+  const login = invoke(request("POST", {}, { username: "Admin", password: "Aman" }));
+  const cookie = login.headers["set-cookie"].split(";", 1)[0];
+  const handoff = cookie.slice("media-toolbox-admin-session=".length);
+  const completed = invoke(request("POST", {}, { handoff }));
+  assert.equal(completed.statusCode, 200);
+  assert.deepEqual(completed.body, { authenticated: true });
+  assert.match(completed.headers["set-cookie"], /HttpOnly/);
+});

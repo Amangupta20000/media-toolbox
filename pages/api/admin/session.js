@@ -25,15 +25,8 @@ function sessionToken() {
   return `${payload}.${sign(payload)}`;
 }
 
-function cookieValue(request) {
-  const header = String(request.headers.cookie || "");
-  const entry = header.split(";").map((item) => item.trim()).find((item) => item.startsWith(`${COOKIE_NAME}=`));
-  return entry ? decodeURIComponent(entry.slice(COOKIE_NAME.length + 1)) : "";
-}
-
-export function validSession(request) {
-  const token = cookieValue(request);
-  const [payload, signature] = token.split(".");
+function verifySessionToken(token) {
+  const [payload, signature] = String(token || "").split(".");
   if (!payload || !signature) return false;
   const actualSignature = Buffer.from(signature);
   const expectedSignature = Buffer.from(sign(payload));
@@ -44,6 +37,16 @@ export function validSession(request) {
   } catch {
     return false;
   }
+}
+
+function cookieValue(request) {
+  const header = String(request.headers.cookie || "");
+  const entry = header.split(";").map((item) => item.trim()).find((item) => item.startsWith(`${COOKIE_NAME}=`));
+  return entry ? decodeURIComponent(entry.slice(COOKIE_NAME.length + 1)) : "";
+}
+
+export function validSession(request) {
+  return verifySessionToken(cookieValue(request));
 }
 
 function passwordMatches(value) {
@@ -126,6 +129,12 @@ export default function handler(request, response) {
   }
 
   const body = typeof request.body === "string" ? (() => { try { return JSON.parse(request.body); } catch { return {}; } })() : request.body || {};
+  if (body.handoff) {
+    const token = String(body.handoff || "");
+    if (!verifySessionToken(token)) return json(response, 401, { error: "The Local Agent Admin handoff has expired." });
+    setSessionCookie(response, request, token);
+    return json(response, 200, { authenticated: true });
+  }
   if (String(body.username || "") !== ADMIN_USERNAME || !passwordMatches(body.password)) return json(response, 401, { error: "The Admin username or password is incorrect." });
   setSessionCookie(response, request, sessionToken());
   return json(response, 200, { authenticated: true });
