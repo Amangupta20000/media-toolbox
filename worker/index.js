@@ -1669,6 +1669,53 @@ async function downloadedVideoFiles(directory) {
     .map(async (entry) => ({ path: path.join(directory, entry.name), bytes: await bytes(path.join(directory, entry.name)) })));
 }
 
+async function prepareDownloadedVideoSource({ directory, files, ffprobe, ffmpeg, jobId }) {
+  const inspected = (await Promise.all(files.map(async (file) => {
+    try {
+      return { ...file, info: await probeVideoFile(ffprobe, file.path, jobId) };
+    } catch {
+      return { ...file, info: null };
+    }
+  }))).filter((file) => file.info);
+  const streamsFor = (file) => Array.isArray(file?.info?.streams) ? file.info.streams : [];
+  const hasStream = (file, type) => streamsFor(file).some((stream) => stream.codec_type === type);
+  const playable = inspected
+    .filter((file) => hasStream(file, "video"))
+    .sort((left, right) => right.bytes - left.bytes);
+  const combined = playable.find((file) => hasStream(file, "audio"));
+  if (combined) return combined;
+
+  const video = playable[0];
+  const audio = inspected
+    .filter((file) => !hasStream(file, "video") && hasStream(file, "audio"))
+    .sort((left, right) => right.bytes - left.bytes)[0];
+  if (video && audio) {
+    const mergedPath = path.join(directory, "video-source-with-audio.mkv");
+    const merge = await runCommand(ffmpeg, [
+      "-y", "-hide_banner", "-v", "error",
+      "-i", video.path,
+      "-i", audio.path,
+      "-map", "0:v:0",
+      "-map", "1:a:0",
+      "-map_metadata", "0",
+      "-c", "copy",
+      mergedPath,
+    ], {
+      timeoutMs: 10 * 60 * 1000,
+      cancelWhen: () => cancellationRequested(jobId),
+    });
+    if (merge.code === 0 && fs.existsSync(mergedPath)) {
+      const mergedInfo = await probeVideoFile(ffprobe, mergedPath, jobId).catch(() => null);
+      if (mergedInfo && Array.isArray(mergedInfo.streams)
+        && mergedInfo.streams.some((stream) => stream.codec_type === "video")
+        && mergedInfo.streams.some((stream) => stream.codec_type === "audio")) {
+        return { path: mergedPath, bytes: await bytes(mergedPath), info: mergedInfo, merged: true };
+      }
+    }
+  }
+  return video || inspected.sort((left, right) => right.bytes - left.bytes)[0] || null;
+}
+
 function netscapeCookieJar(cookies) {
   const lines = ["# Netscape HTTP Cookie File"];
   for (const cookie of Array.isArray(cookies) ? cookies : []) {
@@ -1851,11 +1898,12 @@ async function processVideoUrlToMp4(job) {
       if (/drm|widevine|encrypted|protected content/i.test(result.stderr || "")) throw new Error("This video uses protected or DRM media that this tool cannot convert.");
       throw new Error(`The video could not be downloaded from this source. ${detail}`);
     }
-    const downloadedFiles = (await downloadedVideoFiles(jobDir)).sort((left, right) => right.bytes - left.bytes);
-    const source = downloadedFiles[0];
+    const downloadedFiles = await downloadedVideoFiles(jobDir);
+    const source = await prepareDownloadedVideoSource({ directory: jobDir, files: downloadedFiles, ffprobe, ffmpeg, jobId: job.id });
     if (!source?.path || source.bytes <= 0) throw new Error("The downloader finished without creating a video file.");
     if (source.bytes < 1024) throw new Error(`The video site returned only ${formatProgressBytes(source.bytes)} instead of a playable media file. Its HLS stream may be expired, protected, or require browser capture.`);
     updateJob(job.id, { downloadedBytes: source.bytes });
+    if (source.merged) appendJobLog(job.id, "The downloader returned separate video and audio files. Merged both tracks before conversion.", "info");
     appendJobLog(job.id, `Downloaded video size before conversion: ${formatProgressBytes(source.bytes)}.`, "info");
     updateJob(job.id, { progress: 58, stage: "Preparing MP4", message: "Checking stream codecs and preparing an MP4 result.", phaseProgress: 100, phaseLabel: "Download complete", phaseMessage: `Downloaded ${formatProgressBytes(source.bytes)}.` });
     appendJobLog(job.id, "Downloaded source received. Inspecting video and audio streams.", "info");

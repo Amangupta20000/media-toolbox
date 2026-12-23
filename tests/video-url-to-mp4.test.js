@@ -213,6 +213,8 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(worker, /--continue/);
   assert.match(worker, /fixedMediaSource/);
   assert.match(worker, /videoDownloadFormatSelector/);
+  assert.match(worker, /prepareDownloadedVideoSource/);
+  assert.match(worker, /video-source-with-audio\.mkv/);
   assert.match(worker, /if \(!audioStream\)/);
   assert.match(worker, /if \(!outputAudioStream\)/);
   assert.match(videoOptions, /bestvideo\*\+bestaudio\/best/);
