@@ -105,9 +105,9 @@
           <label>Release tag<input id="release-builder-tag" type="text" spellcheck="false" placeholder="agent-v1.7.4" autocomplete="off"></label>
           <div class="release-builder-project"><label>Source project folder<input id="release-builder-project" type="text" readonly placeholder="Detected automatically"></label><button id="choose-release-builder-project" class="button secondary" type="button">Choose folder</button></div>
         </div>
-        <label class="release-builder-upload-toggle"><input id="release-builder-upload" type="checkbox" checked> Upload the Mac DMG/ZIP to the matching draft GitHub release</label>
+        <label class="release-builder-upload-toggle"><input id="release-builder-upload" type="checkbox" checked> Upload the Mac DMG/ZIP and let the waiting release publish</label>
         <div class="panel-actions release-builder-actions"><button id="start-release-builder" class="button primary" type="button">Build macOS installer</button><button id="cancel-release-builder" class="button secondary" type="button" disabled>Cancel build</button><button id="open-release-builder-output" class="button secondary" type="button" disabled>Open output folder</button></div>
-        <div id="release-builder-status" class="release-builder-status" role="status" aria-live="polite"><span class="badge">Ready</span><span>The project folder is selected automatically. Enter the tag and start the build.</span></div>
+        <div id="release-builder-status" class="release-builder-status" role="status" aria-live="polite"><span class="badge">Ready</span><span>Windows and Linux start on GitHub immediately. Build the Mac installer and upload it to finish the release.</span></div>
         <div class="release-builder-artifacts"><span class="eyebrow">CREATED FILES</span><div id="release-builder-artifacts-list" class="release-builder-artifacts-list"><span class="empty">No installer files created yet.</span></div></div>
         <pre id="release-builder-log" class="release-builder-log" aria-label="macOS release build log">Build output will appear here.</pre>
       </section>

@@ -46,7 +46,8 @@ test("GitHub cache priming excludes macOS while release fallback restores the lo
   const releaseWorkflow = await fs.readFile(path.join(root, ".github", "workflows", "agent-release.yml"), "utf8");
   assert.doesNotMatch(primeWorkflow, /macos-latest/);
   assert.match(releaseWorkflow, /macos-build-cache/);
-  assert.match(releaseWorkflow, /Waiting up to 15 minutes for the local Release Builder/);
+  assert.match(releaseWorkflow, /Windows and Linux start immediately while the local Release Builder prepares the macOS DMG/);
+  assert.match(releaseWorkflow, /Wait for local macOS DMG/);
   assert.match(releaseWorkflow, /Restore latest local macOS build cache/);
   assert.match(releaseWorkflow, /Create updated local Mac build cache asset/);
 });

@@ -40,24 +40,8 @@ jobs:
           fi
           case "$SELECTED_PLATFORMS" in
             all)
-              include_mac=true
-              if [[ "$GITHUB_REF" == refs/tags/agent-v* ]]; then
-                echo "Waiting up to 15 minutes for the local Release Builder to upload a macOS DMG."
-                for attempt in $(seq 1 45); do
-                  mac_assets="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
-                  if printf '%s\n' "$mac_assets" | grep -Eiq '\.dmg$'; then
-                    include_mac=false
-                    echo "A local macOS DMG is present; Windows and Linux will be built by GitHub."
-                    break
-                  fi
-                  if [[ "$attempt" -lt 45 ]]; then sleep 20; fi
-                done
-              fi
-              if [[ "$include_mac" == true ]]; then
-                echo 'matrix={"include":[{"os":"macos-latest","platform":"mac","artifact":"mac"},{"os":"windows-latest","platform":"win","artifact":"win"},{"os":"ubuntu-latest","platform":"linux","artifact":"linux"}]}' >> "$GITHUB_OUTPUT"
-              else
-                echo 'matrix={"include":[{"os":"windows-latest","platform":"win","artifact":"win"},{"os":"ubuntu-latest","platform":"linux","artifact":"linux"}]}' >> "$GITHUB_OUTPUT"
-              fi
+              echo "Windows and Linux start immediately while the local Release Builder prepares the macOS DMG."
+              echo 'matrix={"include":[{"os":"windows-latest","platform":"win","artifact":"win"},{"os":"ubuntu-latest","platform":"linux","artifact":"linux"}]}' >> "$GITHUB_OUTPUT"
               ;;
             mac)
               echo 'matrix={"include":[{"os":"macos-latest","platform":"mac","artifact":"mac"}]}' >> "$GITHUB_OUTPUT"
@@ -382,6 +366,27 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Wait for local macOS DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT_ATTEMPTS: 180
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Windows and Linux are complete. Waiting for the local Release Builder to upload a macOS DMG before publishing."
+          for attempt in $(seq 1 "$WAIT_ATTEMPTS"); do
+            mac_assets="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            if printf '%s\n' "$mac_assets" | grep -Eiq '\.dmg$'; then
+              echo "A local macOS DMG is present; the release can now be published."
+              exit 0
+            fi
+            if (( attempt % 15 == 0 )); then
+              echo "Still waiting for the macOS DMG (attempt $attempt/$WAIT_ATTEMPTS)."
+            fi
+            if [[ "$attempt" -lt "$WAIT_ATTEMPTS" ]]; then sleep 20; fi
+          done
+          echo "::error::The macOS DMG was not uploaded within the waiting period; the GitHub release remains draft."
+          exit 1
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

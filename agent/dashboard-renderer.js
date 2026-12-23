@@ -304,7 +304,7 @@
     if (state.tag && document.activeElement !== tagInput) tagInput.value = state.tag;
     const status = state.status || "idle";
     const running = Boolean(state.running || status === "running");
-    const statusText = status === "failed" || status === "cancelled" ? (state.error || "The macOS build did not complete.") : status === "completed" ? `Created ${state.artifacts?.length || 0} installer file(s).` : status === "running" ? "The local packaging process is running. Output is shown below." : state.platform === "darwin" ? "The project folder is selected automatically. Enter the tag and start the build." : "This release builder runs only on macOS.";
+    const statusText = status === "failed" || status === "cancelled" ? (state.error || "The macOS build did not complete.") : status === "completed" ? `Created ${state.artifacts?.length || 0} installer file(s). Uploading the Mac assets lets the waiting release publish.` : status === "running" ? "The local packaging process is running. Windows and Linux can build on GitHub in parallel. Output is shown below." : state.platform === "darwin" ? "Windows and Linux start on GitHub immediately. Build the Mac installer and upload it to finish the release." : "This release builder runs only on macOS.";
     statusPanel.className = `release-builder-status ${status}`.trim();
     statusPanel.innerHTML = `<span class="badge ${status === "running" ? "status-running" : status === "failed" || status === "cancelled" ? "error" : status === "completed" ? "admin" : ""}">${releaseBuilderStatusLabel(status)}</span><span>${escapeHtml(statusText)}</span>`;
     log.textContent = state.log || "Build output will appear here.";

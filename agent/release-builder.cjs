@@ -189,7 +189,7 @@ class ReleaseBuilder {
     const node = executable("node", process.env);
     const environment = { ...process.env, PATH: normalizedPath(process.env, node), AGENT_UPDATE_TYPE: "full" };
     this.cancelRequested = false;
-    this.log = `Starting local macOS release builder for ${requestedTag}.\nProject: ${selectedDirectory}\nNode: ${node} (${nodeVersion(node)})\n\n`;
+    this.log = `Starting local macOS release builder for ${requestedTag}.\nProject: ${selectedDirectory}\nNode: ${node} (${nodeVersion(node)})\n\nWindows and Linux GitHub jobs can run in parallel. Uploading the Mac assets will allow the waiting release job to publish.\n\n`;
     this.emit({ status: "running", tag: requestedTag, outputDirectory: path.join(selectedDirectory, ".agent-build", "release"), artifacts: [], exitCode: null, startedAt: new Date().toISOString(), finishedAt: null, error: "", log: this.log });
 
     const scriptArguments = [scriptPath, "--tag", requestedTag];

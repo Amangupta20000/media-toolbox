@@ -16,7 +16,9 @@ It performs the macOS preparation previously done by the CI cache workflow
 (Untrunc, staged dependencies, npm ci, and the Electron native rebuild), then
 creates the production macOS DMG, ZIP, and reusable Mac build cache in
 .agent-build/release without publishing a GitHub release. Pass --upload to add
-the Mac assets and cache to the matching draft GitHub release.`);
+the Mac assets and cache to the matching draft GitHub release. Windows and Linux
+GitHub jobs start in parallel; uploading the DMG allows the waiting release job
+to publish the completed release.`);
 }
 
 function argumentValue(name) {
@@ -106,7 +108,7 @@ async function uploadMacAssets(tag, releaseDirectory) {
     || /^macos-build-cache-darwin-(arm64|x64)\.tar\.gz$/i.test(filename));
   if (!uploadNames.some((filename) => /\.dmg$/i.test(filename))) throw new Error("No macOS DMG was created, so the GitHub release was not updated.");
   await run("gh", ["release", "upload", tag, ...uploadNames.map((filename) => path.join(releaseDirectory, filename)), "--repo", repository, "--clobber"]);
-  console.log(`Uploaded ${uploadNames.length} macOS release asset(s) to the draft GitHub release ${tag}.`);
+  console.log(`Uploaded ${uploadNames.length} macOS release asset(s) to the draft GitHub release ${tag}. Windows and Linux can build in parallel; the release job will publish once it sees the DMG.`);
 }
 
 const packageJson = JSON.parse(await fs.readFile(packagePath, "utf8"));
