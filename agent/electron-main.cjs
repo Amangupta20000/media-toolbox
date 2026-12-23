@@ -462,7 +462,17 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.handle("agent:start-release-builder", async (_event, tag, projectDirectory = "", upload = true) => {
       await requireAdminReleaseBuilder();
-      return releaseBuilder.start({ tag, projectDirectory, upload: upload !== false });
+      let selectedProjectDirectory = String(projectDirectory || releaseBuilder.getState().projectDirectory || "").trim();
+      if (!selectedProjectDirectory) {
+        const result = await dialog.showOpenDialog(dashboardWindow, {
+          title: "Choose the MediaToolbox source project",
+          defaultPath: app.getPath("home"),
+          properties: ["openDirectory"],
+        });
+        if (result.canceled || !result.filePaths[0]) throw new Error("Choose the MediaToolbox source project folder to continue.");
+        selectedProjectDirectory = result.filePaths[0];
+      }
+      return releaseBuilder.start({ tag, projectDirectory: selectedProjectDirectory, upload: upload !== false });
     });
     ipcMain.handle("agent:cancel-release-builder", async () => {
       await requireAdminReleaseBuilder();

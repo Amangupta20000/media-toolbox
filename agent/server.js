@@ -629,7 +629,9 @@ async function cleanupExpired() {
     if (!job) continue;
     let options = {};
     try { options = JSON.parse(job.options_json || "{}"); } catch { /* use delete-by-default */ }
-    if (options.retention === "keep") continue;
+    // Video URL results are intentionally retained until the user downloads
+    // them from the active result card or explicitly deletes them in History.
+    if (job.tool === "video-url-to-mp4" || options.retention === "keep") continue;
     await cleanupJob(row.id);
   }
 }
@@ -1386,9 +1388,16 @@ async function handle(request, response) {
     }
     if (!action && request.method === "GET") return json(response, 200, localJob(job, auth.token), request, origin);
     if (action === "download" && (request.method === "GET" || request.method === "HEAD")) {
-      return streamResult(request, response, job, url.searchParams.get("preview") === "1", () => {
-        const options = JSON.parse(job.options_json || "{}");
-        if (options.retention !== "keep" && url.searchParams.get("preview") !== "1") cleanupJob(id).catch(() => undefined);
+      const preview = url.searchParams.get("preview") === "1";
+      return streamResult(request, response, job, preview, () => {
+        let options = {};
+        try { options = JSON.parse(job.options_json || "{}"); } catch { /* use the safe default */ }
+        const deleteAfterCurrentDownload = job.tool === "video-url-to-mp4"
+          ? options.deleteAfterCurrentDownload === true && !historyOnlySession
+          : options.retention !== "keep";
+        // A HEAD request, preview, or History download must never remove the
+        // saved result. The callback runs after the actual response finishes.
+        if (request.method === "GET" && deleteAfterCurrentDownload && !preview) cleanupJob(id).catch(() => undefined);
       }, url.searchParams.get("filename") || "", origin);
     }
     if (action === "preview" && request.method === "GET") {

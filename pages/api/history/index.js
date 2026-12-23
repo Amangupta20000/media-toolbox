@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "../../../lib/config.js";
 import { getJobForPublic, listCompletedJobs } from "../../../lib/db.js";
-import { validSession } from "../admin/session.js";
 
 const HISTORY_TOOLS = new Set(["image-converter", "svg-to-png", "video-repair", "video-compressor", "audio-extractor", "video-url-to-mp4", "pdf-to-images", "pdf-editor", "pdf-text-editor", "pdf-compressor", "sign-images-pdfs"]);
 
@@ -21,7 +20,7 @@ export default function handler(request, response) {
   if (request.method !== "GET") return response.status(405).json({ error: "Method not allowed" });
   const tool = String(request.query.tool || "").trim();
   if (!HISTORY_TOOLS.has(tool)) return response.status(400).json({ error: "Choose a supported tool for history." });
-  if (tool === "video-url-to-mp4" && !validSession(request)) return response.status(404).json({ error: "History is not available" });
+  if (tool === "video-url-to-mp4") return response.status(404).json({ error: "History is available through the Local Agent only." });
 
   try {
     const items = listCompletedJobs(tool)

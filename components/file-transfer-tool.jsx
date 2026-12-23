@@ -43,6 +43,7 @@ import {
   waitForOfferChannels,
 } from "../lib/file-transfer-webrtc.js";
 import { createReceiverWriter, downloadTransferResult, revokeTransferResult } from "../lib/file-transfer-storage.js";
+import { consumeFileTransferPrefill } from "../lib/file-transfer-prefill.js";
 
 const EMPTY_PROGRESS = { bytes: 0, total: 0, speed: 0, eta: 0 };
 
@@ -72,6 +73,50 @@ function formatPairingCountdown(seconds) {
 
 function modeLabel(mode) {
   return mode === "wifi" ? "Same Wi‑Fi" : "Internet P2P";
+}
+
+function isAllowedPrefillUrl(value) {
+  try {
+    const parsed = new URL(value, window.location.origin);
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+    return parsed.protocol === window.location.protocol && parsed.origin === window.location.origin
+      || ["http:", "https:"].includes(parsed.protocol) && loopback;
+  } catch {
+    return false;
+  }
+}
+
+function createRangeBackedFile({ downloadUrl, filename, mime, size }) {
+  const total = Number(size);
+  const name = String(filename || "received-file");
+  const type = String(mime || "application/octet-stream");
+  if (!isAllowedPrefillUrl(downloadUrl) || !Number.isSafeInteger(total) || total < 0) throw new Error("The saved result could not be prepared for File Transfer.");
+  return {
+    name,
+    type,
+    size: total,
+    lastModified: 0,
+    fromHistory: true,
+    slice(start = 0, end = total) {
+      const rangeStart = Math.max(0, Math.min(total, Number(start) || 0));
+      const rangeEnd = Math.max(rangeStart, Math.min(total, Number(end) || 0));
+      return {
+        async arrayBuffer() {
+          if (rangeEnd <= rangeStart) return new ArrayBuffer(0);
+          const response = await fetch(downloadUrl, {
+            cache: "no-store",
+            credentials: "omit",
+            headers: { Range: `bytes=${rangeStart}-${rangeEnd - 1}` },
+          });
+          if (!response.ok) throw new Error(`The saved result could not be read (HTTP ${response.status}).`);
+          if (response.status !== 206) throw new Error("The Local Agent did not provide the saved result in chunks.");
+          const buffer = await response.arrayBuffer();
+          if (buffer.byteLength !== rangeEnd - rangeStart) throw new Error("The saved result returned an incomplete chunk.");
+          return buffer;
+        },
+      };
+    },
+  };
 }
 
 function transferStage(status) {
@@ -136,6 +181,7 @@ export function FileTransferTool() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [lastEvent, setLastEvent] = useState("");
+  const [prefillBusy, setPrefillBusy] = useState(false);
   const [pairingSecondsRemaining, setPairingSecondsRemaining] = useState(0);
   const peerRef = useRef(null);
   const channelsRef = useRef(null);
@@ -182,6 +228,30 @@ export function FileTransferTool() {
       setStatus("receiving-code");
     }
     return undefined;
+  }, []);
+
+  useEffect(() => {
+    const prefill = consumeFileTransferPrefill();
+    if (!prefill?.downloadUrl) return undefined;
+    let active = true;
+    setPrefillBusy(true);
+    const loadPrefill = async () => {
+      try {
+        const file = createRangeBackedFile(prefill);
+        if (file.size > 0) await file.slice(0, 1).arrayBuffer();
+        if (!active) return;
+        setSource(file);
+        setLastEvent("Selected from History. The Local Agent result will be read in chunks during transfer.");
+        setError("");
+        pushAnalyticsEvent("file_transfer_input_selected", { tool: "file-transfer", mode, role: "sender", source: "history" });
+      } catch (prefillError) {
+        if (active) setError(errorMessage(prefillError, "The saved result could not be selected for File Transfer."));
+      } finally {
+        if (active) setPrefillBusy(false);
+      }
+    };
+    loadPrefill();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -584,7 +654,7 @@ export function FileTransferTool() {
 
   const downloadResult = () => downloadTransferResult(result);
 
-  const readyToCreateOffer = Boolean(source) && status === "idle";
+  const readyToCreateOffer = Boolean(source) && !prefillBusy && status === "idle";
   const receiverReady = Boolean(incomingOffer && status === "receiving-offer");
   const statusCopy = {
     idle: "Choose a file to begin.",
@@ -606,7 +676,7 @@ export function FileTransferTool() {
       <section className="file-transfer-privacy-note"><ShieldCheck size={18} /><div><strong>Direct connection privacy</strong><span>The file is sent directly between the two devices. Your browsers may see each other’s network address, and Internet mode uses public STUN only to discover that address. The file does not pass through STUN.</span></div></section>
 
       {role === "sender" && status === "idle" && <div className="file-transfer-workspace">
-        <section className="tool-card file-transfer-card"><div className="card-heading"><div><span className="card-index">01</span><h2>Choose a file</h2></div><span className="required-label">Required</span></div><label className="file-transfer-picker"><FileDown size={25} /><strong>{source ? source.name : "Select any file"}</strong><span>{source ? formatBytes(source.size) + " · ready to pair" : "Your file stays on this device"}</span><input type="file" onChange={chooseFile} /></label>{source && <button className="file-transfer-clear" type="button" onClick={() => setSource(null)}><X size={14} /> Remove file</button>}<div className="file-transfer-mode-heading"><h3>How are the devices connected?</h3><span>Choose before generating the code</span></div><div className="file-transfer-mode-grid"><button type="button" className={mode === "internet" ? "selected" : ""} onClick={() => setMode("internet")}><Wifi size={19} /><strong>Internet P2P</strong><small>For devices on different networks. Direct-only; some restrictive networks may block it.</small></button><button type="button" className={mode === "wifi" ? "selected" : ""} onClick={() => setMode("wifi")}><Smartphone size={19} /><strong>Same Wi‑Fi</strong><small>For nearby devices on one trusted Wi‑Fi network. Pairing metadata is temporary; the file remains direct.</small></button></div><div className="info-note"><ShieldCheck size={16} /><span>The small QR contains only a short-lived pairing code, never the file contents. It expires after ten minutes.</span></div></section>
+        <section className="tool-card file-transfer-card"><div className="card-heading"><div><span className="card-index">01</span><h2>Choose a file</h2></div><span className="required-label">Required</span></div><label className="file-transfer-picker"><FileDown size={25} /><strong>{prefillBusy ? "Loading saved result…" : source ? source.name : "Select any file"}</strong><span>{source ? formatBytes(source.size) + (source.fromHistory ? " · selected from History" : " · ready to pair") : prefillBusy ? "Checking the saved result on this device" : "Your file stays on this device"}</span><input type="file" onChange={chooseFile} /></label>{source && <button className="file-transfer-clear" type="button" onClick={() => setSource(null)}><X size={14} /> Remove file</button>}{source?.fromHistory && <div className="info-note"><ShieldCheck size={16} /><span>This saved result stays on the Local Agent and will be read in chunks as it is sent.</span></div>}<div className="file-transfer-mode-heading"><h3>How are the devices connected?</h3><span>Choose before generating the code</span></div><div className="file-transfer-mode-grid"><button type="button" className={mode === "internet" ? "selected" : ""} onClick={() => setMode("internet")}><Wifi size={19} /><strong>Internet P2P</strong><small>For devices on different networks. Direct-only; some restrictive networks may block it.</small></button><button type="button" className={mode === "wifi" ? "selected" : ""} onClick={() => setMode("wifi")}><Smartphone size={19} /><strong>Same Wi‑Fi</strong><small>For nearby devices on one trusted Wi‑Fi network. Pairing metadata is temporary; the file remains direct.</small></button></div><div className="info-note"><ShieldCheck size={16} /><span>The small QR contains only a short-lived pairing code, never the file contents. It expires after ten minutes.</span></div></section>
         <section className="tool-card file-transfer-start-card"><div className="file-transfer-start-icon"><Link2 size={24} /></div><h2>Ready to pair</h2><p>Generate a small one-time QR and six-digit code. The recipient approves the file, then both browsers connect directly.</p><button className="primary-button" type="button" onClick={createOffer} disabled={!readyToCreateOffer}><Link2 size={18} /> Generate pairing code</button><button className="secondary-button" type="button" onClick={() => { setRole("receiver"); setStatus("receiving-code"); }}><Smartphone size={17} /> I’m receiving a file</button></section>
       </div>}
 

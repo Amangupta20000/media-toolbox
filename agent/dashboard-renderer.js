@@ -304,15 +304,15 @@
     if (state.tag && document.activeElement !== tagInput) tagInput.value = state.tag;
     const status = state.status || "idle";
     const running = Boolean(state.running || status === "running");
-    const statusText = status === "failed" || status === "cancelled" ? (state.error || "The macOS build did not complete.") : status === "completed" ? `Created ${state.artifacts?.length || 0} installer file(s).` : status === "running" ? "The local packaging process is running. Output is shown below." : state.platform === "darwin" ? "Choose the source folder, enter the tag, and start the build." : "This release builder runs only on macOS.";
+    const statusText = status === "failed" || status === "cancelled" ? (state.error || "The macOS build did not complete.") : status === "completed" ? `Created ${state.artifacts?.length || 0} installer file(s).` : status === "running" ? "The local packaging process is running. Output is shown below." : state.platform === "darwin" ? "The project folder is selected automatically. Enter the tag and start the build." : "This release builder runs only on macOS.";
     statusPanel.className = `release-builder-status ${status}`.trim();
     statusPanel.innerHTML = `<span class="badge ${status === "running" ? "status-running" : status === "failed" || status === "cancelled" ? "error" : status === "completed" ? "admin" : ""}">${releaseBuilderStatusLabel(status)}</span><span>${escapeHtml(statusText)}</span>`;
     log.textContent = state.log || "Build output will appear here.";
     log.scrollTop = log.scrollHeight;
     const fileList = Array.isArray(state.artifacts) ? state.artifacts : [];
     artifacts.innerHTML = fileList.length ? fileList.map((filename) => `<code>${escapeHtml(filename)}</code>`).join("") : '<span class="empty">No installer files created yet.</span>';
-    start.disabled = running || state.platform !== "darwin" || !String(state.projectDirectory || "").trim();
-    start.title = state.platform !== "darwin" ? "The macOS release builder is available only on macOS." : !state.projectDirectory ? "Choose the MediaToolbox source project first." : "Build the production macOS installer locally.";
+    start.disabled = running || state.platform !== "darwin";
+    start.title = state.platform !== "darwin" ? "The macOS release builder is available only on macOS." : "Build the production macOS installer locally.";
     cancel.disabled = !running;
     openOutput.disabled = !state.outputDirectory;
   }

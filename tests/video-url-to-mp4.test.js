@@ -126,7 +126,7 @@ test("video Admin grants are tool-scoped and short-lived", () => {
   assert.equal(verifyAdminVideoUrlGrant("invalid"), null);
 });
 
-test("server video URL job creation returns 404 without a website Admin session", async () => {
+test("legacy server video URL job creation route is disabled", async () => {
   const response = {
     statusCode: 200,
     headers: {},
@@ -149,6 +149,8 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   const processingClient = await fs.readFile(new URL("../components/processing-client.js", import.meta.url), "utf8");
   const electronMain = await fs.readFile(new URL("../agent/electron-main.cjs", import.meta.url), "utf8");
   const probeSource = await fs.readFile(new URL("../lib/video-url-probe.js", import.meta.url), "utf8");
+  const agentServer = await fs.readFile(new URL("../agent/server.js", import.meta.url), "utf8");
+  const jobIntake = await fs.readFile(new URL("../lib/job-intake.js", import.meta.url), "utf8");
   const dashboard = await fs.readFile(new URL("../agent/dashboard.html", import.meta.url), "utf8");
   const dashboardRenderer = await fs.readFile(new URL("../agent/dashboard-renderer.js", import.meta.url), "utf8");
   const robots = await fs.readFile(new URL("../pages/robots.txt.js", import.meta.url), "utf8");
@@ -156,8 +158,13 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.equal(metadataForPathname("/admin/video-url-to-mp4").noFollow, true);
   assert.equal(PUBLIC_ROUTES.some((item) => item.path === "/admin/video-url-to-mp4"), false);
   assert.match(route, /X-Robots-Tag/);
-  assert.match(probeRoute, /probeVideoUrl/);
-  assert.match(probeRoute, /if \(!validSession\(request\)\) return response\.status\(404\)/);
+  assert.doesNotMatch(probeRoute, /probeVideoUrl/);
+  assert.match(probeRoute, /return response\.status\(404\)/);
+  assert.doesNotMatch(tool, /createAdminVideoUrlJob|probeAdminVideoUrl|data-processing-mode-option="server"/);
+  assert.match(tool, /<ToolHistory tool=\{TOOL_ID\} includeServer=\{false\}/);
+  assert.match(jobIntake, /deleteAfterCurrentDownload: true/);
+  assert.match(agentServer, /job\.tool === "video-url-to-mp4" \|\| options\.retention === "keep"/);
+  assert.match(agentServer, /options\.deleteAfterCurrentDownload === true && !historyOnlySession/);
   assert.match(route, /if \(!websiteAdmin && !localAgentAdmin\) res\.statusCode = 404/);
   assert.match(tool, /function VideoJobLog\(\{ logs = \[\] \}\)/);
   assert.match(tool, /<VideoJobLog logs=\{job\.logs \|\| \[\]\} \/>/);

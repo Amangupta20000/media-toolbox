@@ -42,15 +42,15 @@ jobs:
             all)
               include_mac=true
               if [[ "$GITHUB_REF" == refs/tags/agent-v* ]]; then
-                echo "Waiting up to 20 minutes for the local Release Builder to upload a macOS DMG."
-                for attempt in $(seq 1 60); do
+                echo "Waiting up to 15 minutes for the local Release Builder to upload a macOS DMG."
+                for attempt in $(seq 1 45); do
                   mac_assets="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
                   if printf '%s\n' "$mac_assets" | grep -Eiq '\.dmg$'; then
                     include_mac=false
                     echo "A local macOS DMG is present; Windows and Linux will be built by GitHub."
                     break
                   fi
-                  if [[ "$attempt" -lt 60 ]]; then sleep 20; fi
+                  if [[ "$attempt" -lt 45 ]]; then sleep 20; fi
                 done
               fi
               if [[ "$include_mac" == true ]]; then
@@ -120,6 +120,25 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: .agent-dependency-cache.json
+      - name: Restore latest local macOS build cache
+        if: matrix.platform == 'mac' && startsWith(github.ref, 'refs/tags/agent-v')
+        id: local-macos-cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mac_arch="$(node -p 'process.arch')"
+          cache_asset="macos-build-cache-darwin-${mac_arch}.tar.gz"
+          mkdir -p .agent-build/local-cache
+          if gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "$cache_asset" --dir .agent-build/local-cache --clobber; then
+            node scripts/macos-build-cache.mjs --restore ".agent-build/local-cache/$cache_asset" "$GITHUB_WORKSPACE/.agent-build"
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            echo "Restored compatible local macOS build cache: $cache_asset"
+          else
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+            echo "No compatible local macOS build cache is available; building the cache from scratch."
+          fi
       - name: Cache Electron packaging downloads
         uses: actions/cache@v4
         with:
@@ -143,13 +162,13 @@ jobs:
           restore-keys: |
             untrunc-${{ matrix.platform }}-${{ runner.arch }}-
       - name: Install macOS Untrunc build dependency
-        if: matrix.platform == 'mac' && steps.untrunc-cache.outputs.cache-hit != 'true'
+        if: matrix.platform == 'mac' && steps.untrunc-cache.outputs.cache-hit != 'true' && steps.local-macos-cache.outputs.hit != 'true'
         run: brew install yasm
       - name: Install Linux Untrunc build dependencies
         if: matrix.platform == 'linux' && steps.untrunc-cache.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ca-certificates g++ git make wget xz-utils yasm
       - name: Prepare bundled Untrunc on macOS or Linux
-        if: matrix.platform != 'win'
+        if: matrix.platform != 'win' && (matrix.platform != 'mac' || steps.local-macos-cache.outputs.hit != 'true')
         shell: bash
         run: bash scripts/prepare-untrunc.sh
       - name: Prepare bundled Untrunc on Windows
@@ -218,6 +237,7 @@ jobs:
           test -s .agent-build/agent/license-server-url.txt
           grep -Eq '^https://[^[:space:]]+$' .agent-build/agent/license-server-url.txt
       - name: Cache rebuilt agent-only dependencies
+        if: matrix.platform != 'mac' || steps.local-macos-cache.outputs.hit != 'true'
         id: agent-deps-cache
         uses: actions/cache@v4
         with:
@@ -226,11 +246,11 @@ jobs:
           restore-keys: |
             agent-deps-${{ runner.os }}-${{ runner.arch }}-node22-electron37.10.3-abi136-
       - name: Install agent-only packaging dependencies
-        if: steps.agent-deps-cache.outputs.cache-hit != 'true'
+        if: (matrix.platform != 'mac' || steps.local-macos-cache.outputs.hit != 'true') && steps.agent-deps-cache.outputs.cache-hit != 'true'
         working-directory: .agent-build
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Rebuild native agent dependencies
-        if: steps.agent-deps-cache.outputs.cache-hit != 'true'
+        if: (matrix.platform != 'mac' || steps.local-macos-cache.outputs.hit != 'true') && steps.agent-deps-cache.outputs.cache-hit != 'true'
         working-directory: .agent-build
         run: npx --no-install electron-rebuild --version 37.10.3 --parallel
       - name: Package macOS installer
@@ -267,6 +287,10 @@ jobs:
           npx --no-install asar list "$app_asar" | grep -Fx '/agent/auth.js'
           npx --no-install asar list "$app_asar" | grep -Fx '/agent/token.js'
           npx --no-install asar list "$app_asar" | grep -Fx '/agent/free-access.js'
+      - name: Create updated local Mac build cache asset
+        if: matrix.platform == 'mac'
+        working-directory: .agent-build
+        run: node ../scripts/macos-build-cache.mjs --create release
       - name: Package Linux installer target
         if: matrix.platform == 'linux'
         working-directory: .agent-build
@@ -325,6 +349,7 @@ jobs:
             -name '*.deb' -o \
             -name 'latest*.yml' -o \
             -name '*.blockmap' -o \
+            -name 'macos-build-cache-*.tar.gz' -o \
             -name 'agent-runtime-manifest-*.json' \
           \) -exec cp {} upload/ \;
           test -n "$(find upload -maxdepth 1 -type f -print -quit)"

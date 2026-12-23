@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createCacheBundle } from "./macos-build-cache.mjs";
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repository = "Amangupta20000/media-toolbox";
@@ -11,9 +12,11 @@ function usage() {
   console.log(`Usage: npm run agent:package:macos
 
 This command must be run after pushing the matching agent-v<version> tag.
-It creates the production macOS DMG and ZIP in .agent-build/release without
-publishing a GitHub release. Pass --upload to add the Mac assets to the
-matching draft GitHub release.`);
+It performs the macOS preparation previously done by the CI cache workflow
+(Untrunc, staged dependencies, npm ci, and the Electron native rebuild), then
+creates the production macOS DMG, ZIP, and reusable Mac build cache in
+.agent-build/release without publishing a GitHub release. Pass --upload to add
+the Mac assets and cache to the matching draft GitHub release.`);
 }
 
 function argumentValue(name) {
@@ -99,7 +102,8 @@ async function uploadMacAssets(tag, releaseDirectory) {
   const uploadNames = (await fs.readdir(releaseDirectory)).filter((filename) =>
     /\.(dmg|zip|blockmap)$/i.test(filename)
     || /^latest-mac\.yml$/i.test(filename)
-    || /^agent-runtime-manifest-darwin-arm64\.json$/i.test(filename));
+    || /^agent-runtime-manifest-darwin-arm64\.json$/i.test(filename)
+    || /^macos-build-cache-darwin-(arm64|x64)\.tar\.gz$/i.test(filename));
   if (!uploadNames.some((filename) => /\.dmg$/i.test(filename))) throw new Error("No macOS DMG was created, so the GitHub release was not updated.");
   await run("gh", ["release", "upload", tag, ...uploadNames.map((filename) => path.join(releaseDirectory, filename)), "--repo", repository, "--clobber"]);
   console.log(`Uploaded ${uploadNames.length} macOS release asset(s) to the draft GitHub release ${tag}.`);
@@ -139,6 +143,7 @@ if (!String(environment.AGENT_LICENSE_SERVER_URL || "").trim()) {
 }
 
 console.log(`Packaging NativeMedia Agent ${version} for macOS from ${tag}.`);
+console.log("Priming local macOS packaging inputs: Untrunc, staged dependencies, npm ci, and the Electron native rebuild.");
 await run("bash", ["scripts/prepare-untrunc.sh"], { env: environment });
 await run(process.execPath, ["scripts/stage-agent-license-public-key.mjs"], { env: environment });
 await run(process.execPath, ["scripts/stage-agent-license-server-url.mjs"], { env: environment });
@@ -155,7 +160,9 @@ await run(process.execPath, ["scripts/package-agent.mjs", "--mode", "prod", ...m
 const releaseDirectory = path.join(projectDirectory, ".agent-build", "release");
 const releaseFiles = (await fs.readdir(releaseDirectory)).filter((filename) => /\.(dmg|zip)$/i.test(filename)).sort();
 if (!releaseFiles.length) throw new Error(`Packaging finished but no DMG or ZIP was found in ${releaseDirectory}.`);
+const cache = await createCacheBundle({ rootDirectory: projectDirectory, outputDirectory: releaseDirectory });
 
 console.log("\nCreated macOS installer files:");
 for (const filename of releaseFiles) console.log(`- ${path.join(releaseDirectory, filename)}`);
+console.log(`Created Mac build cache ${cache.assetName} (${Math.round(cache.size / 1024 / 1024)} MB).`);
 if (shouldUpload) await uploadMacAssets(tag, releaseDirectory);

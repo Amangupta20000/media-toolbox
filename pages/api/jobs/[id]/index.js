@@ -3,7 +3,6 @@ import path from "node:path";
 import { paths } from "../../../../lib/config.js";
 import { appendJobLog, deleteJob, getJob, getJobForPublic, updateJob } from "../../../../lib/db.js";
 import { isValidJobId } from "../../../../lib/job-id.js";
-import { validSession } from "../../admin/session.js";
 
 export default async function handler(request, response) {
   const id = String(request.query.id || "");
@@ -13,7 +12,7 @@ export default async function handler(request, response) {
   if (job.tool === "video-url-to-mp4") {
     response.setHeader("X-Robots-Tag", "noindex, nofollow");
     response.setHeader("Cache-Control", "private, no-store");
-    if (!validSession(request)) return response.status(404).json({ error: "Job not found" });
+    return response.status(404).json({ error: "Job not found" });
   }
   if (request.method === "PATCH") {
     if (job.tool !== "video-url-to-mp4") return response.status(400).json({ error: "Pause and continue is only available for video URL downloads." });

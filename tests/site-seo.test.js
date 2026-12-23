@@ -203,7 +203,7 @@ test("public site surfaces have legal links and SEO metadata", async () => {
   assert.match(processingMode, /Some features may be unavailable or less reliable/);
   assert.match(processingMode, /Checking browser support/);
   assert.match(history, /ToolHistory\(\{ tool, includeServer = false/);
-  assert.match(adminVideoTool, /ToolHistory tool=\{TOOL_ID\} includeServer=\{websiteAdmin\}/);
+  assert.match(adminVideoTool, /ToolHistory tool=\{TOOL_ID\} includeServer=\{false\}/);
   assert.match(toolSeo, /Frequently asked questions/);
   assert.match(toolSeo, /export function ToolFaqContent/);
   assert.match(toolSeo, /<details className="tool-seo-faq-item"/);

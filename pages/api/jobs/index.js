@@ -29,15 +29,15 @@ export default async function handler(request, response) {
   await fsPromises.mkdir(jobDir, { recursive: true });
   try {
     const { fields, files } = await parseMultipart(request, jobDir);
-    const remoteUrlTool = ["audio-extractor", "video-url-to-mp4"].includes(fields.tool);
-    const remoteMediaRequested = remoteUrlTool && String(fields.sourceUrl || "").trim();
     if (fields.tool === "video-url-to-mp4") {
       response.setHeader("X-Robots-Tag", "noindex, nofollow");
       response.setHeader("Cache-Control", "private, no-store");
+      await fsPromises.rm(jobDir, { recursive: true, force: true });
+      return response.status(404).json({ error: "Video URL conversion is available through the Local Agent only." });
     }
-    const allowRemoteMediaUrl = !remoteMediaRequested || (fields.tool === "video-url-to-mp4"
-      ? validSession(request)
-      : validSession(request) || await isValidLicenseAdminToken(adminTokenFromRequest(request)));
+    const remoteUrlTool = fields.tool === "audio-extractor";
+    const remoteMediaRequested = remoteUrlTool && String(fields.sourceUrl || "").trim();
+    const allowRemoteMediaUrl = !remoteMediaRequested || validSession(request) || await isValidLicenseAdminToken(adminTokenFromRequest(request));
     if (remoteMediaRequested && !allowRemoteMediaUrl) {
       const error = new Error("Server-side media URL processing requires a website Admin session. Use Local agent mode for Local Agent Admin access.");
       error.statusCode = 403;

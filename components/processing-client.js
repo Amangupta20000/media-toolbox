@@ -518,20 +518,6 @@ export async function requestVideoUrlAdminGrant() {
   return body.grant;
 }
 
-export async function probeAdminVideoUrl(sourceUrl) {
-  const response = await fetch("/api/admin/video-url-probe", {
-    method: "POST",
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sourceUrl }),
-  });
-  let body = {};
-  try { body = await response.json(); } catch { /* use the status-based fallback */ }
-  if (!response.ok) throw new Error(body.error || "The video formats could not be checked.");
-  return body;
-}
-
 export async function probeLocalVideoUrl(sourceUrl, { websiteAdmin = false, timeoutMs = 150000 } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (websiteAdmin) headers["X-Media-Toolbox-Admin-Grant"] = await requestVideoUrlAdminGrant();
@@ -546,20 +532,6 @@ export async function probeLocalCapturedVideo(sessionId, mediaId, { websiteAdmin
   const headers = { "Content-Type": "application/json" };
   if (websiteAdmin) headers["X-Media-Toolbox-Admin-Grant"] = await requestVideoUrlAdminGrant();
   return requestLocalAgentJson(`/video-capture/sessions/${encodeURIComponent(sessionId)}/probe`, { method: "POST", headers, body: JSON.stringify({ mediaId }) }, 150000);
-}
-
-export async function createAdminVideoUrlJob({ sourceUrl, filename, videoHeight = "", videoAxis = "", audioLanguage = "" }) {
-  const response = await fetch("/api/admin/video-url-jobs", {
-    method: "POST",
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sourceUrl, filename, videoHeight, videoAxis, audioLanguage }),
-  });
-  let body = {};
-  try { body = await response.json(); } catch { /* use the status-based fallback */ }
-  if (!response.ok || !body.jobId) throw new Error(body.error || "The Admin video URL job could not be created.");
-  return body;
 }
 
 export async function requestVideoCaptureJson(path, options = {}, { websiteAdmin = false } = {}) {

@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import { getJob } from "../../../../lib/db.js";
 import { isValidJobId } from "../../../../lib/job-id.js";
-import { validSession } from "../../admin/session.js";
 
 export const config = { api: { responseLimit: false } };
 
@@ -59,7 +58,7 @@ export default function handler(request, response) {
   if (job?.tool === "video-url-to-mp4") {
     response.setHeader("X-Robots-Tag", "noindex, nofollow");
     response.setHeader("Cache-Control", "private, no-store");
-    if (!validSession(request)) return response.status(404).json({ error: "Result is not available" });
+    return response.status(404).json({ error: "Result is not available" });
   }
   if (!job || job.status !== "completed" || !job.result_json) {
     response.status(404).json({ error: "Result is not available" });

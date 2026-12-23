@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Archive, Download, Eye, FileImage, FileMusic, FileText, FileVideo, Film, FolderOpen, Image as ImageIcon, Pencil, RefreshCw, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, Archive, Download, Eye, FileImage, FileMusic, FileText, FileVideo, Film, FolderOpen, Image as ImageIcon, Pencil, RefreshCw, Send, Star, Trash2, X } from "lucide-react";
 import { formatBytes } from "./file-dropzone.jsx";
 import { DismissibleMessage } from "./dismissible-message.jsx";
 import { historyReopenMode, rememberHistoryEdit } from "./history-edit.js";
 import { historyPinKey, historyPinTokens, isHistoryItemPinned } from "./history-pins.js";
 import { deleteLocalHistory, deleteServerHistory, getLocalHistory, getServerHistory, openLocalResultsFolder } from "./processing-client.js";
 import { AdsterraResponsiveBanner } from "./adsterra-responsive-banner.jsx";
+import { writeFileTransferPrefill } from "../lib/file-transfer-prefill.js";
 
 const toolNames = {
   "image-converter": "Image conversion",
@@ -298,6 +299,15 @@ export function ToolHistory({ tool, includeServer = false, adsEnabled = true }) 
     window.location.assign(tool === "pdf-editor" ? "/pdf-editor" : tool === "pdf-text-editor" ? "/pdf-text-editor" : tool === "pdf-compressor" ? "/pdf-compressor" : tool === "sign-images-pdfs" ? "/sign-pdf-online" : tool === "video-repair" ? "/video-repair" : tool === "svg-to-png" ? "/svg-to-png" : "/image-converter");
   };
 
+  const sendItemWithFileTransfer = (item) => {
+    const result = item?.result || {};
+    if (!result.downloadUrl || !writeFileTransferPrefill({ downloadUrl: result.downloadUrl, filename: result.filename, mime: result.mime, size: result.bytes })) {
+      setMessage("This saved result could not be opened in File Transfer.");
+      return;
+    }
+    window.location.assign("/file-transfer");
+  };
+
   return <>
     {adsEnabled && <AdsterraResponsiveBanner />}
     <section className={`history-panel${isPdfTool ? " pdf-history-panel" : ""}`} data-design={isPdfTool ? "design-2" : undefined} data-history-state={historyState} aria-labelledby={`${tool}-history-title`}>
@@ -323,7 +333,7 @@ export function ToolHistory({ tool, includeServer = false, adsEnabled = true }) 
     })}</div>}
     {!loading && <p className="history-note">Delete removes the selected result from its current storage. If the file is missing or the Local agent is unavailable, the history listing stays.</p>}
     {message && <DismissibleMessage className="error-banner" resetKey={message}><AlertTriangle size={17} /><span>{message}</span></DismissibleMessage>}
-    {previewItem && <HistoryPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} onDelete={() => removeItem(previewItem)} onEdit={() => editItem(previewItem)} deleting={deletingId === previewItem.id} />}
+    {previewItem && <HistoryPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} onDelete={() => removeItem(previewItem)} onEdit={() => editItem(previewItem)} onTransfer={() => sendItemWithFileTransfer(previewItem)} deleting={deletingId === previewItem.id} />}
     </section>
   </>;
 }
@@ -352,7 +362,7 @@ function pdfViewerUrl(source) {
   return `${normalized}${separator}toolbar=1&navpanes=0&view=FitH`;
 }
 
-function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
+function HistoryPreviewModal({ item, onClose, onDelete, onEdit, onTransfer, deleting }) {
   const result = item.result || {};
   const previewUrl = previewUrlFor(result);
   const [previewError, setPreviewError] = useState(false);
@@ -443,7 +453,7 @@ function HistoryPreviewModal({ item, onClose, onDelete, onEdit, deleting }) {
         {tool === "pdf-to-images" && <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-archive-preview`}><FileImage size={18} /><span>This result is a ZIP archive containing {result.pageCount || "the"} numbered page images. Download it to view the images.</span></DismissibleMessage>}
         {previewUrl && isPdfResult && (pdfPreviewError ? <DismissibleMessage className="preview-unavailable" resetKey={`${result.filename}-pdf-preview`}><AlertTriangle size={18} /><span>{pdfPreviewError} Download the PDF to view it.</span></DismissibleMessage> : pdfIframeSrc ? <iframe className="history-preview-pdf" src={pdfIframeSrc} title={`Preview of ${result.filename || "saved PDF"}`} loading="eager" referrerPolicy="no-referrer" /> : <p className="preview-loading">Loading PDF preview…</p>)}
       </div>
-      <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images", "video-url-to-mp4"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
+      <div className="history-preview-actions"><button className="secondary-button history-modal-delete" type="button" onClick={handleDelete} disabled={deleting}><Trash2 size={16} /> {deleting ? "Deleting…" : "Delete file"}</button><a className="primary-button" href={result.downloadUrl} download={result.filename}><Download size={17} /> Download</a>{["audio-extractor", "video-url-to-mp4"].includes(tool) && <button className="secondary-button" type="button" onClick={onTransfer}><Send size={16} /> Send with File Transfer</button>}{!["pdf-compressor", "video-compressor", "audio-extractor", "pdf-to-images", "video-url-to-mp4"].includes(tool) && <button className="secondary-button" type="button" onClick={onEdit}><Pencil size={16} /> Edit file</button>}</div>
       </div>
     </div>
   </div>, portalRoot);

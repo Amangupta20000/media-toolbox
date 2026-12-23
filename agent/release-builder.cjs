@@ -1,10 +1,38 @@
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
+const os = require("node:os");
 const path = require("node:path");
 const { execFileSync, spawn } = require("node:child_process");
 
 const MAX_LOG_LENGTH = 240_000;
 const TAG_PATTERN = /^agent-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+function isProjectDirectory(projectDirectory) {
+  const value = String(projectDirectory || "").trim();
+  if (!value) return false;
+  try {
+    fs.accessSync(path.join(value, "scripts", "package-agent-macos.mjs"), fs.constants.R_OK);
+    fs.accessSync(path.join(value, "agent", "package.json"), fs.constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function defaultProjectDirectories() {
+  const homeDirectory = os.homedir();
+  return [
+    process.env.MEDIA_TOOLBOX_PROJECT_DIR,
+    path.resolve(__dirname, ".."),
+    path.join(homeDirectory, "Desktop", "MediaToolbox"),
+    path.join(homeDirectory, "MediaToolbox"),
+  ].filter(Boolean);
+}
+
+function discoverProjectDirectory(configuredDirectory = "") {
+  return [configuredDirectory, ...defaultProjectDirectories()]
+    .find((candidate) => isProjectDirectory(candidate)) || "";
+}
 
 function executable(command) {
   const candidates = process.platform === "darwin"
@@ -50,7 +78,7 @@ class ReleaseBuilder {
       status: "idle",
       platform,
       tag: "",
-      projectDirectory: String(configuration.projectDirectory || ""),
+      projectDirectory: discoverProjectDirectory(configuration.projectDirectory),
       outputDirectory: "",
       artifacts: [],
       exitCode: null,
@@ -96,7 +124,7 @@ class ReleaseBuilder {
     const requestedTag = String(tag || "").trim();
     if (!TAG_PATTERN.test(requestedTag)) throw new Error("Enter a tag like agent-v1.7.4.");
     const rawDirectory = String(projectDirectory || this.state.projectDirectory || "").trim();
-    if (!rawDirectory) throw new Error("Choose the MediaToolbox project folder first.");
+    if (!rawDirectory) throw new Error("The MediaToolbox project folder was not found automatically. Choose the source project folder.");
     const selectedDirectory = path.resolve(rawDirectory);
     const scriptPath = path.join(selectedDirectory, "scripts", "package-agent-macos.mjs");
     await fsp.access(scriptPath, fs.constants.R_OK);
