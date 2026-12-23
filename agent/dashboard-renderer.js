@@ -24,6 +24,7 @@
   let automationTabActive = false;
   let releaseBuilderTabActive = false;
   let releaseBuilderState = {};
+  let releaseBuilderTicker = null;
   let automationRunning = false;
   let automationView = "run";
   let automationRunView = "health";
@@ -288,35 +289,102 @@
     return { idle: "Ready", running: "Building", completed: "Completed", cancelled: "Cancelled", failed: "Failed" }[status] || "Ready";
   }
 
+  function releaseBuilderArtifacts(state = {}) {
+    const artifacts = Array.isArray(state.artifacts) ? state.artifacts.map((value) => String(value || "").trim()).filter(Boolean) : [];
+    const log = String(state.log || "");
+    const add = (value) => {
+      const filename = String(value || "").trim().split(/[\\/]/).pop();
+      if (filename && !artifacts.includes(filename)) artifacts.push(filename);
+    };
+    for (const match of log.matchAll(/^\s*-\s*(.+\.(?:dmg|zip))\s*$/gim)) add(match[1]);
+    for (const match of log.matchAll(/Created signed runtime update\s+(.+\.zip)\s*$/gim)) add(match[1]);
+    for (const match of log.matchAll(/Created runtime update manifest\s+(.+\.json)\s*$/gim)) add(match[1]);
+    for (const match of log.matchAll(/Created Mac build cache\s+(macos-build-cache-[^\s]+\.tar\.gz)/gim)) add(match[1]);
+    return artifacts.sort();
+  }
+
+  function releaseBuilderSteps(state = {}) {
+    const configured = Array.isArray(state.steps) ? state.steps : [];
+    if (configured.length) return configured;
+    const log = String(state.log || "");
+    const definitions = [
+      ["license-key", "Embed license public key", /Embedded the license public key/i],
+      ["server-url", "Embed licensing server URL", /Embedded the licensing server URL/i],
+      ["runtime-key", "Embed runtime update public key", /Embedded the runtime update public key/i],
+      ["stage-package", "Stage agent-only packaging directory", /Staged the prod agent-only package/i],
+      ["installer", "Build macOS DMG and ZIP", /Agent package created in|Created macOS installer files:/i],
+      ["runtime-manifest", "Create runtime update manifest", /Created runtime update manifest/i],
+      ["cache", "Build Mac build cache", /Created Mac build cache/i],
+      ["upload", "Upload release assets", /Uploaded \d+ macOS release asset\(s\)/i, /Starting GitHub upload of/i],
+    ];
+    return definitions.map(([id, label, completePattern, runningPattern = null]) => {
+      const complete = completePattern.test(log);
+      const running = !complete && runningPattern?.test(log) && state.running;
+      return { id, label, status: complete ? "complete" : running ? "running" : "pending", startedAt: complete ? 0 : running ? Date.now() : null, finishedAt: complete ? 0 : null, durationMs: 0 };
+    });
+  }
+
+  function releaseStepDuration(step) {
+    const milliseconds = Number(step.durationMs) || (step.status === "running" && step.startedAt ? Math.max(0, Date.now() - Number(step.startedAt)) : 0);
+    return `${Math.floor(milliseconds / 1000)}s`;
+  }
+
+  function renderReleaseBuilderSteps(state = {}) {
+    const target = el("release-builder-steps");
+    if (!target) return;
+    const steps = releaseBuilderSteps(state);
+    target.innerHTML = steps.map((step) => {
+      const status = ["complete", "running", "failed", "skipped"].includes(step.status) ? step.status : "pending";
+      const icon = status === "complete" ? "✓" : status === "failed" ? "×" : status === "skipped" ? "–" : "";
+      const statusLabel = status === "complete" ? "Complete" : status === "running" ? "Working" : status === "failed" ? "Failed" : status === "skipped" ? "Skipped" : "Waiting";
+      return `<div class="release-builder-step ${status}" role="listitem"${status === "running" ? ' aria-current="step"' : ""}><span class="release-builder-step-chevron" aria-hidden="true">›</span><span class="release-builder-step-icon" aria-hidden="true">${icon}</span><strong>${escapeHtml(step.label)}</strong><small>${statusLabel}</small><time>${releaseStepDuration(step)}</time></div>`;
+    }).join("");
+  }
+
   function renderReleaseBuilderState(state = {}) {
     releaseBuilderState = state || {};
     const projectInput = el("release-builder-project");
     const tagInput = el("release-builder-tag");
     const updateTypeInput = el("release-builder-update-type");
     const statusPanel = el("release-builder-status");
+    const steps = el("release-builder-steps");
     const log = el("release-builder-log");
     const artifacts = el("release-builder-artifacts-list");
     const start = el("start-release-builder");
     const cancel = el("cancel-release-builder");
     const openOutput = el("open-release-builder-output");
     const upload = el("release-builder-upload");
-    if (!projectInput || !tagInput || !updateTypeInput || !statusPanel || !log || !artifacts || !start || !cancel || !openOutput || !upload) return;
+    if (!projectInput || !tagInput || !updateTypeInput || !statusPanel || !steps || !log || !artifacts || !start || !cancel || !openOutput || !upload) return;
+    const displayedArtifacts = releaseBuilderArtifacts(state);
+    renderReleaseBuilderSteps(state);
     if (document.activeElement !== projectInput) projectInput.value = state.projectDirectory || "";
     if (state.tag && document.activeElement !== tagInput) tagInput.value = state.tag;
     if (document.activeElement !== updateTypeInput) updateTypeInput.value = state.updateType === "runtime" ? "runtime" : "full";
     const status = state.status || "idle";
     const running = Boolean(state.running || status === "running");
-    const statusText = status === "failed" || status === "cancelled" ? (state.error || "The macOS build did not complete.") : status === "completed" ? `Created ${state.artifacts?.length || 0} installer file(s). Uploading the Mac assets lets the waiting release publish.` : status === "running" ? "The local packaging process is running. Windows and Linux can build on GitHub in parallel. Output is shown below." : state.platform === "darwin" ? "Windows and Linux start on GitHub immediately. Build the Mac installer and upload it to finish the release." : "This release builder runs only on macOS.";
+    const statusText = status === "failed" || status === "cancelled"
+      ? (state.error || "The macOS build did not complete.")
+      : status === "completed"
+        ? `Created ${displayedArtifacts.length} release file(s). Uploading the Mac assets lets the waiting release publish.`
+        : status === "running"
+          ? displayedArtifacts.length
+            ? `Created ${displayedArtifacts.length} release file(s). The build is now uploading the Mac assets; keep this window open until it finishes.`
+            : "The local packaging process is running. Windows and Linux can build on GitHub in parallel. Output is shown below."
+          : state.platform === "darwin" ? "Windows and Linux start on GitHub immediately. Build the Mac installer and upload it to finish the release." : "This release builder runs only on macOS.";
     statusPanel.className = `release-builder-status ${status}`.trim();
     statusPanel.innerHTML = `<span class="badge ${status === "running" ? "status-running" : status === "failed" || status === "cancelled" ? "error" : status === "completed" ? "admin" : ""}">${releaseBuilderStatusLabel(status)}</span><span>${escapeHtml(statusText)}</span>`;
     log.textContent = state.log || "Build output will appear here.";
     log.scrollTop = log.scrollHeight;
-    const fileList = Array.isArray(state.artifacts) ? state.artifacts : [];
-    artifacts.innerHTML = fileList.length ? fileList.map((filename) => `<code>${escapeHtml(filename)}</code>`).join("") : '<span class="empty">No installer files created yet.</span>';
+    artifacts.innerHTML = displayedArtifacts.length ? displayedArtifacts.map((filename) => `<code>${escapeHtml(filename)}</code>`).join("") : '<span class="empty">No installer files created yet.</span>';
     start.disabled = running || state.platform !== "darwin";
     start.title = state.platform !== "darwin" ? "The macOS release builder is available only on macOS." : "Build the production macOS installer locally.";
     cancel.disabled = !running;
     openOutput.disabled = !state.outputDirectory;
+    if (running && !releaseBuilderTicker) releaseBuilderTicker = window.setInterval(() => renderReleaseBuilderState(releaseBuilderState), 1000);
+    if (!running && releaseBuilderTicker) {
+      window.clearInterval(releaseBuilderTicker);
+      releaseBuilderTicker = null;
+    }
   }
 
   async function refreshReleaseBuilderState() {

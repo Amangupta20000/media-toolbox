@@ -130,16 +130,22 @@ function transferStage(status) {
 function QrCanvas({ value, label }) {
   const canvasRef = useRef(null);
   const [renderError, setRenderError] = useState("");
+  const [rendering, setRendering] = useState(true);
   useEffect(() => {
     let active = true;
-    if (!value || !canvasRef.current) return undefined;
+    setRenderError("");
+    setRendering(true);
+    if (!value || !canvasRef.current) return () => { active = false; };
     QRCode.toCanvas(canvasRef.current, value, { width: 286, margin: 2, errorCorrectionLevel: "M", color: { dark: "#102034", light: "#ffffff" } }, (error) => {
-      if (active && error) setRenderError("This QR code could not be rendered. Use Copy code below.");
+      if (!active) return;
+      setRendering(false);
+      if (error) setRenderError("This QR code could not be rendered. Use Copy code below.");
     });
     return () => { active = false; };
   }, [value]);
-  return <div className="file-transfer-qr-wrap" data-transfer-code={value || undefined}>
-    {renderError ? <div className="file-transfer-qr-error"><AlertTriangle size={17} />{renderError}</div> : <canvas ref={canvasRef} aria-label={label} />}
+  return <div className="file-transfer-qr-wrap" data-transfer-code={value || undefined} aria-busy={rendering}>
+    <canvas ref={canvasRef} aria-label={label} className={rendering || renderError ? "file-transfer-qr-canvas-hidden" : ""} />
+    {renderError ? <div className="file-transfer-qr-error"><AlertTriangle size={17} />{renderError}</div> : rendering ? <div className="file-transfer-qr-loading" role="status"><LoaderCircle className="spin" size={28} /><strong>{value ? "Rendering QR code…" : "Preparing QR code…"}</strong><span>This can take a moment.</span></div> : null}
   </div>;
 }
 
@@ -173,8 +179,6 @@ export function FileTransferTool() {
   const [pairingInput, setPairingInput] = useState("");
   const [pairingCode, setPairingCode] = useState("");
   const [signalTransport, setSignalTransport] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
   const [peerConfirmed, setPeerConfirmed] = useState(false);
   const [channelsReady, setChannelsReady] = useState(false);
   const [progress, setProgress] = useState(EMPTY_PROGRESS);
@@ -196,7 +200,6 @@ export function FileTransferTool() {
   const incomingOfferRef = useRef(null);
   const answerPayloadRef = useRef(null);
   const confirmationRef = useRef("");
-  const confirmedRef = useRef(false);
   const peerConfirmedRef = useRef(false);
   const transferStartedRef = useRef(false);
   const pairingExpiredRef = useRef(false);
@@ -214,10 +217,8 @@ export function FileTransferTool() {
     sourceRef.current = source;
     offerPayloadRef.current = offerPayload;
     incomingOfferRef.current = incomingOffer;
-    confirmedRef.current = confirmed;
     peerConfirmedRef.current = peerConfirmed;
-    confirmationRef.current = confirmation;
-  }, [source, offerPayload, incomingOffer, confirmed, peerConfirmed, confirmation]);
+  }, [source, offerPayload, incomingOffer, peerConfirmed]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -279,8 +280,8 @@ export function FileTransferTool() {
       setPairingQrUrl("");
       setPairingCode("");
       setSignalTransport("");
-      setConfirmation("");
-      setConfirmed(false);
+      confirmationRef.current = "";
+      peerConfirmedRef.current = false;
       setPeerConfirmed(false);
       setChannelsReady(false);
       setStatus("idle");
@@ -321,8 +322,8 @@ export function FileTransferTool() {
     setPairingInput("");
     setPairingCode("");
     setSignalTransport("");
-    setConfirmation("");
-    setConfirmed(false);
+    confirmationRef.current = "";
+    peerConfirmedRef.current = false;
     setPeerConfirmed(false);
     setChannelsReady(false);
     setProgress(EMPTY_PROGRESS);
@@ -349,7 +350,6 @@ export function FileTransferTool() {
     await applyAnswer(peerRef.current, answer.sdp);
     answerPayloadRef.current = answer;
     const code = confirmationCode(offerPayloadRef.current.sessionId, offerPayloadRef.current.sdp, answer.sdp);
-    setConfirmation(code);
     confirmationRef.current = code;
     setStatus("waiting-answer");
     await attachSenderChannels(channelsRef.current);
@@ -456,17 +456,18 @@ export function FileTransferTool() {
 
   const sendSenderReady = () => {
     const channels = channelsRef.current;
-    if (!channels || !confirmedRef.current || !confirmationRef.current) return;
+    if (!channels || !confirmationRef.current) return;
     sendControl(channels.controlChannel, { type: "sender-ready", code: confirmationRef.current });
   };
 
   const startSenderTransfer = async () => {
-    if (transferStartedRef.current || role !== "sender" || !sourceRef.current || !channelsRef.current || !confirmedRef.current || !peerConfirmedRef.current) return;
+    if (transferStartedRef.current || role !== "sender" || !sourceRef.current || !channelsRef.current || !peerConfirmedRef.current) return;
     transferStartedRef.current = true;
     setStatus("transferring");
     abortRef.current = new AbortController();
     sendHashRef.current = sha256.create();
     progressStartRef.current = Date.now();
+    updateProgress(0, sourceRef.current.size);
     sendControl(channelsRef.current.controlChannel, { type: "file-meta", file: normalizeTransferFileMetadata(sourceRef.current) });
     try {
       const bytes = await sendFileChunks({
@@ -501,7 +502,6 @@ export function FileTransferTool() {
       const answer = createAnswerPayload({ sessionId: incomingOffer.sessionId, nonce: incomingOffer.nonce, expiresAt: incomingOffer.expiresAt, mode: incomingOffer.mode, sdp: answerConnection.sdp });
       answerPayloadRef.current = answer;
       const code = confirmationCode(incomingOffer.sessionId, incomingOffer.sdp, answer.sdp);
-      setConfirmation(code);
       confirmationRef.current = code;
       if (signalTransport === "hosted" && signalingCredentialsRef.current?.receiverToken) {
         await submitSignalingAnswer({ sessionId: incomingOffer.sessionId, receiverToken: signalingCredentialsRef.current.receiverToken, answer: { sdp: answer.sdp, mode: answer.mode } });
@@ -563,7 +563,7 @@ export function FileTransferTool() {
   };
 
   const sendReceiverReady = () => {
-    if (!channelsRef.current || !confirmedRef.current || !confirmationRef.current) return;
+    if (!channelsRef.current || !confirmationRef.current) return;
     sendControl(channelsRef.current.controlChannel, { type: "receiver-ready", code: confirmationRef.current });
   };
 
@@ -579,6 +579,7 @@ export function FileTransferTool() {
       receiveHashRef.current = sha256.create();
       receivedBytesRef.current = 0;
       progressStartRef.current = Date.now();
+      updateProgress(0, incomingOfferRef.current?.file?.size || 0);
     }
     if (message.type === "complete") {
       receiveQueueRef.current = receiveQueueRef.current.then(async () => {
@@ -588,7 +589,7 @@ export function FileTransferTool() {
         const saved = await writerRef.current.close();
         setResult(saved);
         setStatus("completed");
-        setLastEvent("The receiver verified the file.");
+        setLastEvent("File received and integrity verified.");
         sendControl(channels.controlChannel, { type: "complete-ack" });
         pushAnalyticsEvent("file_transfer_completed", { tool: "file-transfer", mode: incomingOfferRef.current?.mode || mode, role: "receiver" });
       }).catch((receiveError) => {
@@ -629,10 +630,9 @@ export function FileTransferTool() {
   useEffect(() => {
     if (role === "receiver" && channelsReady) {
       attachReceiverFileChannel();
-      if (confirmed && confirmation) sendReceiverReady();
     }
-    if (role === "sender" && channelsReady && confirmed && peerConfirmed) startSenderTransfer();
-  }, [channelsReady, confirmed, peerConfirmed, role]);
+    if (role === "sender" && channelsReady && peerConfirmed) startSenderTransfer();
+  }, [channelsReady, peerConfirmed, role]);
 
   const updateProgress = (bytes, total) => {
     const now = Date.now();
@@ -641,15 +641,6 @@ export function FileTransferTool() {
     const elapsed = Math.max(0.001, (now - (progressStartRef.current || now)) / 1000);
     const speed = bytes / elapsed;
     setProgress({ bytes, total, speed, eta: speed ? Math.max(0, (total - bytes) / speed) : 0 });
-  };
-
-  const confirmPairing = (event) => {
-    const nextValue = event?.target?.checked ?? true;
-    setConfirmed(nextValue);
-    confirmedRef.current = nextValue;
-    if (!nextValue) return;
-    if (role === "sender") sendSenderReady();
-    else sendReceiverReady();
   };
 
   const downloadResult = () => downloadTransferResult(result);
@@ -684,14 +675,14 @@ export function FileTransferTool() {
 
       {role === "receiver" && incomingOffer && ["receiving-offer", "pairing"].includes(status) && <section className="tool-card file-transfer-incoming-card"><div className="card-heading"><div><span className="card-index">01</span><h2>Incoming file</h2></div><span className="required-label">Review first</span></div><div className="file-transfer-incoming-file"><FileDown size={25} /><div><strong>{incomingOffer.file.name}</strong><span>{bytesToHuman(incomingOffer.file.size)} · {modeLabel(incomingOffer.mode)}</span></div></div><p className="card-description">This file has not been received yet. Accepting creates an encrypted direct connection with the sender’s browser.</p><div className="file-transfer-warning"><AlertTriangle size={17} /><span>Only accept files from someone you trust. Direct connections can reveal network addresses to both participants.</span></div><button className="primary-button" type="button" onClick={startReceiver} disabled={!receiverReady}><ShieldCheck size={18} /> Accept and connect directly</button></section>}
 
-      {((role === "sender" && pairingQrUrl && ["offer-ready", "waiting-answer"].includes(status)) || (role === "receiver" && signalTransport === "hosted" && status === "waiting-sender")) && <section className="file-transfer-pairing-layout">
-        <section className="tool-card file-transfer-qr-card"><div className="card-heading"><div><span className="card-index">02</span><h2>{role === "sender" ? "Share this pairing QR" : "Pairing complete"}</h2></div><span className="optional-label">{modeLabel(role === "sender" ? mode : incomingOffer?.mode)}</span></div>{role === "receiver" ? <div className="file-transfer-signal-waiting"><CheckCircle2 size={28} /><strong>Answer sent automatically</strong><span>The sender’s browser is receiving your answer.</span></div> : <><QrCanvas value={currentQr} label={currentQrLabel} /><strong className="file-transfer-qr-caption">One-time QR · share until it expires</strong><div className={"file-transfer-qr-expiry" + (pairingSecondsRemaining <= 30 ? " urgent" : "")} data-pairing-expiry={pairingSecondsRemaining}><span>QR expires in</span><strong>{formatPairingCountdown(pairingSecondsRemaining)}</strong></div><div className="file-transfer-short-code" data-pairing-code={pairingCode}><span>Pairing code</span><strong>{pairingCode.slice(0, 3) + " " + pairingCode.slice(3)}</strong></div><CodeActions value={pairingCode} /></>}</section>
-        <section className="tool-card file-transfer-pairing-card">{role === "sender" ? <><div className="card-heading"><div><span className="card-index">03</span><h2>Waiting for recipient</h2></div><span className="optional-label">Automatic signaling</span></div><p className="card-description">The recipient scans the one QR or enters the six-digit code. Their answer arrives automatically through the pairing service.</p></> : <><div className="card-heading"><div><span className="card-index">03</span><h2>Waiting for sender</h2></div><span className="optional-label">Direct connection</span></div><p className="card-description">Keep this page open while the sender’s browser completes the direct connection.</p></>}{confirmation && <div className="file-transfer-confirmation"><span>Matching confirmation code</span><strong>{confirmation.slice(0, 3) + " " + confirmation.slice(3)}</strong><label><input type="checkbox" checked={confirmed} onChange={confirmPairing} /> I verified this code with the other person.</label></div>}</section>
+      {((role === "sender" && ["pairing", "offer-ready", "waiting-answer"].includes(status)) || (role === "receiver" && signalTransport === "hosted" && status === "waiting-sender")) && <section className="file-transfer-pairing-layout">
+        <section className="tool-card file-transfer-qr-card"><div className="card-heading"><div><span className="card-index">02</span><h2>{role === "sender" ? "Share this pairing QR" : "Pairing complete"}</h2></div><span className="optional-label">{modeLabel(role === "sender" ? mode : incomingOffer?.mode)}</span></div>{role === "receiver" ? <div className="file-transfer-signal-waiting"><CheckCircle2 size={28} /><strong>Answer sent automatically</strong><span>The sender’s browser is receiving your answer.</span></div> : <><QrCanvas value={currentQr} label={currentQrLabel} />{currentQr && <><strong className="file-transfer-qr-caption">One-time QR · share until it expires</strong><div className={"file-transfer-qr-expiry" + (pairingSecondsRemaining <= 30 ? " urgent" : "")} data-pairing-expiry={pairingSecondsRemaining}><span>QR expires in</span><strong>{formatPairingCountdown(pairingSecondsRemaining)}</strong></div><div className="file-transfer-short-code" data-pairing-code={pairingCode}><span>Pairing code</span><strong>{pairingCode.slice(0, 3) + " " + pairingCode.slice(3)}</strong></div><CodeActions value={pairingCode} /></>}</>}</section>
+        <section className="tool-card file-transfer-pairing-card">{role === "sender" ? <><div className="card-heading"><div><span className="card-index">03</span><h2>Waiting for recipient</h2></div><span className="optional-label">Automatic signaling</span></div><p className="card-description">The recipient scans the one QR or enters the six-digit code. Their answer arrives automatically through the pairing service.</p></> : <><div className="card-heading"><div><span className="card-index">03</span><h2>Waiting for sender</h2></div><span className="optional-label">Direct connection</span></div><p className="card-description">Keep this page open while the sender’s browser completes the direct connection.</p></>}</section>
       </section>}
 
-      {["transferring", "verifying", "completed"].includes(status) && <section className="tool-card file-transfer-progress-card"><div className="card-heading"><div><span className="card-index">03</span><h2>{status === "completed" ? "Transfer complete" : "Transferring file"}</h2></div><span className="optional-label">{modeLabel(role === "sender" ? mode : incomingOffer?.mode)}</span></div><div className="file-transfer-progress-heading"><strong>{currentFile?.name || "File"}</strong><span>{transferProgressLabel(progress.bytes, progress.total || currentFile?.size)}</span></div><div className="progress-track"><span style={{ width: transferProgressLabel(progress.bytes, progress.total || currentFile?.size) }} /></div><div className="progress-meta"><span>{bytesToHuman(progress.bytes)} of {bytesToHuman(progress.total || currentFile?.size)}</span><strong>{formatSpeed(progress.speed)}</strong></div><div className="file-transfer-eta">{status === "completed" ? <><CheckCircle2 size={17} /> Integrity verified</> : <><LoaderCircle className="spin" size={17} /> {formatEta(progress.eta)}</>}</div>{lastEvent && <p className="file-transfer-last-event">{lastEvent}</p>}{status !== "completed" && <button className="secondary-button" type="button" onClick={cancelTransfer}><Pause size={16} /> Cancel transfer</button>}</section>}
+      {["transferring", "verifying", "completed"].includes(status) && <section className="tool-card file-transfer-progress-card"><div className="card-heading"><div><span className="card-index">03</span><h2>{status === "completed" ? (role === "receiver" ? "File received" : "Transfer complete") : (role === "receiver" ? "Receiving file" : "Sending file")}</h2></div><span className="optional-label">{modeLabel(role === "sender" ? mode : incomingOffer?.mode)}</span></div><div className="file-transfer-progress-heading"><strong>{currentFile?.name || "File"}</strong><span>{transferProgressLabel(progress.bytes, progress.total || currentFile?.size)}</span></div><div className="progress-track" role="progressbar" aria-label={role === "receiver" ? "File received" : "File transferred"} aria-valuemin="0" aria-valuemax={progress.total || currentFile?.size || 0} aria-valuenow={Math.min(progress.bytes, progress.total || currentFile?.size || 0)}><span style={{ width: transferProgressLabel(progress.bytes, progress.total || currentFile?.size) }} /></div><div className="progress-meta"><span>{bytesToHuman(progress.bytes)} of {bytesToHuman(progress.total || currentFile?.size)}</span><strong>{formatSpeed(progress.speed)}</strong></div><div className="file-transfer-eta">{status === "completed" ? <><CheckCircle2 size={17} /> Integrity verified</> : <><LoaderCircle className="spin" size={17} /> {formatEta(progress.eta)}</>}</div>{lastEvent && <p className="file-transfer-last-event">{lastEvent}</p>}{status !== "completed" && <button className="secondary-button" type="button" onClick={cancelTransfer}><Pause size={16} /> Cancel transfer</button>}</section>}
 
-      {status === "completed" && result && <section className="tool-card file-transfer-result-card"><CheckCircle2 size={23} /><div><h2>Ready to keep</h2><p>{result.saved ? "The file was saved to the location you selected." : "The received file is ready in this browser. Download it before closing this page."}</p></div>{!result.saved && <button className="primary-button" type="button" onClick={downloadResult}><Download size={17} /> Download {result.filename}</button>}<button className="secondary-button" type="button" onClick={reset}><RotateCcw size={16} /> Transfer another file</button></section>}
+      {status === "completed" && result && <section className="tool-card file-transfer-result-card"><CheckCircle2 size={23} /><div><h2>{role === "receiver" ? "File received" : "Ready to keep"}</h2><p>{result.saved ? "The file was saved to the location you selected." : "The received file is ready in this browser. Download it before closing this page."}</p></div>{!result.saved && <button className="primary-button" type="button" onClick={downloadResult}><Download size={17} /> Download {result.filename}</button>}<button className="secondary-button" type="button" onClick={reset}><RotateCcw size={16} /> Transfer another file</button></section>}
 
       {error && <div className="error-banner"><AlertTriangle size={18} /><span>{error}</span><button className="dismiss-message" type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={15} /></button></div>}
       {status === "idle" && <div className="file-transfer-trust-row"><div><LockKeyhole size={16} /> No file upload</div><div><Wifi size={16} /> Direct browser connection</div><div><ShieldCheck size={16} /> Hash verified</div></div>}

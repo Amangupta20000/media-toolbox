@@ -112,6 +112,21 @@ async function uploadMacAssets(tag, releaseDirectory) {
     || /^agent-runtime-manifest-darwin-(arm64|x64)\.json$/i.test(filename)
     || /^macos-build-cache-darwin-(arm64|x64)\.tar\.gz$/i.test(filename));
   if (!uploadNames.some((filename) => /\.dmg$/i.test(filename))) throw new Error("No macOS DMG was created, so the GitHub release was not updated.");
+  const uploadSizes = await Promise.all(uploadNames.map(async (filename) => {
+    const stat = await fs.stat(path.join(releaseDirectory, filename));
+    return { filename, bytes: stat.size };
+  }));
+  const totalBytes = uploadSizes.reduce((total, entry) => total + entry.bytes, 0);
+  const totalLabel = totalBytes >= 1024 ** 3
+    ? `${(totalBytes / 1024 ** 3).toFixed(1)} GB`
+    : `${Math.round(totalBytes / 1024 ** 2)} MB`;
+  console.log(`Starting GitHub upload of ${uploadNames.length} Mac release asset(s) (${totalLabel} total).`);
+  for (const entry of uploadSizes) {
+    const label = entry.bytes >= 1024 ** 3
+      ? `${(entry.bytes / 1024 ** 3).toFixed(1)} GB`
+      : `${Math.round(entry.bytes / 1024 ** 2)} MB`;
+    console.log(`Queued for upload: ${entry.filename} (${label}).`);
+  }
   await run("gh", ["release", "upload", tag, ...uploadNames.map((filename) => path.join(releaseDirectory, filename)), "--repo", repository, "--clobber"]);
   console.log(`Uploaded ${uploadNames.length} macOS release asset(s) to the draft GitHub release ${tag}. Windows and Linux can build in parallel; the release job will publish once it sees the DMG.`);
 }

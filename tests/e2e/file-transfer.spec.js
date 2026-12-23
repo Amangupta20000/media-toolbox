@@ -46,15 +46,13 @@ test("two browser pages can complete the QR handshake and stream a small file", 
   await expect(receiver.getByText("Incoming file")).toBeVisible();
   await closeLaunchOffer(receiver);
   await receiver.getByRole("button", { name: "Accept and connect directly" }).click();
-  await expect(sender.getByText("Matching confirmation code")).toBeVisible({ timeout: 30_000 });
-  await expect(receiver.getByText("Matching confirmation code")).toBeVisible({ timeout: 30_000 });
-  await closeLaunchOffer(sender);
-  await closeLaunchOffer(receiver);
-  await sender.locator('input[type="checkbox"]').check();
-  await receiver.locator('input[type="checkbox"]').check();
+  await expect(sender.getByText("Matching confirmation code")).toHaveCount(0);
+  await expect(receiver.getByText("Matching confirmation code")).toHaveCount(0);
 
   await expect(sender.getByText("Transfer complete")).toBeVisible({ timeout: 30_000 });
-  await expect(receiver.getByText("Transfer complete")).toBeVisible({ timeout: 30_000 });
+  await expect(receiver.getByRole("heading", { name: "File received" }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(sender.getByRole("progressbar", { name: "File transferred" })).toHaveAttribute("aria-valuenow", String(source.byteLength));
+  await expect(receiver.getByRole("progressbar", { name: "File received" })).toHaveAttribute("aria-valuenow", String(source.byteLength));
   await sender.close();
   await receiver.close();
 });
