@@ -427,7 +427,7 @@ export function FileTransferTool() {
       pollHostedAnswer(signalingCredentialsRef.current, hostedPayload);
       pushAnalyticsEvent("file_transfer_pairing_started", { tool: "file-transfer", mode, role: "sender", transport: "hosted" });
       connection.peerConnection.addEventListener("connectionstatechange", () => {
-        if (["failed", "disconnected", "closed"].includes(connection.peerConnection.connectionState)) setError("Direct connection unavailable without relay. Create a new pair and try again.");
+        if (["failed", "closed"].includes(connection.peerConnection.connectionState)) setError("Direct connection unavailable without relay. Create a new pair and try again.");
       });
     } catch (createError) {
       setStatus("idle");
