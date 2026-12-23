@@ -268,11 +268,28 @@ jobs:
           set -euo pipefail
           if [ -n "${AGENT_RUNTIME_UPDATE_PRIVATE_KEY:-}" ] && [ -s .agent-build/agent/runtime-update-public-key.pem ]; then
             node scripts/package-agent-runtime.mjs .agent-build .agent-build/release
+          elif [[ "$GITHUB_REF" == refs/tags/agent-v* ]]; then
+            echo "::error::A release tag requires the runtime update private key and embedded public key; refusing to publish an incomplete update set."
+            exit 1
           else
             echo "::warning::AGENT_RUNTIME_UPDATE_PRIVATE_KEY or the public key is missing; verified runtime update artifacts will not be published for this release."
           fi
       - name: Normalize updater artifact names
         run: node scripts/normalize-agent-artifacts.mjs .agent-build/release
+      - name: Verify release update artifacts
+        if: startsWith(github.ref, 'refs/tags/agent-v')
+        working-directory: .agent-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.platform }}" in
+            mac) manifest="agent-runtime-manifest-darwin-arm64.json" ;;
+            win) manifest="agent-runtime-manifest-win32-x64.json" ;;
+            linux) manifest="agent-runtime-manifest-linux-x64.json" ;;
+            *) echo "::error::Unsupported release platform: ${{ matrix.platform }}" >&2; exit 1 ;;
+          esac
+          test -s "release/$manifest"
+          test -s "agent/runtime-update-public-key.pem"
       - name: Stage installer files
         shell: bash
         run: |
