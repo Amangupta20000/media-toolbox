@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -44,7 +45,10 @@ function run(command, args, cwd) {
 }
 
 await run(process.execPath, [path.join(scriptDirectory, "stage-agent-package.mjs")], projectDirectory);
-await run(process.platform === "win32" ? "npm.cmd" : "npm", ["ci", "--prefer-offline", "--no-audit", "--no-fund"], stagingDirectory);
+const adjacentNpmCli = path.resolve(path.dirname(process.execPath), "../lib/node_modules/npm/bin/npm-cli.js");
+const npmCommand = fs.existsSync(adjacentNpmCli) ? process.execPath : process.platform === "win32" ? "npm.cmd" : "npm";
+const npmArguments = fs.existsSync(adjacentNpmCli) ? [adjacentNpmCli, "ci", "--prefer-offline", "--no-audit", "--no-fund"] : ["ci", "--prefer-offline", "--no-audit", "--no-fund"];
+await run(npmCommand, npmArguments, stagingDirectory);
 await run(process.execPath, [path.join(scriptDirectory, "rebuild-agent-native.mjs"), stagingDirectory], projectDirectory);
 await run(
   process.execPath,

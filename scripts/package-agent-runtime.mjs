@@ -76,8 +76,10 @@ await fs.writeFile(path.join(runtimeDirectory, "package.json"), `${JSON.stringif
 // Ask npm for the production dependency closure. This keeps Electron and
 // electron-builder out of the runtime update while preserving native modules
 // needed by the local worker on the target platform.
-const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
-const npmTree = spawnSync(npmCommand, ["ls", "--omit=dev", "--all", "--parseable"], {
+const adjacentNpmCli = path.resolve(path.dirname(process.execPath), "../lib/node_modules/npm/bin/npm-cli.js");
+const npmCommand = fs.existsSync(adjacentNpmCli) ? process.execPath : process.platform === "win32" ? "npm.cmd" : "npm";
+const npmArguments = fs.existsSync(adjacentNpmCli) ? [adjacentNpmCli, "ls", "--omit=dev", "--all", "--parseable"] : ["ls", "--omit=dev", "--all", "--parseable"];
+const npmTree = spawnSync(npmCommand, npmArguments, {
   cwd: sourceDirectory,
   encoding: "utf8",
   // Windows exposes npm as a .cmd shim. Node must invoke that shim through
