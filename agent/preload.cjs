@@ -30,6 +30,15 @@ contextBridge.exposeInMainWorld("mediaToolboxAgent", {
   getPageAutomationIssues: () => ipcRenderer.invoke("agent:get-page-automation-issues"),
   deletePageAutomationIssues: (issueIds) => ipcRenderer.invoke("agent:delete-page-automation-issues", issueIds),
   savePageAutomationReport: (report, destination) => ipcRenderer.invoke("agent:save-page-automation-report", report, destination),
+  getReleaseBuilderState: () => ipcRenderer.invoke("agent:get-release-builder-state"),
+  chooseReleaseBuilderProject: () => ipcRenderer.invoke("agent:choose-release-builder-project"),
+  startReleaseBuilder: (tag, projectDirectory, upload) => ipcRenderer.invoke("agent:start-release-builder", tag, projectDirectory, upload),
+  cancelReleaseBuilder: () => ipcRenderer.invoke("agent:cancel-release-builder"),
+  openReleaseBuilderOutput: () => ipcRenderer.invoke("agent:open-release-builder-output"),
+  onReleaseBuilderProgress: (callback) => {
+    if (typeof callback !== "function") return;
+    ipcRenderer.on("agent:release-builder-progress", (_event, value) => callback(value));
+  },
   onPageAutomationProgress: (callback) => {
     if (typeof callback !== "function") return;
     ipcRenderer.on("agent:page-automation-progress", (_event, value) => callback(value));

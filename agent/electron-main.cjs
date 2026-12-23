@@ -8,6 +8,7 @@ const { autoUpdater } = require("electron-updater");
 const { createLicenseServerManager, findNode22Executable } = require("./license-server-manager.cjs");
 const { compareVersions, createRuntimeUpdater, readInstalledRuntime } = require("./runtime-update.cjs");
 const { PageAutomationRunner } = require("./page-automation.cjs");
+const { ReleaseBuilder } = require("./release-builder.cjs");
 const { AndroidDeviceManager } = require("./android-device.cjs");
 const { resolveAgentBuildConfig } = require("./build-config.cjs");
 const BUILD_CONFIG = resolveAgentBuildConfig({ applicationName: app.getName() });
@@ -31,6 +32,7 @@ if (!app.requestSingleInstanceLock()) {
   let pairingWatch;
   let dashboardWindow;
   let pageAutomationRunner;
+  let releaseBuilder;
   let videoCaptureHost;
   let licenseServerManager;
   let runtimeUpdater;
@@ -306,10 +308,22 @@ if (!app.requestSingleInstanceLock()) {
       agentBaseUrl: `${automationAgentProtocol}://127.0.0.1:${BUILD_CONFIG.agentPort}`,
       androidDeviceManager,
     });
+    releaseBuilder = new ReleaseBuilder({
+      userDataPath: app.getPath("userData"),
+      onProgress: (value) => {
+        if (dashboardWindow && !dashboardWindow.isDestroyed()) dashboardWindow.webContents.send("agent:release-builder-progress", value);
+      },
+    });
 
     async function requireAdminAutomation() {
       const state = await agent?.getManagementState?.();
       if (state?.authorization?.mode !== "admin") throw new Error("Admin access is required for page automation.");
+      return state;
+    }
+
+    async function requireAdminReleaseBuilder() {
+      const state = await agent?.getManagementState?.();
+      if (state?.authorization?.mode !== "admin") throw new Error("Admin access is required for the release builder.");
       return state;
     }
 
@@ -430,6 +444,37 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle("agent:save-page-automation-report", async (_event, report, destination = "") => {
       await requireAdminAutomation();
       return pageAutomationRunner.savePageAutomationReport(report, destination);
+    });
+    ipcMain.handle("agent:get-release-builder-state", async () => {
+      await requireAdminReleaseBuilder();
+      return releaseBuilder.getState();
+    });
+    ipcMain.handle("agent:choose-release-builder-project", async () => {
+      await requireAdminReleaseBuilder();
+      const current = releaseBuilder.getState();
+      const result = await dialog.showOpenDialog(dashboardWindow, {
+        title: "Choose the MediaToolbox source project",
+        defaultPath: current.projectDirectory || app.getPath("home"),
+        properties: ["openDirectory", "createDirectory"],
+      });
+      if (result.canceled || !result.filePaths[0]) return current;
+      return releaseBuilder.setProjectDirectory(result.filePaths[0]);
+    });
+    ipcMain.handle("agent:start-release-builder", async (_event, tag, projectDirectory = "", upload = true) => {
+      await requireAdminReleaseBuilder();
+      return releaseBuilder.start({ tag, projectDirectory, upload: upload !== false });
+    });
+    ipcMain.handle("agent:cancel-release-builder", async () => {
+      await requireAdminReleaseBuilder();
+      return releaseBuilder.cancel();
+    });
+    ipcMain.handle("agent:open-release-builder-output", async () => {
+      await requireAdminReleaseBuilder();
+      const outputDirectory = releaseBuilder.getState().outputDirectory;
+      if (!outputDirectory) throw new Error("No release output folder is available yet.");
+      const error = await shell.openPath(outputDirectory);
+      if (error) throw new Error(error);
+      return { ok: true, path: outputDirectory };
     });
     ipcMain.handle("agent:get-license-server-state", () => licenseServerManager?.getState?.() || { available: false, healthy: false, running: false, error: "The licensing server manager is not ready." });
     ipcMain.handle("agent:start-license-server", () => licenseServerManager?.start?.() || Promise.reject(new Error("The licensing server manager is not ready.")));

@@ -22,6 +22,8 @@
   let automationIssues = [];
   let automationFolder = "";
   let automationTabActive = false;
+  let releaseBuilderTabActive = false;
+  let releaseBuilderState = {};
   let automationRunning = false;
   let automationView = "run";
   let automationRunView = "health";
@@ -92,19 +94,33 @@
     }
   }
 
-  function setAutomationTab(active) {
-    automationTabActive = Boolean(active);
+  function setPrimaryTab(tab) {
+    automationTabActive = tab === "automation";
+    releaseBuilderTabActive = tab === "release-builder";
     const dashboardTab = el("dashboard-tab");
     const automationTab = el("automation-tab");
+    const releaseBuilderTab = el("release-builder-tab");
     const dashboardContent = el("dashboard-content");
     const automationPanel = el("page-automation-panel");
-    if (!dashboardTab || !automationTab || !dashboardContent || !automationPanel) return;
+    const releaseBuilderPanel = el("release-builder-panel");
+    if (!dashboardTab || !automationTab || !releaseBuilderTab || !dashboardContent || !automationPanel || !releaseBuilderPanel) return;
     dashboardTab.classList.toggle("active", !automationTabActive);
     automationTab.classList.toggle("active", automationTabActive);
+    releaseBuilderTab.classList.toggle("active", releaseBuilderTabActive);
     dashboardTab.setAttribute("aria-selected", String(!automationTabActive));
     automationTab.setAttribute("aria-selected", String(automationTabActive));
-    dashboardContent.classList.toggle("hidden", automationTabActive);
+    releaseBuilderTab.setAttribute("aria-selected", String(releaseBuilderTabActive));
+    dashboardContent.classList.toggle("hidden", automationTabActive || releaseBuilderTabActive);
     automationPanel.classList.toggle("hidden", !automationTabActive);
+    releaseBuilderPanel.classList.toggle("hidden", !releaseBuilderTabActive);
+  }
+
+  function setAutomationTab(active) {
+    setPrimaryTab(active ? "automation" : "dashboard");
+  }
+
+  function setReleaseBuilderTab(active) {
+    setPrimaryTab(active ? "release-builder" : "dashboard");
   }
 
   function setAutomationView(view) {
@@ -268,14 +284,54 @@
     }).join("");
   }
 
+  function releaseBuilderStatusLabel(status) {
+    return { idle: "Ready", running: "Building", completed: "Completed", cancelled: "Cancelled", failed: "Failed" }[status] || "Ready";
+  }
+
+  function renderReleaseBuilderState(state = {}) {
+    releaseBuilderState = state || {};
+    const projectInput = el("release-builder-project");
+    const tagInput = el("release-builder-tag");
+    const statusPanel = el("release-builder-status");
+    const log = el("release-builder-log");
+    const artifacts = el("release-builder-artifacts-list");
+    const start = el("start-release-builder");
+    const cancel = el("cancel-release-builder");
+    const openOutput = el("open-release-builder-output");
+    const upload = el("release-builder-upload");
+    if (!projectInput || !tagInput || !statusPanel || !log || !artifacts || !start || !cancel || !openOutput || !upload) return;
+    if (document.activeElement !== projectInput) projectInput.value = state.projectDirectory || "";
+    if (state.tag && document.activeElement !== tagInput) tagInput.value = state.tag;
+    const status = state.status || "idle";
+    const running = Boolean(state.running || status === "running");
+    const statusText = status === "failed" || status === "cancelled" ? (state.error || "The macOS build did not complete.") : status === "completed" ? `Created ${state.artifacts?.length || 0} installer file(s).` : status === "running" ? "The local packaging process is running. Output is shown below." : state.platform === "darwin" ? "Choose the source folder, enter the tag, and start the build." : "This release builder runs only on macOS.";
+    statusPanel.className = `release-builder-status ${status}`.trim();
+    statusPanel.innerHTML = `<span class="badge ${status === "running" ? "status-running" : status === "failed" || status === "cancelled" ? "error" : status === "completed" ? "admin" : ""}">${releaseBuilderStatusLabel(status)}</span><span>${escapeHtml(statusText)}</span>`;
+    log.textContent = state.log || "Build output will appear here.";
+    log.scrollTop = log.scrollHeight;
+    const fileList = Array.isArray(state.artifacts) ? state.artifacts : [];
+    artifacts.innerHTML = fileList.length ? fileList.map((filename) => `<code>${escapeHtml(filename)}</code>`).join("") : '<span class="empty">No installer files created yet.</span>';
+    start.disabled = running || state.platform !== "darwin" || !String(state.projectDirectory || "").trim();
+    start.title = state.platform !== "darwin" ? "The macOS release builder is available only on macOS." : !state.projectDirectory ? "Choose the MediaToolbox source project first." : "Build the production macOS installer locally.";
+    cancel.disabled = !running;
+    openOutput.disabled = !state.outputDirectory;
+  }
+
+  async function refreshReleaseBuilderState() {
+    if (typeof api.getReleaseBuilderState !== "function" || currentState?.authorization?.mode !== "admin") return;
+    try { renderReleaseBuilderState(await api.getReleaseBuilderState()); } catch (error) { showNotice(error.message || "The release builder state could not be loaded."); }
+  }
+
   function renderAutomationAccess(state = {}) {
     const isAdmin = state.authorization?.mode === "admin";
     const tabs = el("dashboard-tabs");
     if (!tabs) return;
     tabs.classList.toggle("hidden", !isAdmin);
-    if (!isAdmin) setAutomationTab(false);
-    else setAutomationTab(automationTabActive);
+    if (!isAdmin) setPrimaryTab("dashboard");
+    else if (releaseBuilderTabActive) setPrimaryTab("release-builder");
+    else setPrimaryTab(automationTabActive ? "automation" : "dashboard");
     if (isAdmin) refreshAndroidDeviceState();
+    if (isAdmin) refreshReleaseBuilderState();
     if (!isAdmin && automationRunning) {
       automationRunning = false;
       api.cancelPageAutomation?.().catch(() => {});
@@ -1811,6 +1867,38 @@
     setAutomationTab(true);
     refreshAutomationState();
   });
+  el("release-builder-tab")?.addEventListener("click", () => {
+    if (currentState?.authorization?.mode !== "admin") return;
+    setReleaseBuilderTab(true);
+    refreshReleaseBuilderState();
+  });
+  el("choose-release-builder-project")?.addEventListener("click", async () => {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.chooseReleaseBuilderProject !== "function") return;
+    const button = el("choose-release-builder-project");
+    button.disabled = true;
+    try { renderReleaseBuilderState(await api.chooseReleaseBuilderProject()); } catch (error) { showNotice(error.message || "The source project folder could not be selected."); }
+    finally { button.disabled = false; }
+  });
+  el("start-release-builder")?.addEventListener("click", async () => {
+    if (currentState?.authorization?.mode !== "admin" || typeof api.startReleaseBuilder !== "function") return;
+    const button = el("start-release-builder");
+    const tag = el("release-builder-tag").value.trim();
+    const projectDirectory = el("release-builder-project").value.trim();
+    button.disabled = true;
+    const upload = el("release-builder-upload").checked;
+    try { renderReleaseBuilderState(await api.startReleaseBuilder(tag, projectDirectory, upload)); } catch (error) { showNotice(error.message || "The macOS release build could not be started."); }
+    finally { renderReleaseBuilderState(releaseBuilderState); }
+  });
+  el("cancel-release-builder")?.addEventListener("click", async () => {
+    if (typeof api.cancelReleaseBuilder !== "function") return;
+    const button = el("cancel-release-builder");
+    button.disabled = true;
+    try { renderReleaseBuilderState(await api.cancelReleaseBuilder()); } catch (error) { showNotice(error.message || "The release build could not be cancelled."); }
+  });
+  el("open-release-builder-output")?.addEventListener("click", async () => {
+    if (typeof api.openReleaseBuilderOutput !== "function") return;
+    try { await api.openReleaseBuilderOutput(); } catch (error) { showNotice(error.message || "The release output folder could not be opened."); }
+  });
   el("automation-run-tab")?.addEventListener("click", () => setAutomationView("run"));
   el("automation-comparison-tab")?.addEventListener("click", () => setAutomationView("comparison"));
   el("automation-health-tab")?.addEventListener("click", () => setAutomationRunView("health"));
@@ -2200,4 +2288,5 @@
   refreshUpdateState();
   setInterval(async () => { if (currentState?.authorization?.mode !== "admin") await refresh(); }, 1000);
   setInterval(refreshLicenseServer, 5000);
+  if (api.onReleaseBuilderProgress) api.onReleaseBuilderProgress(renderReleaseBuilderState);
 }());

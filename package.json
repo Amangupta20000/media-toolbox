@@ -29,6 +29,7 @@
     "agent:package": "node scripts/package-agent.mjs",
     "agent:package:dev": "node scripts/package-agent.mjs --mode dev",
     "agent:package:prod": "node scripts/package-agent.mjs --mode prod",
+    "agent:package:macos": "node scripts/package-agent-macos.mjs",
     "agent:desktop:dev": "node scripts/run-agent.mjs --mode dev",
     "agent:desktop:prod": "node scripts/run-agent.mjs --mode prod",
     "agent:update-keygen": "node scripts/generate-agent-runtime-update-key.mjs",

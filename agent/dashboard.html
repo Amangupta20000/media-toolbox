@@ -22,6 +22,7 @@
       <nav id="dashboard-tabs" class="dashboard-tabs hidden" aria-label="Dashboard sections">
         <button id="dashboard-tab" class="dashboard-tab active" type="button" aria-selected="true">Dashboard</button>
         <button id="automation-tab" class="dashboard-tab" type="button" aria-selected="false">Page automation</button>
+        <button id="release-builder-tab" class="dashboard-tab" type="button" aria-selected="false">Release builder</button>
       </nav>
       <div id="dashboard-content">
       <section class="hero">
@@ -96,6 +97,19 @@
           <p class="panel-description">New issues are fingerprints present in the latest saved run but not the previous run. Fully fixed issues were present in the previous run and are absent from the latest run.</p>
           <div id="automation-comparison" class="automation-comparison"><div class="empty">Loading the latest two saved runs…</div></div>
         </section>
+      </section>
+      <section id="release-builder-panel" class="panel release-builder-panel hidden" aria-labelledby="release-builder-title">
+        <div class="panel-heading"><div><span class="eyebrow">LOCAL MACOS BUILD</span><h2 id="release-builder-title">Build a tagged agent release</h2></div><span id="release-builder-badge" class="badge admin">Admin only</span></div>
+        <p class="panel-description">After pushing the matching tag, build the production macOS DMG and ZIP on this Mac. This uses the local source checkout and shows the live build log; it does not use or trigger a GitHub-hosted runner.</p>
+        <div class="release-builder-controls">
+          <label>Release tag<input id="release-builder-tag" type="text" spellcheck="false" placeholder="agent-v1.7.4" autocomplete="off"></label>
+          <div class="release-builder-project"><label>Source project folder<input id="release-builder-project" type="text" readonly placeholder="Choose the MediaToolbox folder"></label><button id="choose-release-builder-project" class="button secondary" type="button">Choose folder</button></div>
+        </div>
+        <label class="release-builder-upload-toggle"><input id="release-builder-upload" type="checkbox" checked> Upload the Mac DMG/ZIP to the matching draft GitHub release</label>
+        <div class="panel-actions release-builder-actions"><button id="start-release-builder" class="button primary" type="button">Build macOS installer</button><button id="cancel-release-builder" class="button secondary" type="button" disabled>Cancel build</button><button id="open-release-builder-output" class="button secondary" type="button" disabled>Open output folder</button></div>
+        <div id="release-builder-status" class="release-builder-status" role="status" aria-live="polite"><span class="badge">Ready</span><span>Choose the source folder, enter the tag, and start the build.</span></div>
+        <div class="release-builder-artifacts"><span class="eyebrow">CREATED FILES</span><div id="release-builder-artifacts-list" class="release-builder-artifacts-list"><span class="empty">No installer files created yet.</span></div></div>
+        <pre id="release-builder-log" class="release-builder-log" aria-label="macOS release build log">Build output will appear here.</pre>
       </section>
       <div class="dashboard-actions" aria-label="Agent actions"><button id="admin-control-button" class="button admin-action" type="button">Admin login</button><button id="check-updates-bottom" class="button update-action" type="button">Check for updates</button><button id="start-trial-button" class="button primary trial-action" type="button">Start 5-minute trial</button></div>
       <div id="admin-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title"><div class="modal-backdrop" data-close-admin-modal></div><section class="modal-card"><button id="close-admin-modal" class="modal-close" type="button" aria-label="Close Admin access">×</button><span class="eyebrow">OPTIONAL OWNER ACCESS</span><h2 id="admin-modal-title">Admin access</h2><p class="modal-copy">Admin access gives this installation unlimited processing until you explicitly log out. The credentials stay inside the agent.</p><div id="admin-access" class="access-block"><form id="login-form"><label>Username<input id="username" autocomplete="username" value="Admin"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button class="button primary" type="submit">Log in as Admin</button></form></div><div id="logout-access" class="access-block hidden"><h3>Admin access is active</h3><p>You can process without a time limit on this installation.</p><button id="logout-button" class="button secondary" type="button">Log out Admin</button></div></section></div>

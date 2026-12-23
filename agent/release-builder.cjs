@@ -1,0 +1,160 @@
+const fs = require("node:fs");
+const fsp = require("node:fs/promises");
+const path = require("node:path");
+const { execFileSync, spawn } = require("node:child_process");
+
+const MAX_LOG_LENGTH = 240_000;
+const TAG_PATTERN = /^agent-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+function executable(command) {
+  const candidates = process.platform === "darwin"
+    ? ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+    : ["/usr/local/bin", "/usr/bin", "/bin"];
+  const pathValue = String(process.env.PATH || "").split(path.delimiter).filter(Boolean);
+  for (const directory of [...pathValue, ...candidates]) {
+    const filename = path.join(directory, command);
+    try {
+      fs.accessSync(filename, fs.constants.X_OK);
+      return filename;
+    } catch { /* try the next location */ }
+  }
+  return command;
+}
+
+function normalizedPath(environment) {
+  const paths = String(environment.PATH || "").split(path.delimiter).filter(Boolean);
+  for (const directory of process.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] : ["/usr/local/bin", "/usr/bin", "/bin"]) {
+    if (!paths.includes(directory)) paths.push(directory);
+  }
+  return paths.join(path.delimiter);
+}
+
+function loadConfiguration(filename) {
+  try {
+    return JSON.parse(fs.readFileSync(filename, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+class ReleaseBuilder {
+  constructor({ userDataPath, onProgress = null, platform = process.platform } = {}) {
+    this.configurationPath = path.join(userDataPath, "release-builder.json");
+    this.onProgress = onProgress;
+    this.platform = platform;
+    this.child = null;
+    this.cancelRequested = false;
+    this.log = "";
+    const configuration = loadConfiguration(this.configurationPath);
+    this.state = {
+      status: "idle",
+      platform,
+      tag: "",
+      projectDirectory: String(configuration.projectDirectory || ""),
+      outputDirectory: "",
+      artifacts: [],
+      exitCode: null,
+      startedAt: null,
+      finishedAt: null,
+      error: "",
+      log: "",
+    };
+  }
+
+  getState() {
+    return { ...this.state, running: Boolean(this.child), log: this.log };
+  }
+
+  emit(patch = {}) {
+    this.state = { ...this.state, ...patch };
+    this.onProgress?.(this.getState());
+  }
+
+  async setProjectDirectory(projectDirectory) {
+    const value = path.resolve(String(projectDirectory || ""));
+    const scriptPath = path.join(value, "scripts", "package-agent-macos.mjs");
+    const packagePath = path.join(value, "agent", "package.json");
+    await fsp.access(scriptPath, fs.constants.R_OK);
+    await fsp.access(packagePath, fs.constants.R_OK);
+    await fsp.mkdir(path.dirname(this.configurationPath), { recursive: true });
+    await fsp.writeFile(this.configurationPath, `${JSON.stringify({ projectDirectory: value }, null, 2)}\n`, { mode: 0o600 });
+    this.state.projectDirectory = value;
+    this.emit({ projectDirectory: value, error: "" });
+    return this.getState();
+  }
+
+  appendLog(value, stream = "stdout") {
+    const text = String(value || "");
+    if (!text) return;
+    this.log = `${this.log}${stream === "stderr" ? "[stderr] " : ""}${text}`.slice(-MAX_LOG_LENGTH);
+    this.emit({ log: this.log });
+  }
+
+  async start({ tag, projectDirectory, upload = true } = {}) {
+    if (this.platform !== "darwin") throw new Error("The local macOS release builder is available only on macOS.");
+    if (this.child) throw new Error("A macOS release build is already running.");
+    const requestedTag = String(tag || "").trim();
+    if (!TAG_PATTERN.test(requestedTag)) throw new Error("Enter a tag like agent-v1.7.4.");
+    const rawDirectory = String(projectDirectory || this.state.projectDirectory || "").trim();
+    if (!rawDirectory) throw new Error("Choose the MediaToolbox project folder first.");
+    const selectedDirectory = path.resolve(rawDirectory);
+    const scriptPath = path.join(selectedDirectory, "scripts", "package-agent-macos.mjs");
+    await fsp.access(scriptPath, fs.constants.R_OK);
+    await fsp.access(path.join(selectedDirectory, "agent", "package.json"), fs.constants.R_OK);
+    await this.setProjectDirectory(selectedDirectory);
+
+    const environment = { ...process.env, PATH: normalizedPath(process.env), AGENT_UPDATE_TYPE: "full" };
+    const node = executable("node");
+    this.cancelRequested = false;
+    this.log = `Starting local macOS release builder for ${requestedTag}.\nProject: ${selectedDirectory}\nNode: ${node}\n\n`;
+    this.emit({ status: "running", tag: requestedTag, outputDirectory: path.join(selectedDirectory, ".agent-build", "release"), artifacts: [], exitCode: null, startedAt: new Date().toISOString(), finishedAt: null, error: "", log: this.log });
+
+    const scriptArguments = [scriptPath, "--tag", requestedTag];
+    if (upload) scriptArguments.push("--upload");
+    const child = spawn(node, scriptArguments, {
+      cwd: selectedDirectory,
+      env: environment,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    this.child = child;
+    child.stdout.on("data", (value) => this.appendLog(value));
+    child.stderr.on("data", (value) => this.appendLog(value, "stderr"));
+    child.once("error", (error) => this.appendLog(`${error.message}\n`, "stderr"));
+    child.once("close", async (code, signal) => {
+      this.child = null;
+      const outputDirectory = path.join(selectedDirectory, ".agent-build", "release");
+      let artifacts = [];
+      try {
+        artifacts = (await fsp.readdir(outputDirectory)).filter((filename) => /\.(dmg|zip)$/i.test(filename)).sort();
+      } catch { /* the log contains the build error */ }
+      const cancelled = this.cancelRequested;
+      const failed = !cancelled && (signal || code !== 0);
+      this.appendLog(cancelled ? "\nBuild cancelled.\n" : failed ? `\nBuild stopped (${signal || `exit ${code}`}).\n` : "\nBuild completed successfully.\n", failed || cancelled ? "stderr" : "stdout");
+      this.emit({
+        status: cancelled ? "cancelled" : failed ? "failed" : "completed",
+        exitCode: code,
+        finishedAt: new Date().toISOString(),
+        artifacts,
+        outputDirectory,
+        error: cancelled ? "The macOS build was cancelled." : failed ? `The macOS build did not complete (${signal || `exit ${code}`}).` : "",
+      });
+    });
+    return this.getState();
+  }
+
+  async cancel() {
+    if (!this.child) return this.getState();
+    const child = this.child;
+    this.cancelRequested = true;
+    try {
+      if (child.pid) process.kill(-child.pid, "SIGTERM");
+    } catch {
+      child.kill("SIGTERM");
+    }
+    this.appendLog("\nCancellation requested.\n", "stderr");
+    return this.getState();
+  }
+}
+
+module.exports = { ReleaseBuilder };
