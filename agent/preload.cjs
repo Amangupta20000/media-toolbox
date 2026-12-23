@@ -32,7 +32,7 @@ contextBridge.exposeInMainWorld("mediaToolboxAgent", {
   savePageAutomationReport: (report, destination) => ipcRenderer.invoke("agent:save-page-automation-report", report, destination),
   getReleaseBuilderState: () => ipcRenderer.invoke("agent:get-release-builder-state"),
   chooseReleaseBuilderProject: () => ipcRenderer.invoke("agent:choose-release-builder-project"),
-  startReleaseBuilder: (tag, projectDirectory, upload) => ipcRenderer.invoke("agent:start-release-builder", tag, projectDirectory, upload),
+  startReleaseBuilder: (tag, projectDirectory, upload, updateType) => ipcRenderer.invoke("agent:start-release-builder", tag, projectDirectory, upload, updateType),
   cancelReleaseBuilder: () => ipcRenderer.invoke("agent:cancel-release-builder"),
   openReleaseBuilderOutput: () => ipcRenderer.invoke("agent:open-release-builder-output"),
   onReleaseBuilderProgress: (callback) => {

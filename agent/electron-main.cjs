@@ -460,7 +460,7 @@ if (!app.requestSingleInstanceLock()) {
       if (result.canceled || !result.filePaths[0]) return current;
       return releaseBuilder.setProjectDirectory(result.filePaths[0]);
     });
-    ipcMain.handle("agent:start-release-builder", async (_event, tag, projectDirectory = "", upload = true) => {
+    ipcMain.handle("agent:start-release-builder", async (_event, tag, projectDirectory = "", upload = true, updateType = "full") => {
       await requireAdminReleaseBuilder();
       let selectedProjectDirectory = String(projectDirectory || releaseBuilder.getState().projectDirectory || "").trim();
       if (!selectedProjectDirectory) {
@@ -472,7 +472,7 @@ if (!app.requestSingleInstanceLock()) {
         if (result.canceled || !result.filePaths[0]) throw new Error("Choose the MediaToolbox source project folder to continue.");
         selectedProjectDirectory = result.filePaths[0];
       }
-      return releaseBuilder.start({ tag, projectDirectory: selectedProjectDirectory, upload: upload !== false });
+      return releaseBuilder.start({ tag, projectDirectory: selectedProjectDirectory, upload: upload !== false, updateType });
     });
     ipcMain.handle("agent:cancel-release-builder", async () => {
       await requireAdminReleaseBuilder();

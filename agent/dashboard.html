@@ -100,9 +100,10 @@
       </section>
       <section id="release-builder-panel" class="panel release-builder-panel hidden" aria-labelledby="release-builder-title">
         <div class="panel-heading"><div><span class="eyebrow">LOCAL MACOS BUILD</span><h2 id="release-builder-title">Build a tagged agent release</h2></div><span id="release-builder-badge" class="badge admin">Admin only</span></div>
-        <p class="panel-description">The source checkout is selected automatically from the configured MediaToolbox folder. Enter the tag after pushing it. If the folder is not found, the build button will ask you to choose it. The local script creates the DMG and ZIP, then uploads them to the draft GitHub release when enabled. No GitHub macOS runner is used.</p>
+        <p class="panel-description">The source checkout is selected automatically from the configured MediaToolbox folder. Enter the tag after pushing it. If the folder is not found, the build button will ask you to choose it. The local script creates the DMG, ZIP, and signed update metadata, then uploads them to the draft GitHub release when enabled. Choose the same update type configured for the Windows/Linux release; use runtime-only only when the Electron app itself does not change. No GitHub macOS runner is used.</p>
         <div class="release-builder-controls">
           <label>Release tag<input id="release-builder-tag" type="text" spellcheck="false" placeholder="agent-v1.7.4" autocomplete="off"></label>
+          <label>Update type<select id="release-builder-update-type"><option value="full" selected>Full installer (recommended)</option><option value="runtime">Runtime-only</option></select></label>
           <div class="release-builder-project"><label>Source project folder<input id="release-builder-project" type="text" readonly placeholder="Detected automatically"></label><button id="choose-release-builder-project" class="button secondary" type="button">Choose folder</button></div>
         </div>
         <label class="release-builder-upload-toggle"><input id="release-builder-upload" type="checkbox" checked> Upload the Mac DMG/ZIP and let the waiting release publish</label>

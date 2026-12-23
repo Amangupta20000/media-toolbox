@@ -20,8 +20,10 @@ creates the production macOS DMG, ZIP, and reusable Mac build cache in
 the Mac assets and cache to the matching draft GitHub release. Windows and Linux
 GitHub jobs start in parallel; uploading the DMG allows the waiting release job
 to publish the completed release. The local runner also creates the signed Mac
-runtime manifest as a full update when the private key is available through
-AGENT_RUNTIME_UPDATE_PRIVATE_KEY or ~/.config/media-toolbox.`);
+runtime manifest on every build. Use --update-type runtime for a runtime-only
+release or --update-type full when the Electron installer must be replaced.
+The private key is read from AGENT_RUNTIME_UPDATE_PRIVATE_KEY or
+~/.config/media-toolbox.`);
 }
 
 function argumentValue(name) {
@@ -107,7 +109,7 @@ async function uploadMacAssets(tag, releaseDirectory) {
   const uploadNames = (await fs.readdir(releaseDirectory)).filter((filename) =>
     /\.(dmg|zip|blockmap)$/i.test(filename)
     || /^latest-mac\.yml$/i.test(filename)
-    || /^agent-runtime-manifest-darwin-arm64\.json$/i.test(filename)
+    || /^agent-runtime-manifest-darwin-(arm64|x64)\.json$/i.test(filename)
     || /^macos-build-cache-darwin-(arm64|x64)\.tar\.gz$/i.test(filename));
   if (!uploadNames.some((filename) => /\.dmg$/i.test(filename))) throw new Error("No macOS DMG was created, so the GitHub release was not updated.");
   await run("gh", ["release", "upload", tag, ...uploadNames.map((filename) => path.join(releaseDirectory, filename)), "--repo", repository, "--clobber"]);
@@ -120,7 +122,10 @@ if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) throw new Error(`Inval
 
 const tag = `agent-v${version}`;
 const requestedTag = argumentValue("--tag");
+const requestedUpdateType = argumentValue("--update-type");
 const shouldUpload = process.argv.includes("--upload");
+const updateType = String(requestedUpdateType || process.env.AGENT_UPDATE_TYPE || githubVariable("AGENT_UPDATE_TYPE") || "full").trim().toLowerCase();
+if (!new Set(["runtime", "full"]).has(updateType)) throw new Error("Update type must be either runtime or full.");
 if (requestedTag && requestedTag !== tag) throw new Error(`Tag ${requestedTag} does not match the agent package version ${version} (expected ${tag}).`);
 const head = git(["rev-parse", "HEAD"]);
 const localTagCommit = git(["rev-list", "-n", "1", tag], { allowFailure: true });
@@ -133,7 +138,7 @@ if (!git(["ls-remote", "--tags", "origin", `refs/tags/${tag}`], { allowFailure: 
 const status = git(["status", "--porcelain"]);
 if (status) throw new Error("The working tree is not clean. Commit or stash changes before creating a release installer.");
 
-const environment = { ...process.env, AGENT_UPDATE_TYPE: "full" };
+const environment = { ...process.env, AGENT_UPDATE_TYPE: updateType };
 for (const name of ["AGENT_LICENSE_PUBLIC_KEY", "AGENT_LICENSE_SERVER_URL", "AGENT_RUNTIME_UPDATE_PUBLIC_KEY"]) {
   if (!String(environment[name] || "").trim()) environment[name] = githubVariable(name);
 }
@@ -157,7 +162,7 @@ if (!runtimePrivateKey.includes("BEGIN PRIVATE KEY")) {
   console.log("No runtime update private key found; the local-only Mac package will not include a signed runtime artifact.");
 }
 
-console.log(`Packaging NativeMedia Agent ${version} for macOS from ${tag}.`);
+console.log(`Packaging NativeMedia Agent ${version} for macOS from ${tag} with ${updateType} update metadata.`);
 console.log("Priming local macOS packaging inputs: Untrunc, staged dependencies, npm ci, and the Electron native rebuild.");
 await run("bash", ["scripts/prepare-untrunc.sh"], { env: environment });
 await run(process.execPath, ["scripts/stage-agent-license-public-key.mjs"], { env: environment });
@@ -177,9 +182,9 @@ const releaseFiles = (await fs.readdir(releaseDirectory)).filter((filename) => /
 if (!releaseFiles.length) throw new Error(`Packaging finished but no DMG or ZIP was found in ${releaseDirectory}.`);
 if (runtimePrivateKey.includes("BEGIN PRIVATE KEY")) {
   await run(process.execPath, ["scripts/package-agent-runtime.mjs", ".agent-build", "release", "darwin", process.arch], {
-    env: { ...environment, AGENT_RUNTIME_UPDATE_PRIVATE_KEY: runtimePrivateKey, AGENT_UPDATE_TYPE: "full" },
+    env: { ...environment, AGENT_RUNTIME_UPDATE_PRIVATE_KEY: runtimePrivateKey, AGENT_UPDATE_TYPE: updateType },
   });
-  console.log("Created the signed macOS full-update runtime manifest and archive.");
+  console.log(`Created the signed macOS ${updateType} runtime manifest and archive.`);
 }
 const cache = await createCacheBundle({ rootDirectory: projectDirectory, outputDirectory: releaseDirectory });
 

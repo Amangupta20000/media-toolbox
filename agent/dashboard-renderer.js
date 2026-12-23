@@ -292,6 +292,7 @@
     releaseBuilderState = state || {};
     const projectInput = el("release-builder-project");
     const tagInput = el("release-builder-tag");
+    const updateTypeInput = el("release-builder-update-type");
     const statusPanel = el("release-builder-status");
     const log = el("release-builder-log");
     const artifacts = el("release-builder-artifacts-list");
@@ -299,9 +300,10 @@
     const cancel = el("cancel-release-builder");
     const openOutput = el("open-release-builder-output");
     const upload = el("release-builder-upload");
-    if (!projectInput || !tagInput || !statusPanel || !log || !artifacts || !start || !cancel || !openOutput || !upload) return;
+    if (!projectInput || !tagInput || !updateTypeInput || !statusPanel || !log || !artifacts || !start || !cancel || !openOutput || !upload) return;
     if (document.activeElement !== projectInput) projectInput.value = state.projectDirectory || "";
     if (state.tag && document.activeElement !== tagInput) tagInput.value = state.tag;
+    if (document.activeElement !== updateTypeInput) updateTypeInput.value = state.updateType === "runtime" ? "runtime" : "full";
     const status = state.status || "idle";
     const running = Boolean(state.running || status === "running");
     const statusText = status === "failed" || status === "cancelled" ? (state.error || "The macOS build did not complete.") : status === "completed" ? `Created ${state.artifacts?.length || 0} installer file(s). Uploading the Mac assets lets the waiting release publish.` : status === "running" ? "The local packaging process is running. Windows and Linux can build on GitHub in parallel. Output is shown below." : state.platform === "darwin" ? "Windows and Linux start on GitHub immediately. Build the Mac installer and upload it to finish the release." : "This release builder runs only on macOS.";
@@ -1886,7 +1888,8 @@
     const projectDirectory = el("release-builder-project").value.trim();
     button.disabled = true;
     const upload = el("release-builder-upload").checked;
-    try { renderReleaseBuilderState(await api.startReleaseBuilder(tag, projectDirectory, upload)); } catch (error) { showNotice(error.message || "The macOS release build could not be started."); }
+    const updateType = el("release-builder-update-type").value;
+    try { renderReleaseBuilderState(await api.startReleaseBuilder(tag, projectDirectory, upload, updateType)); } catch (error) { showNotice(error.message || "The macOS release build could not be started."); }
     finally { renderReleaseBuilderState(releaseBuilderState); }
   });
   el("cancel-release-builder")?.addEventListener("click", async () => {

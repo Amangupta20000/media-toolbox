@@ -7,6 +7,7 @@ const { execFileSync, spawn } = require("node:child_process");
 const MAX_LOG_LENGTH = 240_000;
 const TAG_PATTERN = /^agent-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const MIN_NODE_VERSION = [20, 9, 0];
+const UPDATE_TYPES = new Set(["runtime", "full"]);
 
 function isProjectDirectory(projectDirectory) {
   const value = String(projectDirectory || "").trim();
@@ -79,6 +80,11 @@ function nodeVersion(filename) {
   }
 }
 
+function normalizeUpdateType(value) {
+  const normalized = String(value || "").trim().toLowerCase();
+  return UPDATE_TYPES.has(normalized) ? normalized : "full";
+}
+
 function executable(command, environment = process.env) {
   if (command === "node") {
     const selected = nodeCandidates(environment).find((candidate) => {
@@ -133,6 +139,7 @@ class ReleaseBuilder {
       status: "idle",
       platform,
       tag: "",
+      updateType: normalizeUpdateType(configuration.updateType),
       projectDirectory: discoverProjectDirectory(configuration.projectDirectory),
       outputDirectory: "",
       artifacts: [],
@@ -160,7 +167,7 @@ class ReleaseBuilder {
     await fsp.access(scriptPath, fs.constants.R_OK);
     await fsp.access(packagePath, fs.constants.R_OK);
     await fsp.mkdir(path.dirname(this.configurationPath), { recursive: true });
-    await fsp.writeFile(this.configurationPath, `${JSON.stringify({ projectDirectory: value }, null, 2)}\n`, { mode: 0o600 });
+    await fsp.writeFile(this.configurationPath, `${JSON.stringify({ projectDirectory: value, updateType: this.state.updateType }, null, 2)}\n`, { mode: 0o600 });
     this.state.projectDirectory = value;
     this.emit({ projectDirectory: value, error: "" });
     return this.getState();
@@ -173,11 +180,13 @@ class ReleaseBuilder {
     this.emit({ log: this.log });
   }
 
-  async start({ tag, projectDirectory, upload = true } = {}) {
+  async start({ tag, projectDirectory, upload = true, updateType = "full" } = {}) {
     if (this.platform !== "darwin") throw new Error("The local macOS release builder is available only on macOS.");
     if (this.child) throw new Error("A macOS release build is already running.");
     const requestedTag = String(tag || "").trim();
     if (!TAG_PATTERN.test(requestedTag)) throw new Error("Enter a tag like agent-v1.7.4.");
+    const selectedUpdateType = String(updateType || "").trim().toLowerCase();
+    if (!UPDATE_TYPES.has(selectedUpdateType)) throw new Error("Update type must be either runtime or full.");
     const rawDirectory = String(projectDirectory || this.state.projectDirectory || "").trim();
     if (!rawDirectory) throw new Error("The MediaToolbox project folder was not found automatically. Choose the source project folder.");
     const selectedDirectory = path.resolve(rawDirectory);
@@ -185,14 +194,15 @@ class ReleaseBuilder {
     await fsp.access(scriptPath, fs.constants.R_OK);
     await fsp.access(path.join(selectedDirectory, "agent", "package.json"), fs.constants.R_OK);
     await this.setProjectDirectory(selectedDirectory);
+    await fsp.writeFile(this.configurationPath, `${JSON.stringify({ projectDirectory: selectedDirectory, updateType: selectedUpdateType }, null, 2)}\n`, { mode: 0o600 });
 
     const node = executable("node", process.env);
-    const environment = { ...process.env, PATH: normalizedPath(process.env, node), AGENT_UPDATE_TYPE: "full" };
+    const environment = { ...process.env, PATH: normalizedPath(process.env, node), AGENT_UPDATE_TYPE: selectedUpdateType };
     this.cancelRequested = false;
-    this.log = `Starting local macOS release builder for ${requestedTag}.\nProject: ${selectedDirectory}\nNode: ${node} (${nodeVersion(node)})\n\nWindows and Linux GitHub jobs can run in parallel. Uploading the Mac assets will allow the waiting release job to publish.\n\n`;
-    this.emit({ status: "running", tag: requestedTag, outputDirectory: path.join(selectedDirectory, ".agent-build", "release"), artifacts: [], exitCode: null, startedAt: new Date().toISOString(), finishedAt: null, error: "", log: this.log });
+    this.log = `Starting local macOS release builder for ${requestedTag}.\nProject: ${selectedDirectory}\nNode: ${node} (${nodeVersion(node)})\nUpdate type: ${selectedUpdateType}\n\nWindows and Linux GitHub jobs can run in parallel. Uploading the Mac assets will allow the waiting release job to publish.\n\n`;
+    this.emit({ status: "running", tag: requestedTag, updateType: selectedUpdateType, outputDirectory: path.join(selectedDirectory, ".agent-build", "release"), artifacts: [], exitCode: null, startedAt: new Date().toISOString(), finishedAt: null, error: "", log: this.log });
 
-    const scriptArguments = [scriptPath, "--tag", requestedTag];
+    const scriptArguments = [scriptPath, "--tag", requestedTag, "--update-type", selectedUpdateType];
     if (upload) scriptArguments.push("--upload");
     const child = spawn(node, scriptArguments, {
       cwd: selectedDirectory,

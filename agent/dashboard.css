@@ -168,3 +168,6 @@
 
 /* The segment into an active Android connection step is part of the active path. */
 .automation-android-device-step.running:not(:first-child)::before{background:#9ed6bd}
+.release-builder-controls select{width:100%;box-sizing:border-box;border:1px solid #6e6045;border-radius:9px;background:#101513;color:#d0cbbf;padding:11px;font:inherit;letter-spacing:normal;text-transform:none}
+.release-builder-controls{grid-template-columns:minmax(180px,.6fr) minmax(180px,.6fr) minmax(0,1.4fr)}
+@media(max-width:760px){.release-builder-controls{grid-template-columns:1fr}}
