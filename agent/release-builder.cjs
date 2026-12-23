@@ -6,6 +6,7 @@ const { execFileSync, spawn } = require("node:child_process");
 
 const MAX_LOG_LENGTH = 240_000;
 const TAG_PATTERN = /^agent-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const MIN_NODE_VERSION = [20, 9, 0];
 
 function isProjectDirectory(projectDirectory) {
   const value = String(projectDirectory || "").trim();
@@ -34,7 +35,59 @@ function discoverProjectDirectory(configuredDirectory = "") {
     .find((candidate) => isProjectDirectory(candidate)) || "";
 }
 
-function executable(command) {
+function versionParts(value) {
+  const match = String(value || "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
+  return match ? match.slice(1).map(Number) : null;
+}
+
+function meetsMinimumVersion(value, minimum = MIN_NODE_VERSION) {
+  const current = versionParts(value);
+  if (!current) return false;
+  for (let index = 0; index < minimum.length; index += 1) {
+    if (current[index] !== minimum[index]) return current[index] > minimum[index];
+  }
+  return true;
+}
+
+function nodeCandidates(environment) {
+  const pathValue = String(environment.PATH || "").split(path.delimiter).filter(Boolean);
+  const candidates = pathValue.map((directory) => path.join(directory, "node"));
+  const homeDirectory = os.homedir();
+  const nvmDirectory = path.join(homeDirectory, ".nvm", "versions", "node");
+  try {
+    candidates.push(...fs.readdirSync(nvmDirectory)
+      .sort()
+      .reverse()
+      .map((version) => path.join(nvmDirectory, version, "bin", "node")));
+  } catch { /* NVM is optional. */ }
+  candidates.push(
+    path.join(homeDirectory, ".volta", "bin", "node"),
+    path.join(homeDirectory, ".asdf", "shims", "node"),
+    "/opt/homebrew/bin/node",
+    "/usr/local/bin/node",
+    "/usr/bin/node",
+    "/bin/node",
+  );
+  return [...new Set(candidates)];
+}
+
+function nodeVersion(filename) {
+  try {
+    return execFileSync(filename, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+}
+
+function executable(command, environment = process.env) {
+  if (command === "node") {
+    const selected = nodeCandidates(environment).find((candidate) => {
+      try { fs.accessSync(candidate, fs.constants.X_OK); } catch { return false; }
+      return meetsMinimumVersion(nodeVersion(candidate));
+    });
+    if (!selected) throw new Error("Node.js >=20.9.0 is required for the macOS release builder. Install Node 20 or newer and try again.");
+    return selected;
+  }
   const candidates = process.platform === "darwin"
     ? ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
     : ["/usr/local/bin", "/usr/bin", "/bin"];
@@ -49,8 +102,10 @@ function executable(command) {
   return command;
 }
 
-function normalizedPath(environment) {
+function normalizedPath(environment, preferredExecutable = "") {
   const paths = String(environment.PATH || "").split(path.delimiter).filter(Boolean);
+  const preferredDirectory = preferredExecutable ? path.dirname(preferredExecutable) : "";
+  if (preferredDirectory && !paths.includes(preferredDirectory)) paths.unshift(preferredDirectory);
   for (const directory of process.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] : ["/usr/local/bin", "/usr/bin", "/bin"]) {
     if (!paths.includes(directory)) paths.push(directory);
   }
@@ -131,10 +186,10 @@ class ReleaseBuilder {
     await fsp.access(path.join(selectedDirectory, "agent", "package.json"), fs.constants.R_OK);
     await this.setProjectDirectory(selectedDirectory);
 
-    const environment = { ...process.env, PATH: normalizedPath(process.env), AGENT_UPDATE_TYPE: "full" };
-    const node = executable("node");
+    const node = executable("node", process.env);
+    const environment = { ...process.env, PATH: normalizedPath(process.env, node), AGENT_UPDATE_TYPE: "full" };
     this.cancelRequested = false;
-    this.log = `Starting local macOS release builder for ${requestedTag}.\nProject: ${selectedDirectory}\nNode: ${node}\n\n`;
+    this.log = `Starting local macOS release builder for ${requestedTag}.\nProject: ${selectedDirectory}\nNode: ${node} (${nodeVersion(node)})\n\n`;
     this.emit({ status: "running", tag: requestedTag, outputDirectory: path.join(selectedDirectory, ".agent-build", "release"), artifacts: [], exitCode: null, startedAt: new Date().toISOString(), finishedAt: null, error: "", log: this.log });
 
     const scriptArguments = [scriptPath, "--tag", requestedTag];
