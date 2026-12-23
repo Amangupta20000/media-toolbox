@@ -1802,6 +1802,7 @@ async function processVideoUrlToMp4(job) {
       ...(Array.isArray(job.privateCookies) && job.privateCookies.length ? ["--cookies", cookiesPath] : []),
       "--retries", "3",
       "--fragment-retries", "3",
+      "--abort-on-unavailable-fragments",
       "--concurrent-fragments", String(downloadProfile.concurrentFragments),
       ...(preserveHlsTimestamps ? ["--hls-use-mpegts", "--postprocessor-args", "Merger+ffmpeg:-copyts -start_at_zero -avoid_negative_ts disabled"] : []),
       "--proxy", proxy.url,
@@ -1809,6 +1810,7 @@ async function processVideoUrlToMp4(job) {
       ...safeCaptureHeaders,
       "-f", videoDownloadFormatSelector({
         fixedMediaSource,
+        segmented: downloadProfile.segmented,
         selectedAxis,
         selectedHeight: hasSelectedHeight ? selectedHeight : null,
         selectedLanguage: hasSelectedLanguage ? selectedLanguage : "",
@@ -1854,6 +1856,7 @@ async function processVideoUrlToMp4(job) {
     const downloadedFiles = (await downloadedVideoFiles(jobDir)).sort((left, right) => right.bytes - left.bytes);
     const source = downloadedFiles[0];
     if (!source?.path || source.bytes <= 0) throw new Error("The downloader finished without creating a video file.");
+    if (source.bytes < 1024) throw new Error(`The video site returned only ${formatProgressBytes(source.bytes)} instead of a playable media file. Its HLS stream may be expired, protected, or require browser capture.`);
     updateJob(job.id, { downloadedBytes: source.bytes });
     appendJobLog(job.id, `Downloaded video size before conversion: ${formatProgressBytes(source.bytes)}.`, "info");
     updateJob(job.id, { progress: 58, stage: "Preparing MP4", message: "Checking stream codecs and preparing an MP4 result.", phaseProgress: 100, phaseLabel: "Download complete", phaseMessage: `Downloaded ${formatProgressBytes(source.bytes)}.` });

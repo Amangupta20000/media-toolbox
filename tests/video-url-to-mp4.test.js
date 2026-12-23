@@ -45,6 +45,7 @@ test("preserves the selected resolution and audio language for job submission", 
 
 test("requires an audio stream in every yt-dlp video selector", () => {
   assert.equal(videoDownloadFormatSelector(), "bestvideo[vcodec^=avc1]+bestaudio/bestvideo+bestaudio/best");
+  assert.equal(videoDownloadFormatSelector({ segmented: true }), "best/bestvideo[vcodec^=avc1]+bestaudio/bestvideo+bestaudio");
   const selected = videoDownloadFormatSelector({ selectedAxis: "height", selectedHeight: 720, selectedLanguage: "ta" });
   assert.equal(selected, "bestvideo[height<=720][vcodec^=avc1]+bestaudio[language=ta]/bestvideo[height<=720][vcodec^=avc1]+bestaudio/bestvideo[height<=720]+bestaudio[language=ta]/bestvideo[height<=720]+bestaudio/best[height<=720]");
   assert.match(videoDownloadFormatSelector({ selectedAxis: "width", selectedHeight: 1080, selectedLanguage: "ta" }), /bestaudio\[language=ta\]/);
