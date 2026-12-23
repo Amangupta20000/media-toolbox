@@ -12,6 +12,7 @@ import videoUrlJobsHandler from "../pages/api/admin/video-url-jobs.js";
 import { DENO_RELEASES, DENO_VERSION } from "../scripts/download-deno.mjs";
 import { YT_DLP_VERSION } from "../scripts/download-yt-dlp.mjs";
 import { videoDownloadProfile } from "../lib/video-download-profile.js";
+import { separateTracksMergeContainers } from "../lib/video-source-merge.js";
 import { videoSyncPlan } from "../lib/video-sync-plan.js";
 
 const require = createRequire(import.meta.url);
@@ -51,6 +52,11 @@ test("requires an audio stream in every yt-dlp video selector", () => {
   assert.match(videoDownloadFormatSelector({ selectedAxis: "width", selectedHeight: 1080, selectedLanguage: "ta" }), /bestaudio\[language=ta\]/);
   assert.ok(videoDownloadFormatSelector({ selectedHeight: 720 }).split("/").every((branch) => branch.includes("+") || /^best\[/.test(branch)));
   assert.equal(videoDownloadFormatSelector({ fixedMediaSource: true }), "bestvideo*+bestaudio/best");
+});
+
+test("merges compatible separate tracks into MP4 before falling back to MKV", () => {
+  assert.deepEqual(separateTracksMergeContainers({ streams: [{ codec_type: "video", codec_name: "h264" }] }, { streams: [{ codec_type: "audio", codec_name: "aac" }] }), ["mp4", "mkv"]);
+  assert.deepEqual(separateTracksMergeContainers({ streams: [{ codec_type: "video", codec_name: "vp9" }] }, { streams: [{ codec_type: "audio", codec_name: "opus" }] }), ["mkv"]);
 });
 
 test("uses bounded parallel fragments for captured manifests and a conservative profile otherwise", () => {
@@ -160,6 +166,7 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   const electronMain = await fs.readFile(new URL("../agent/electron-main.cjs", import.meta.url), "utf8");
   const probeSource = await fs.readFile(new URL("../lib/video-url-probe.js", import.meta.url), "utf8");
   const videoOptions = await fs.readFile(new URL("../lib/video-url-options.js", import.meta.url), "utf8");
+  const sourceMerge = await fs.readFile(new URL("../lib/video-source-merge.js", import.meta.url), "utf8");
   const agentServer = await fs.readFile(new URL("../agent/server.js", import.meta.url), "utf8");
   const jobIntake = await fs.readFile(new URL("../lib/job-intake.js", import.meta.url), "utf8");
   const dashboard = await fs.readFile(new URL("../agent/dashboard.html", import.meta.url), "utf8");
@@ -214,7 +221,11 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(worker, /fixedMediaSource/);
   assert.match(worker, /videoDownloadFormatSelector/);
   assert.match(worker, /prepareDownloadedVideoSource/);
-  assert.match(worker, /video-source-with-audio\.mkv/);
+  assert.match(worker, /video-source-with-audio\.\$\{container\}/);
+  assert.match(worker, /avoid_negative_ts/);
+  assert.match(worker, /mergeContainer/);
+  assert.match(sourceMerge, /separateTracksMergeContainers/);
+  assert.match(sourceMerge, /\["mp4", "mkv"\]/);
   assert.match(worker, /if \(!audioStream\)/);
   assert.match(worker, /if \(!outputAudioStream\)/);
   assert.match(videoOptions, /bestvideo\*\+bestaudio\/best/);

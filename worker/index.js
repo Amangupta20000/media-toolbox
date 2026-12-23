@@ -20,6 +20,7 @@ import { PDF_EDITOR_OBJECT_MARKER, attachEditablePdfProject, createEditableProje
 import { startPublicFetchProxy } from "../lib/video-url-security.js";
 import { videoDownloadProfile } from "../lib/video-download-profile.js";
 import { videoDownloadFormatSelector } from "../lib/video-url-options.js";
+import { separateTracksMergeContainers } from "../lib/video-source-merge.js";
 import { videoSyncPlan } from "../lib/video-sync-plan.js";
 
 let sharpPromise;
@@ -1690,26 +1691,41 @@ async function prepareDownloadedVideoSource({ directory, files, ffprobe, ffmpeg,
     .filter((file) => !hasStream(file, "video") && hasStream(file, "audio"))
     .sort((left, right) => right.bytes - left.bytes)[0];
   if (video && audio) {
-    const mergedPath = path.join(directory, "video-source-with-audio.mkv");
-    const merge = await runCommand(ffmpeg, [
-      "-y", "-hide_banner", "-v", "error",
-      "-i", video.path,
-      "-i", audio.path,
-      "-map", "0:v:0",
-      "-map", "1:a:0",
-      "-map_metadata", "0",
-      "-c", "copy",
-      mergedPath,
-    ], {
-      timeoutMs: 10 * 60 * 1000,
-      cancelWhen: () => cancellationRequested(jobId),
-    });
-    if (merge.code === 0 && fs.existsSync(mergedPath)) {
+    const mergeContainers = separateTracksMergeContainers(video.info, audio.info);
+    for (const container of mergeContainers) {
+      const mergedPath = path.join(directory, `video-source-with-audio.${container}`);
+      const mergeArgs = [
+        "-y", "-hide_banner", "-v", "error",
+        "-i", video.path,
+        "-i", audio.path,
+        "-map", "0:v:0",
+        "-map", "1:a:0",
+        "-map_metadata", "0",
+        "-c", "copy",
+      ];
+      if (container === "mp4") {
+        // Normalize negative HLS timestamps while keeping both compatible
+        // streams copied. If MP4 rejects the timestamps, the loop falls back
+        // to the MKV container below.
+        mergeArgs.push("-avoid_negative_ts", "make_zero", "-movflags", "+faststart");
+      }
+      mergeArgs.push(mergedPath);
+      const merge = await runCommand(ffmpeg, mergeArgs, {
+        timeoutMs: 10 * 60 * 1000,
+        cancelWhen: () => cancellationRequested(jobId),
+      });
+      if (merge.code !== 0 || !fs.existsSync(mergedPath)) continue;
       const mergedInfo = await probeVideoFile(ffprobe, mergedPath, jobId).catch(() => null);
       if (mergedInfo && Array.isArray(mergedInfo.streams)
         && mergedInfo.streams.some((stream) => stream.codec_type === "video")
         && mergedInfo.streams.some((stream) => stream.codec_type === "audio")) {
-        return { path: mergedPath, bytes: await bytes(mergedPath), info: mergedInfo, merged: true };
+        return {
+          path: mergedPath,
+          bytes: await bytes(mergedPath),
+          info: mergedInfo,
+          merged: true,
+          mergeContainer: container,
+        };
       }
     }
   }
@@ -1903,7 +1919,11 @@ async function processVideoUrlToMp4(job) {
     if (!source?.path || source.bytes <= 0) throw new Error("The downloader finished without creating a video file.");
     if (source.bytes < 1024) throw new Error(`The video site returned only ${formatProgressBytes(source.bytes)} instead of a playable media file. Its HLS stream may be expired, protected, or require browser capture.`);
     updateJob(job.id, { downloadedBytes: source.bytes });
-    if (source.merged) appendJobLog(job.id, "The downloader returned separate video and audio files. Merged both tracks before conversion.", "info");
+    if (source.merged) {
+      appendJobLog(job.id, source.mergeContainer === "mp4"
+        ? "The downloader returned separate H.264 video and AAC audio files. Merged both tracks directly into MP4 without re-encoding."
+        : "The downloader returned separate video and audio files. MP4 stream copy was unavailable, so both tracks were merged into MKV before conversion.", "info");
+    }
     appendJobLog(job.id, `Downloaded video size before conversion: ${formatProgressBytes(source.bytes)}.`, "info");
     updateJob(job.id, { progress: 58, stage: "Preparing MP4", message: "Checking stream codecs and preparing an MP4 result.", phaseProgress: 100, phaseLabel: "Download complete", phaseMessage: `Downloaded ${formatProgressBytes(source.bytes)}.` });
     appendJobLog(job.id, "Downloaded source received. Inspecting video and audio streams.", "info");
