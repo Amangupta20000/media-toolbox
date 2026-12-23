@@ -12207,6 +12207,10 @@ html body .app-shell.home-page-shell .adsterra-standard-ad {
 .file-transfer-qr-wrap canvas { display: block; max-width: 100%; height: auto; }
 .file-transfer-qr-error { display: flex; gap: 7px; align-items: center; padding: 12px; color: #986d35; font-size: 11px; line-height: 1.4; }
 .file-transfer-qr-caption { color: var(--navy); font-size: 11px; }
+.file-transfer-qr-expiry { display: inline-flex; align-items: baseline; gap: 7px; margin-top: 8px; padding: 6px 10px; color: #718797; background: #f5f9fb; border: 1px solid #dce6eb; border-radius: 7px; font-size: 10px; }
+.file-transfer-qr-expiry strong { color: var(--navy); font: 850 14px/1 "DM Mono", ui-monospace, monospace; letter-spacing: .04em; }
+.file-transfer-qr-expiry.urgent { color: #9b633d; background: #fff7ef; border-color: #f0cdb5; }
+.file-transfer-qr-expiry.urgent strong { color: #b24e32; }
 .file-transfer-frame-note { max-width: 310px; margin: 8px 0 0; color: #8c9ba8; font-size: 10px; line-height: 1.4; }
 .file-transfer-code-actions { display: flex; justify-content: center; margin-top: 11px; }
 .file-transfer-pairing-card { display: grid; align-content: start; gap: 12px; }
@@ -12438,8 +12442,17 @@ html body .app-shell.home-page-shell .adsterra-standard-ad {
 }
 .design2-file-transfer .file-transfer-trust-row,
 .design2-file-transfer .file-transfer-eta,
-.design2-file-transfer .file-transfer-qr-caption {
+.design2-file-transfer .file-transfer-qr-caption,
+.design2-file-transfer .file-transfer-qr-expiry {
   color: var(--design2-muted);
+}
+.design2-file-transfer .file-transfer-qr-expiry {
+  background: rgba(216, 180, 111, .09);
+  border-color: rgba(216, 180, 111, .4);
+}
+.design2-file-transfer .file-transfer-qr-expiry strong,
+.design2-file-transfer .file-transfer-qr-expiry.urgent strong {
+  color: var(--design2-gold);
 }
 .design2-file-transfer .file-transfer-trust-row svg,
 .design2-file-transfer .file-transfer-eta svg {

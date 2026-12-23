@@ -38,6 +38,7 @@ test("two browser pages can complete the QR handshake and stream a small file", 
   await closeLaunchOffer(sender);
   await sender.getByRole("button", { name: "Generate pairing code" }).click();
   await expect(sender.locator("[data-transfer-code]")).toBeVisible({ timeout: 30_000 });
+  await expect(sender.locator("[data-pairing-expiry]")).toHaveText(/QR expires in\s*\d+:\d+/);
   const offerUrl = await sender.locator("[data-transfer-code]").getAttribute("data-transfer-code");
 
   await receiver.goto(offerUrl);
