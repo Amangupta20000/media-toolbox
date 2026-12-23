@@ -19,6 +19,7 @@ import { pdfEditBaseStem } from "../lib/pdf-filenames.js";
 import { PDF_EDITOR_OBJECT_MARKER, attachEditablePdfProject, createEditableProject } from "../lib/pdf-editor-project.js";
 import { startPublicFetchProxy } from "../lib/video-url-security.js";
 import { videoDownloadProfile } from "../lib/video-download-profile.js";
+import { videoDownloadFormatSelector } from "../lib/video-url-options.js";
 import { videoSyncPlan } from "../lib/video-sync-plan.js";
 
 let sharpPromise;
@@ -1806,11 +1807,12 @@ async function processVideoUrlToMp4(job) {
       "--proxy", proxy.url,
       "--js-runtimes", `deno:${deno}`,
       ...safeCaptureHeaders,
-      "-f", fixedMediaSource
-        ? "bestvideo*+bestaudio/best"
-        : hasSelectedHeight
-        ? `bestvideo[${selectedAxis}<=${selectedHeight}][vcodec^=avc1]+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/bestvideo[${selectedAxis}<=${selectedHeight}]+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/best[${selectedAxis}<=${selectedHeight}]`
-        : `bestvideo*+${hasSelectedLanguage ? `bestaudio[language=${selectedLanguage}]` : "bestaudio"}/best`,
+      "-f", videoDownloadFormatSelector({
+        fixedMediaSource,
+        selectedAxis,
+        selectedHeight: hasSelectedHeight ? selectedHeight : null,
+        selectedLanguage: hasSelectedLanguage ? selectedLanguage : "",
+      }),
       "--merge-output-format", "mp4",
       "-o", downloadTemplate,
       sourceUrl,
@@ -1861,6 +1863,7 @@ async function processVideoUrlToMp4(job) {
     const videoStream = sourceStreams.find((stream) => stream.codec_type === "video");
     if (!videoStream) throw new Error("The downloaded source did not contain a video track.");
     const audioStream = sourceStreams.find((stream) => stream.codec_type === "audio");
+    if (!audioStream) throw new Error("The downloaded source did not contain an audio track. Choose a video source with audio and try again.");
     const syncPlan = videoSyncPlan({
       formatName: sourceInfo.format?.format_name,
       videoCodec: videoStream.codec_name,
@@ -1888,6 +1891,7 @@ async function processVideoUrlToMp4(job) {
     }
     const outputVideoStream = outputStreams.find((stream) => stream.codec_type === "video");
     const outputAudioStream = outputStreams.find((stream) => stream.codec_type === "audio");
+    if (!outputAudioStream) throw new Error("The generated MP4 did not contain an audio track. Choose a video source with audio and try again.");
     if (syncPlan.mode === "audio-sync" && outputVideoStream && outputAudioStream) {
       const outputVideoDuration = Number(outputVideoStream.duration);
       const outputAudioDuration = Number(outputAudioStream.duration);

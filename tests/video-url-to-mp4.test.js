@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import http from "node:http";
 import test from "node:test";
 import { validateVideoUrlSource } from "../lib/job-intake.js";
-import { selectedVideoOptions } from "../lib/video-url-options.js";
+import { selectedVideoOptions, videoDownloadFormatSelector } from "../lib/video-url-options.js";
 import { isPrivateNetworkAddress, isPrivateNetworkHostname, resolvePublicAddress, startPublicFetchProxy, validatePublicHttpUrl } from "../lib/video-url-security.js";
 import { metadataForPathname, PUBLIC_ROUTES } from "../lib/site-metadata.js";
 import { createAdminVideoUrlGrant, verifyAdminVideoUrlGrant } from "../pages/api/admin/session.js";
@@ -41,6 +41,15 @@ test("preserves the selected resolution and audio language for job submission", 
     videoAxis: "",
     audioLanguage: "",
   });
+});
+
+test("requires an audio stream in every yt-dlp video selector", () => {
+  assert.equal(videoDownloadFormatSelector(), "bestvideo[vcodec^=avc1]+bestaudio/bestvideo+bestaudio/best");
+  const selected = videoDownloadFormatSelector({ selectedAxis: "height", selectedHeight: 720, selectedLanguage: "ta" });
+  assert.equal(selected, "bestvideo[height<=720][vcodec^=avc1]+bestaudio[language=ta]/bestvideo[height<=720][vcodec^=avc1]+bestaudio/bestvideo[height<=720]+bestaudio[language=ta]/bestvideo[height<=720]+bestaudio/best[height<=720]");
+  assert.match(videoDownloadFormatSelector({ selectedAxis: "width", selectedHeight: 1080, selectedLanguage: "ta" }), /bestaudio\[language=ta\]/);
+  assert.ok(videoDownloadFormatSelector({ selectedHeight: 720 }).split("/").every((branch) => branch.includes("+") || /^best\[/.test(branch)));
+  assert.equal(videoDownloadFormatSelector({ fixedMediaSource: true }), "bestvideo*+bestaudio/best");
 });
 
 test("uses bounded parallel fragments for captured manifests and a conservative profile otherwise", () => {
@@ -149,6 +158,7 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   const processingClient = await fs.readFile(new URL("../components/processing-client.js", import.meta.url), "utf8");
   const electronMain = await fs.readFile(new URL("../agent/electron-main.cjs", import.meta.url), "utf8");
   const probeSource = await fs.readFile(new URL("../lib/video-url-probe.js", import.meta.url), "utf8");
+  const videoOptions = await fs.readFile(new URL("../lib/video-url-options.js", import.meta.url), "utf8");
   const agentServer = await fs.readFile(new URL("../agent/server.js", import.meta.url), "utf8");
   const jobIntake = await fs.readFile(new URL("../lib/job-intake.js", import.meta.url), "utf8");
   const dashboard = await fs.readFile(new URL("../agent/dashboard.html", import.meta.url), "utf8");
@@ -201,7 +211,10 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(worker, /overallDownloadProgress/);
   assert.match(worker, /--continue/);
   assert.match(worker, /fixedMediaSource/);
-  assert.match(worker, /bestvideo\*\+bestaudio\/best/);
+  assert.match(worker, /videoDownloadFormatSelector/);
+  assert.match(worker, /if \(!audioStream\)/);
+  assert.match(worker, /if \(!outputAudioStream\)/);
+  assert.match(videoOptions, /bestvideo\*\+bestaudio\/best/);
   assert.match(worker, /pauseRequested/);
   assert.match(worker, /function humanReadableDuration\(value\)/);
   assert.match(worker, /time \$\{readableTime\}/);
