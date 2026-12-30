@@ -13,6 +13,7 @@
   let licenseServerNotice = "";
   let licenseServerNoticeKind = "";
   let updateDismissTimer = null;
+  let lastUpdateState = {};
   let licenseAuditItems = [];
   let licenseAuditStoragePath = "";
   let licenseAuditSearch = "";
@@ -1149,7 +1150,61 @@
     api.openWebsiteHome().catch((error) => showNotice(error.message || "The NativeMedia Agent website could not be opened."));
   });
 
+  function renderUpdateReleaseList(value = {}) {
+    const container = el("agent-update-releases");
+    if (!container) return;
+    const releases = Array.isArray(value.releaseList) ? value.releaseList.filter((release) => release?.version && release?.url) : [];
+    container.classList.toggle("hidden", !releases.length);
+    container.innerHTML = releases.map((release) => {
+      const updateType = release.updateType === "full" ? "Full installer" : "Runtime-only";
+      const followupNote = release.followsFullRelease ? "Marked full because it follows a full installer release." : release.declaredUpdateType === "runtime" ? "The signed runtime package can update processing without replacing the app." : "This release includes the complete agent installer.";
+      return `<article class="update-release"><div class="update-release-details"><button class="update-release-version" type="button" data-release-version="${escapeHtml(release.version)}">v${escapeHtml(release.version)}</button><div class="update-release-meta"><strong>${updateType}</strong>${release.releaseDate ? ` · ${escapeHtml(new Date(release.releaseDate).toLocaleDateString())}` : ""}<small>${escapeHtml(followupNote)}</small></div></div><button class="button secondary" type="button" data-release-version="${escapeHtml(release.version)}">Download full installer</button></article>`;
+    }).join("");
+  }
+
+  function renderMandatoryUpdate(mandatory = null, updateValue = lastUpdateState) {
+    const overlay = el("mandatory-update-overlay");
+    const title = el("mandatory-update-title");
+    const message = el("mandatory-update-message");
+    const deadline = el("mandatory-update-deadline");
+    const action = el("mandatory-update-action");
+    if (!overlay || !title || !message || !deadline || !action) return;
+    const authorization = currentState?.authorization || {};
+    const state = mandatory || authorization.mandatoryUpdate || null;
+    const required = Boolean(state?.required || authorization.mandatoryUpdateRequired);
+    overlay.classList.toggle("hidden", !required);
+    el("dashboard-content")?.toggleAttribute("inert", required);
+    el("dashboard-tabs")?.toggleAttribute("inert", required);
+    document.querySelector(".topbar")?.toggleAttribute("inert", required);
+    document.body.classList.toggle("mandatory-update-active", required);
+    if (!required) {
+      action.dataset.mandatoryAction = "";
+      return;
+    }
+    const targetRelease = Array.isArray(updateValue?.releaseList)
+      ? updateValue.releaseList.find((release) => release?.version === state?.targetVersion)
+      : null;
+    const fullRequired = updateValue?.status === "full-required"
+      || updateValue?.updateType === "full"
+      || targetRelease?.updateType === "full"
+      || updateValue?.kind === "electron"
+      || (state?.required && updateValue?.kind !== "runtime");
+    const installReady = updateValue?.status === "downloaded";
+    title.textContent = state?.targetVersion ? `Update the app to continue · v${String(state.targetVersion).replace(/^v/i, "")}` : "Update the app to continue";
+    message.textContent = installReady
+      ? "The update is ready. Restart the agent now to install it and unlock the dashboard."
+      : fullRequired
+        ? "A full agent installer is required. Download and install the latest release before using the agent again."
+        : "This update is required before local processing, login, or Admin access can continue.";
+    deadline.textContent = state?.deadlineAt ? `The update grace period ended on ${new Date(state.deadlineAt).toLocaleString()}.` : "The update grace period has ended.";
+    action.textContent = installReady ? "Restart and install" : fullRequired ? "Download full installer" : "Update now";
+    action.dataset.mandatoryAction = installReady ? "install" : fullRequired ? "download-installer" : "download";
+    action.disabled = false;
+  }
+
   function renderUpdate(value = {}) {
+    lastUpdateState = value || {};
+    renderMandatoryUpdate(lastUpdateState.mandatoryUpdate, lastUpdateState);
     const panel = el("agent-update-panel");
     const title = el("agent-update-title");
     const message = el("agent-update-message");
@@ -1159,11 +1214,13 @@
     const guidance = el("agent-update-guidance");
     if (!panel || !title || !message || !action || !progress || !progressBar) return;
     const status = value.status || "unavailable";
+    renderUpdateReleaseList(value);
+    const hasReleaseList = Array.isArray(value.releaseList) && value.releaseList.length > 0;
     if (updateDismissTimer) window.clearTimeout(updateDismissTimer);
     updateDismissTimer = null;
     const fullRequired = status === "full-required" || value.updateType === "full";
     const runtime = value.kind === "runtime" && !fullRequired;
-    const visible = ["checking", "available", "up-to-date", "downloading", "downloaded", "error", "manual", "full-required"].includes(status);
+    const visible = hasReleaseList || ["checking", "available", "up-to-date", "downloading", "downloaded", "error", "manual", "full-required"].includes(status);
     panel.classList.toggle("hidden", !visible);
     panel.classList.toggle("update-error", status === "error" || status === "manual");
     panel.classList.toggle("update-full-required", status === "full-required");
@@ -1248,6 +1305,7 @@
   function render(state) {
     currentState = state || {};
     const authorization = currentState.authorization || {};
+    renderMandatoryUpdate(authorization.mandatoryUpdate, lastUpdateState);
     const mode = authorization.mode || "locked";
     const labels = { admin: "Admin access", activation: "Activated license", trial: "Trial active", locked: "Locked" };
     const pill = el("connection-pill");
@@ -2341,6 +2399,39 @@
       renderUpdate({ status: "error", error: error.message || "The agent update could not be completed." });
     } finally { button.disabled = false; }
   });
+  el("agent-update-releases")?.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-release-version]");
+    if (!button || typeof api.openReleaseVersion !== "function") return;
+    const version = button.dataset.releaseVersion;
+    if (!version) return;
+    button.disabled = true;
+    try {
+      await api.openReleaseVersion(version);
+    } catch (error) {
+      showNotice(error.message || "The selected agent release could not be opened.");
+    } finally {
+      button.disabled = false;
+    }
+  });
+  el("mandatory-update-action")?.addEventListener("click", async () => {
+    const button = el("mandatory-update-action");
+    const updateAction = button?.dataset.mandatoryAction;
+    if (!updateAction) return;
+    button.disabled = true;
+    try {
+      if (updateAction === "download-installer") {
+        await api.downloadFullInstaller();
+        return;
+      }
+      const nextState = updateAction === "install" ? await api.installUpdate() : await api.downloadUpdate();
+      renderUpdate(nextState);
+      renderMandatoryUpdate(nextState?.mandatoryUpdate || currentState?.authorization?.mandatoryUpdate, nextState);
+    } catch (error) {
+      showNotice(error.message || "The mandatory update could not be completed.");
+    } finally {
+      button.disabled = false;
+    }
+  });
   el("agent-update-security-settings")?.addEventListener("click", async () => {
     const button = el("agent-update-security-settings");
     button.disabled = true;
@@ -2393,7 +2484,9 @@
   if (api.onPageAutomationProgress) api.onPageAutomationProgress(renderAutomationProgress);
   refreshAndroidDeviceState();
   refreshUpdateState();
-  setInterval(async () => { if (currentState?.authorization?.mode !== "admin") await refresh(); }, 1000);
+  setInterval(async () => {
+    if (currentState?.authorization?.mode !== "admin" || currentState?.authorization?.mandatoryUpdate?.deadlineAt) await refresh();
+  }, 1000);
   setInterval(refreshLicenseServer, 5000);
   if (api.onReleaseBuilderProgress) api.onReleaseBuilderProgress(renderReleaseBuilderState);
 }());

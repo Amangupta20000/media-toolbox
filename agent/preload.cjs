@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("mediaToolboxAgent", {
   installUpdate: () => ipcRenderer.invoke("agent:install-update"),
   openReleasePage: () => ipcRenderer.invoke("agent:open-release-page"),
   downloadFullInstaller: () => ipcRenderer.invoke("agent:download-full-installer"),
+  openReleaseVersion: (versionOrTag) => ipcRenderer.invoke("agent:open-release-version", versionOrTag),
   openWebsiteHome: () => ipcRenderer.invoke("agent:open-website-home"),
   openMacosSecuritySettings: () => ipcRenderer.invoke("agent:open-macos-security-settings"),
   onUpdateState: (callback) => {

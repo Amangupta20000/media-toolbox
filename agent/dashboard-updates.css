@@ -24,3 +24,124 @@
   font-size: 12px;
   padding: 8px 11px;
 }
+
+.update-releases {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  max-width: 720px;
+}
+
+.update-releases::before {
+  content: "Future releases";
+  color: currentColor;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.update-release {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(158, 214, 189, .35);
+  border-radius: 9px;
+  background: rgba(16, 21, 19, .72);
+}
+
+.update-release-details {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.update-release-version {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f4efdf;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.update-release-version:hover,
+.update-release-version:focus-visible {
+  color: #f5ff4a;
+  text-decoration: underline;
+}
+
+.update-release-meta {
+  color: #c8d9cf;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.update-release-meta strong {
+  color: #f5ff4a;
+  font-weight: 700;
+}
+
+.update-release-meta small {
+  display: block;
+  color: #d0cbbf;
+  opacity: .9;
+}
+
+.update-release .button {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .update-release { align-items: stretch; flex-direction: column; }
+  .update-release .button { width: 100%; }
+}
+
+.mandatory-update-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 12, 10, .96);
+}
+
+.mandatory-update-card {
+  width: min(620px, 100%);
+  padding: 32px;
+  border: 1px solid rgba(216, 180, 111, .7);
+  border-radius: 18px;
+  background: #171c19;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
+}
+
+.mandatory-update-card h2 {
+  margin: 8px 0 12px;
+  color: #f4efe4;
+  font-size: clamp(28px, 5vw, 44px);
+  line-height: 1.05;
+}
+
+.mandatory-update-card p {
+  margin: 0 0 16px;
+  color: #d0cbbf;
+  line-height: 1.55;
+}
+
+.mandatory-update-card .mandatory-update-deadline {
+  color: #f5d277;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mandatory-update-card .button {
+  margin-top: 8px;
+}

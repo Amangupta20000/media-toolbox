@@ -54,6 +54,8 @@ if (!app.requestSingleInstanceLock()) {
     updateType: null,
     releaseDate: null,
     releaseNotes: null,
+    releaseList: [],
+    mandatoryUpdate: null,
     progress: 0,
     error: "Updates are available after installing a packaged agent release.",
   };
@@ -127,6 +129,52 @@ if (!app.requestSingleInstanceLock()) {
     return { ...updateState };
   }
 
+  async function refreshReleaseList() {
+    if (!runtimeUpdater?.listAvailableUpdates) return updateState.releaseList || [];
+    try {
+      const releaseList = await runtimeUpdater.listAvailableUpdates({ currentVersion: activeAgentVersion });
+      publishUpdateState({ releaseList });
+      return releaseList;
+    } catch (error) {
+      // The primary update check remains useful if the optional GitHub release
+      // history endpoint is rate-limited or temporarily unavailable.
+      console.warn("The agent release history could not be loaded:", error?.message || error);
+      return updateState.releaseList || [];
+    }
+  }
+
+  async function calculateMandatoryUpdateState(nextState = updateState) {
+    if (typeof agent?.observeMandatoryUpdate !== "function") return updateState.mandatoryUpdate || null;
+    try {
+      const management = await agent.getManagementState?.();
+      const authorization = management?.authorization || {};
+      const releaseList = Array.isArray(nextState.releaseList) ? nextState.releaseList : updateState.releaseList || [];
+      const available = ["available", "full-required", "downloaded"].includes(nextState.status) || releaseList.length > 0;
+      // The verified manifest can still report the installed/current runtime
+      // while the release history already contains a newer full installer.
+      // Prefer the newest future release so the persisted deadline points at
+      // the update the user actually needs to install.
+      const targetVersion = releaseList[0]?.version || nextState.version || "";
+      const licenseRemainingMs = authorization.activationId
+        ? Number(authorization.activationOriginalRemainingMs || authorization.activationEffectiveRemainingMs || authorization.remainingMs || 0)
+        : 0;
+      return agent.observeMandatoryUpdate({
+        available,
+        targetVersion,
+        licenseRemainingMs,
+        currentVersion: activeAgentVersion,
+      });
+    } catch (error) {
+      console.warn("The mandatory-update deadline could not be refreshed:", error?.message || error);
+      return updateState.mandatoryUpdate || null;
+    }
+  }
+
+  async function publishMandatoryUpdateState(nextState = updateState) {
+    const mandatoryUpdate = await calculateMandatoryUpdateState(nextState);
+    return publishUpdateState({ mandatoryUpdate });
+  }
+
   function canUseAutoUpdater() {
     return BUILD_CONFIG.updatesEnabled && app.isPackaged && !process.defaultApp && hasDeveloperIdSignature();
   }
@@ -148,23 +196,49 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   async function checkForRuntimeUpdates() {
-    if (!runtimeUpdater) return publishUpdateState({ kind: "runtime", status: "unavailable", error: "Verified runtime updates are not configured in this agent build.", checkedAt: new Date().toISOString() });
+    if (!runtimeUpdater) {
+      const nextState = { kind: "runtime", status: "unavailable", error: "Verified runtime updates are not configured in this agent build.", checkedAt: new Date().toISOString() };
+      return publishUpdateState({ ...nextState, mandatoryUpdate: await calculateMandatoryUpdateState(nextState) });
+    }
     const nextState = await runtimeUpdater.check();
+    const releaseList = await refreshReleaseList();
+    const latestListedRelease = releaseList[0];
+    const fullBoundaryRequiresInstaller = latestListedRelease?.updateType === "full"
+      && latestListedRelease.version === nextState.version
+      && ["available", "downloaded"].includes(nextState.status);
+    if (fullBoundaryRequiresInstaller) {
+      const finalState = {
+        kind: "electron",
+        status: "full-required",
+        updateType: "full",
+        version: nextState.version,
+        runtimeVersion: nextState.runtimeVersion || null,
+        releaseList,
+        error: fullInstallerMessage(nextState.version),
+        progress: 0,
+        checkedAt: new Date().toISOString(),
+      };
+      return publishUpdateState({ ...finalState, mandatoryUpdate: await calculateMandatoryUpdateState(finalState) });
+    }
     if (nextState.status === "full-required") {
-      return publishUpdateState({
+      const finalState = {
         kind: "electron",
         status: "full-required",
         updateType: "full",
         version: nextState.version || null,
         runtimeVersion: nextState.runtimeVersion || null,
+        releaseList,
         error: nextState.error || fullInstallerMessage(nextState.version),
         checkedAt: new Date().toISOString(),
-      });
+      };
+      return publishUpdateState({ ...finalState, mandatoryUpdate: await calculateMandatoryUpdateState(finalState) });
     }
     if (nextState.status === "unavailable" || (nextState.status === "error" && /HTTP 404/i.test(nextState.error || ""))) {
-      return publishUpdateState({ kind: "electron", status: "manual", error: updateUnavailableMessage(), checkedAt: new Date().toISOString() });
+      const finalState = { kind: "electron", status: "manual", releaseList, error: updateUnavailableMessage(), checkedAt: new Date().toISOString() };
+      return publishUpdateState({ ...finalState, mandatoryUpdate: await calculateMandatoryUpdateState(finalState) });
     }
-    return nextState;
+    const finalState = { ...nextState, releaseList };
+    return publishUpdateState({ ...finalState, mandatoryUpdate: await calculateMandatoryUpdateState(finalState) });
   }
 
   async function checkForUpdates() {
@@ -172,7 +246,8 @@ if (!app.requestSingleInstanceLock()) {
     if (!canUseAutoUpdater()) return isUnsignedMacPackage() ? checkForRuntimeUpdates() : publishUpdateState({ kind: "electron", status: "unavailable", error: updateUnavailableMessage(), checkedAt: new Date().toISOString() });
     try {
       await autoUpdater.checkForUpdates();
-      return { ...updateState };
+      await refreshReleaseList();
+      return publishMandatoryUpdateState();
     } catch (error) {
       return publishUpdateState({ status: "error", error: error instanceof Error ? error.message : "The update check failed.", checkedAt: new Date().toISOString() });
     }
@@ -365,6 +440,16 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle("agent:download-full-installer", async () => {
       await shell.openExternal(installerDownloadUrl);
       return { ok: true, url: installerDownloadUrl };
+    });
+    ipcMain.handle("agent:open-release-version", async (_event, versionOrTag) => {
+      const requested = String(versionOrTag || "").trim().replace(/^v/i, "");
+      const release = (updateState.releaseList || []).find((item) => item.version === requested || item.tag === versionOrTag);
+      const url = release?.installerUrl || release?.url;
+      if (!url || !/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/(?:tag|download)\//.test(url)) {
+        throw new Error("That agent release is no longer available in the update list. Check for updates again.");
+      }
+      await shell.openExternal(url);
+      return { ok: true, url, version: release.version };
     });
     ipcMain.handle("agent:open-website-home", async () => {
       await shell.openExternal(websiteHomeUrl);
@@ -746,6 +831,12 @@ if (!app.requestSingleInstanceLock()) {
       activeAgentVersion = app.getVersion();
       if (installedRuntime) console.log(`Using bundled agent runtime ${app.getVersion()} instead of older saved runtime ${installedRuntime.manifest.version}`);
       agent = await import("./server.js");
+    }
+    if (typeof agent.clearMandatoryUpdateIfSatisfied === "function") {
+      agent.clearMandatoryUpdateIfSatisfied(activeAgentVersion);
+    }
+    if (typeof agent.getMandatoryUpdateState === "function") {
+      publishUpdateState({ mandatoryUpdate: agent.getMandatoryUpdateState() });
     }
     if (typeof agent.setVideoCaptureHost === "function") {
       try {

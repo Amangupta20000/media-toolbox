@@ -13,6 +13,8 @@ const {
   createRuntimeUpdater,
   manifestPayload,
   manifestUpdateType,
+  releaseHistoryUrlFor,
+  releaseVersionFromTag,
   readInstalledRuntime,
   verifyRuntimeManifest,
   extractZipArchive,
@@ -188,6 +190,48 @@ test("runtime updater version comparison and missing-key behavior are determinis
   try {
     const updater = createRuntimeUpdater({ userDataPath: root, moduleDirectory: root, latestReleaseUrl: "https://updates.example.test/releases/latest", env: {}, getCurrentVersion: () => "1.0.26" });
     assert.equal((await updater.check()).status, "unavailable");
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("release history lists future versions and carries the full boundary forward", async () => {
+  assert.equal(releaseHistoryUrlFor({ latestReleaseUrl: "https://github.com/example/media-toolbox/releases/latest", env: {} }), "https://api.github.com/repos/example/media-toolbox/releases?per_page=100");
+  assert.equal(releaseVersionFromTag("agent-v1.7.12"), "1.7.12");
+  const base = makeFixture("1.0.0", "runtime");
+  const makeManifest = (version, updateType) => {
+    const manifest = { ...base.manifest, version, updateType, fileName: `runtime-${version}.zip`, url: `runtime-${version}.zip` };
+    manifest.signature = sign(null, Buffer.from(manifestPayload(manifest)), base.keys.privateKey).toString("base64");
+    return manifest;
+  };
+  const manifests = {
+    "https://updates.example.test/assets/1.1.0.json": makeManifest("1.1.0", "full"),
+    "https://updates.example.test/assets/1.2.0.json": makeManifest("1.2.0", "runtime"),
+    "https://updates.example.test/assets/1.3.0.json": makeManifest("1.3.0", "runtime"),
+  };
+  const releasesUrl = "https://updates.example.test/releases";
+  const releases = [
+    { tag_name: "agent-v1.3.0", name: "Agent 1.3.0", html_url: "https://github.com/example/media-toolbox/releases/tag/agent-v1.3.0", published_at: "2026-03-03T00:00:00Z", assets: [{ name: `agent-runtime-manifest-${process.platform}-${process.arch}.json`, browser_download_url: "https://updates.example.test/assets/1.3.0.json" }] },
+    { tag_name: "agent-v1.2.0", name: "Agent 1.2.0", html_url: "https://github.com/example/media-toolbox/releases/tag/agent-v1.2.0", published_at: "2026-03-02T00:00:00Z", assets: [{ name: `agent-runtime-manifest-${process.platform}-${process.arch}.json`, browser_download_url: "https://updates.example.test/assets/1.2.0.json" }] },
+    { tag_name: "agent-v1.1.0", name: "Agent 1.1.0", html_url: "https://github.com/example/media-toolbox/releases/tag/agent-v1.1.0", published_at: "2026-03-01T00:00:00Z", assets: [{ name: `agent-runtime-manifest-${process.platform}-${process.arch}.json`, browser_download_url: "https://updates.example.test/assets/1.1.0.json" }] },
+    { tag_name: "agent-v1.0.9", name: "Agent 1.0.9", html_url: "https://github.com/example/media-toolbox/releases/tag/agent-v1.0.9", published_at: "2026-02-28T00:00:00Z", assets: [] },
+  ];
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "media-toolbox-runtime-release-history-test-"));
+  try {
+    const updater = createRuntimeUpdater({
+      userDataPath: root,
+      latestReleaseUrl: "https://updates.example.test/releases/latest",
+      releasesApiUrl: releasesUrl,
+      env: { AGENT_RUNTIME_UPDATE_PUBLIC_KEY: base.keys.publicKey },
+      fetchImpl: async (url) => url === releasesUrl ? responseFor(JSON.stringify(releases)) : responseFor(JSON.stringify(manifests[url])),
+      getCurrentVersion: () => "1.0.9",
+    });
+    const future = await updater.listAvailableUpdates();
+    assert.deepEqual(future.map((release) => [release.version, release.declaredUpdateType, release.updateType, release.followsFullRelease]), [
+      ["1.3.0", "runtime", "full", true],
+      ["1.2.0", "runtime", "full", true],
+      ["1.1.0", "full", "full", false],
+    ]);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

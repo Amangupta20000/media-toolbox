@@ -13,6 +13,7 @@ const RUNTIME_MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const RUNTIME_MAX_FILES_BYTES = 1024 * 1024 * 1024;
 const RUNTIME_CHECK_TIMEOUT_MS = 15000;
 const RUNTIME_CHECK_RETRIES = 2;
+const RELEASE_HISTORY_LIMIT = 100;
 
 function safeVersion(value) {
   const normalized = String(value || "").trim().replace(/^v/i, "");
@@ -284,6 +285,32 @@ function manifestUrlFor({ latestReleaseUrl, platform, arch, env = process.env })
   return `${base}/download/${RUNTIME_MANIFEST_PREFIX}${platform}-${arch}.json`;
 }
 
+function releaseHistoryUrlFor({ latestReleaseUrl, env = process.env } = {}) {
+  const configured = String(env.AGENT_RELEASES_API_URL || "").trim();
+  if (configured) return configured;
+  const match = String(latestReleaseUrl || "").match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases(?:\/latest)?\/?$/i);
+  if (!match) return "";
+  return `https://api.github.com/repos/${match[1]}/${match[2]}/releases?per_page=${RELEASE_HISTORY_LIMIT}`;
+}
+
+function releaseVersionFromTag(value) {
+  const match = String(value || "").match(/(?:^|-)v?(\d+(?:\.\d+){0,3}(?:-[0-9A-Za-z.-]+)?)$/i);
+  return match ? safeVersion(match[1]) : "";
+}
+
+function fullInstallerAssetFor(release, { version, platform, arch }) {
+  const normalizedArch = arch === "x64" ? "x64" : arch;
+  const candidates = platform === "darwin"
+    ? [`NativeMedia.Agent-${version}-${normalizedArch}-mac.dmg`, `NativeMedia-Agent-${version}-${normalizedArch}-mac.dmg`]
+    : platform === "win32"
+      ? [`NativeMedia-Agent-Setup-${version}.exe`, `NativeMedia.Agent.Setup.${version}.exe`]
+      : [`NativeMedia-Agent-${version}.AppImage`, `NativeMedia.Agent-${version}.AppImage`, `NativeMedia-Agent-${version}.deb`];
+  const asset = Array.isArray(release?.assets)
+    ? release.assets.find((item) => candidates.includes(String(item?.name || "")) && item?.browser_download_url)
+    : null;
+  return asset?.browser_download_url || String(release?.html_url || "");
+}
+
 function assetUrlFor(manifestUrl, manifest) {
   const url = new URL(String(manifest.url), manifestUrl);
   const origin = new URL(manifestUrl).origin;
@@ -340,6 +367,7 @@ function createRuntimeUpdater({
   env = process.env,
   checkTimeoutMs = RUNTIME_CHECK_TIMEOUT_MS,
   checkRetries = RUNTIME_CHECK_RETRIES,
+  releasesApiUrl = releaseHistoryUrlFor({ latestReleaseUrl, env }),
 } = {}) {
   const publicKey = readPublicKey({ moduleDirectory, env });
   const state = {
@@ -439,6 +467,88 @@ function createRuntimeUpdater({
     }
   }
 
+  async function listAvailableUpdates({ currentVersion = getCurrentVersion() } = {}) {
+    if (typeof fetchImpl !== "function") throw new Error("This agent cannot download release history.");
+    if (!releasesApiUrl) throw new Error("The agent release history URL is not configured.");
+    const response = await fetchWithTimeout(fetchImpl, releasesApiUrl, {
+      cache: "no-store",
+      headers: {
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "NativeMedia-Agent-Updater",
+      },
+    }, checkTimeoutMs);
+    const responseFailure = responseError(response, "The agent release history");
+    if (responseFailure) throw responseFailure;
+    const releases = await response.json();
+    if (!Array.isArray(releases)) throw new Error("The agent release history response is invalid.");
+
+    const current = safeVersion(currentVersion);
+    const manifestName = `${RUNTIME_MANIFEST_PREFIX}${platform}-${arch}.json`;
+    const candidates = releases
+      .filter((release) => release && !release.draft && !release.prerelease)
+      .map((release) => {
+        const version = releaseVersionFromTag(release.tag_name || release.name);
+        const manifestAsset = Array.isArray(release.assets)
+          ? release.assets.find((asset) => asset?.name === manifestName)
+          : null;
+        return { release, version, manifestAsset };
+      })
+      .filter((entry) => entry.version)
+      .sort((left, right) => compareVersions(left.version, right.version));
+
+    const classified = await Promise.all(candidates.map(async (entry) => {
+      let declaredUpdateType = FULL_UPDATE_TYPE;
+      if (entry.manifestAsset?.browser_download_url) {
+        try {
+          const manifestResponse = await fetchWithTimeout(fetchImpl, entry.manifestAsset.browser_download_url, {
+            cache: "no-store",
+            headers: { Accept: "application/json", "User-Agent": "NativeMedia-Agent-Updater" },
+          }, checkTimeoutMs);
+          const manifestFailure = responseError(manifestResponse, "The release runtime manifest");
+          if (!manifestFailure) {
+            const candidateManifest = await manifestResponse.json();
+            if (publicKey) {
+              verifyRuntimeManifest(candidateManifest, publicKey, { platform, arch });
+              declaredUpdateType = manifestUpdateType(candidateManifest) || FULL_UPDATE_TYPE;
+            }
+          }
+        } catch {
+          // A release without a verifiable manifest is safest to treat as a
+          // full installer update. It must never be silently offered as a
+          // runtime-only update.
+          declaredUpdateType = FULL_UPDATE_TYPE;
+        }
+      }
+      return { ...entry, declaredUpdateType };
+    }));
+
+    let fullBoundaryReached = false;
+    const history = [];
+    const latestRelease = candidates.at(-1)?.release;
+    for (const entry of classified) {
+      const { declaredUpdateType } = entry;
+      const effectiveUpdateType = fullBoundaryReached || declaredUpdateType === FULL_UPDATE_TYPE
+        ? FULL_UPDATE_TYPE
+        : RUNTIME_UPDATE_TYPE;
+      fullBoundaryReached = fullBoundaryReached || effectiveUpdateType === FULL_UPDATE_TYPE;
+      if (compareVersions(entry.version, current) <= 0) continue;
+      history.push({
+        version: entry.version,
+        tag: String(entry.release.tag_name || `agent-v${entry.version}`),
+        name: String(entry.release.name || `NativeMedia Agent ${entry.version}`),
+        releaseDate: entry.release.published_at || entry.release.created_at || null,
+        declaredUpdateType,
+        updateType: effectiveUpdateType,
+        followsFullRelease: effectiveUpdateType === FULL_UPDATE_TYPE && declaredUpdateType !== FULL_UPDATE_TYPE,
+        url: String(entry.release.html_url || ""),
+        installerUrl: fullInstallerAssetFor(entry.release, { version: entry.version, platform, arch }),
+        latest: Boolean(entry.release === latestRelease),
+      });
+    }
+    return history.reverse();
+  }
+
   async function download() {
     if (!publicKey) throw new Error("Verified runtime updates are not configured in this agent build.");
     if (state.status === "full-required" || manifestUpdateType(manifest) === FULL_UPDATE_TYPE) throw new Error(state.error || "This release requires a full agent installer update. Open the latest GitHub release and install it manually.");
@@ -517,6 +627,7 @@ function createRuntimeUpdater({
   return {
     getState: () => publicState(state),
     check,
+    listAvailableUpdates,
     download,
     install,
     getManifestUrl: () => manifestUrl,
@@ -534,6 +645,8 @@ module.exports = {
   extractZipArchive,
   manifestPayload,
   manifestUpdateType,
+  releaseHistoryUrlFor,
+  releaseVersionFromTag,
   readPublicKey,
   readInstalledRuntime,
   verifyRuntimeDirectory,

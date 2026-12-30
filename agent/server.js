@@ -18,7 +18,7 @@ import { processJob, writeCapabilities } from "../worker/index.js";
 import { applyMockRequest, MOCK_API_LIMITS, MockApiError } from "../lib/mock-api.js";
 import { deleteMockProject, getMockProject, listMockProjects, saveMockProject } from "../lib/mock-api-storage.js";
 import { deleteSignature, getSignature, listSignatures, saveSignature } from "../lib/signature-library.js";
-import { acceptLegalConsent as acceptLegalConsentAgent, activate as activateAgent, activateFreeAccess, activateOnline, activateTester, authorizeProcessing, ensureAgentAuth, getActivationRequestStatus as getActivationRequestStatusAgent, getAuthorizationState as getAuthorizationStateAgent, getDeviceId as getDeviceIdFromAuth, getLicenseAdminAudit as getLicenseAdminAuditAgent, getLicenseAdminRequests as getLicenseAdminRequestsAgent, getLicenseAdminState as getLicenseAdminStateAgent, getLicenseRequestConfig as getLicenseRequestConfigAgent, hasOnlineLicenseServer, isLicenseAdminTokenValid, loginActivation as loginActivationAgent, loginAdmin as loginAdminAgent, loginLicenseAdmin as loginLicenseAdminAgent, logoutActivation as logoutActivationAgent, logoutAdmin as logoutAdminAgent, logoutLicenseAdmin as logoutLicenseAdminAgent, requestActivationCode as requestActivationCodeAgent, approveLicenseRequest as approveLicenseRequestAgent, declineLicenseRequest as declineLicenseRequestAgent, startTrial as startTrialAgent, ADMIN_PASSWORD, ADMIN_USERNAME, TESTER_ACTIVATION_CODE } from "./auth.js";
+import { acceptLegalConsent as acceptLegalConsentAgent, activate as activateAgent, activateFreeAccess, activateOnline, activateTester, authorizeProcessing, clearMandatoryUpdateIfSatisfied as clearMandatoryUpdateIfSatisfiedAgent, ensureAgentAuth, getActivationRequestStatus as getActivationRequestStatusAgent, getAuthorizationState as getAuthorizationStateAgent, getDeviceId as getDeviceIdFromAuth, getLicenseAdminAudit as getLicenseAdminAuditAgent, getLicenseAdminRequests as getLicenseAdminRequestsAgent, getLicenseAdminState as getLicenseAdminStateAgent, getLicenseRequestConfig as getLicenseRequestConfigAgent, getMandatoryUpdateState as getMandatoryUpdateStateAgent, hasOnlineLicenseServer, isLicenseAdminTokenValid, loginActivation as loginActivationAgent, loginAdmin as loginAdminAgent, loginLicenseAdmin as loginLicenseAdminAgent, logoutActivation as logoutActivationAgent, logoutAdmin as logoutAdminAgent, logoutLicenseAdmin as logoutLicenseAdminAgent, observeMandatoryUpdate as observeMandatoryUpdateAgent, requestActivationCode as requestActivationCodeAgent, approveLicenseRequest as approveLicenseRequestAgent, declineLicenseRequest as declineLicenseRequestAgent, startTrial as startTrialAgent, ADMIN_PASSWORD, ADMIN_USERNAME, TESTER_ACTIVATION_CODE } from "./auth.js";
 import { isFreeAccessCode } from "./free-access.js";
 
 const AGENT_VERSION = process.env.AGENT_VERSION || "0.2.1";
@@ -157,6 +157,13 @@ function originFor(request, allowAny = false, url = null) {
 }
 
 function authorizationRequired(response, request, origin, authorization = currentAuthorization()) {
+  if (authorization.reason === "mandatory_update") {
+    return json(response, 426, {
+      error: `Update the app to continue${authorization.mandatoryUpdate?.targetVersion ? ` (v${authorization.mandatoryUpdate.targetVersion})` : ""}.`,
+      code: "mandatory_update",
+      authorization: publicAuthorization(authorization),
+    }, request, origin);
+  }
   return json(response, 402, {
     error: "Admin login or activation required.",
     code: "activation_required",
@@ -217,9 +224,9 @@ function rebuildAllowedOrigins() {
 function refreshAuthorization() {
   const authorization = currentAuthorization();
   state.allowedOrigins = new Set(authorization.trustedOrigins);
-  if (!authorization.authorized && authorization.reason !== "activation_session_limit" && state.sessions.size) {
+  if (!authorization.authorized && state.sessions.size) {
     for (const [token, session] of state.sessions) {
-      if (session.scope !== "history") state.sessions.delete(token);
+      if (authorization.reason === "mandatory_update" || session.scope !== "history") state.sessions.delete(token);
     }
   }
   state.authorizationMode = authorization.mode;
@@ -356,6 +363,7 @@ function publicSession(session, currentToken = "") {
 function authorizeHistory(origin, now = Date.now()) {
   const authorization = getAuthorizationStateAgent(now, processingSessionCount());
   if (!authorization.legalAccepted) return { ok: false, code: "legal_consent_required", state: authorization };
+  if (authorization.reason === "mandatory_update") return { ok: false, code: "mandatory_update", state: authorization };
   if (!authorization.trustedOrigins.includes(origin)) return { ok: false, code: "origin_not_trusted", state: authorization };
   return { ok: true, state: authorization };
 }
@@ -1036,9 +1044,10 @@ async function handle(request, response) {
   const historyOnlySession = auth?.session?.scope === "history";
   const historyRequest = isHistoryRequest(request, url);
   if (historyOnlySession && !historyRequest) return json(response, 403, { error: "This session can only access saved history.", code: "history_session_only" }, request, origin);
-  if (!authorization.authorized && !(historyOnlySession && historyRequest)) {
+  if (!authorization.authorized && !(historyOnlySession && historyRequest && authorization.reason !== "mandatory_update")) {
     const hasToken = Boolean(tokenFrom(request, url));
     if (authorization.reason === "legal_consent_required") return legalConsentRequired(response, request, origin, authorization);
+    if (authorization.reason === "mandatory_update") return authorizationRequired(response, request, origin, authorization);
     return hasToken
       ? authorizationRequired(response, request, origin, authorization)
       : json(response, 401, { error: "Create a local agent session before accessing this resource.", code: "session_required", authorization: publicAuthorization(authorization) }, request, origin);
@@ -1574,6 +1583,23 @@ export function declineLicenseRequest(requestId, reason) {
 
 export function getDeviceId() {
   return getDeviceIdFromAuth();
+}
+
+export function getMandatoryUpdateState() {
+  return getMandatoryUpdateStateAgent();
+}
+
+export function observeMandatoryUpdate(options = {}) {
+  const value = observeMandatoryUpdateAgent(options);
+  rebuildAllowedOrigins();
+  if (value.required) revokeAllSessions();
+  return value;
+}
+
+export function clearMandatoryUpdateIfSatisfied(currentVersion) {
+  const value = clearMandatoryUpdateIfSatisfiedAgent(currentVersion);
+  rebuildAllowedOrigins();
+  return value;
 }
 
 export function getManagementState() {

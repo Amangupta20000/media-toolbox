@@ -515,6 +515,7 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(dashboardPreload, /agent:install-update/);
   assert.match(dashboardPreload, /agent:open-release-page/);
   assert.match(dashboardPreload, /agent:download-full-installer/);
+  assert.match(dashboardPreload, /openReleaseVersion/);
   assert.match(dashboardPreload, /agent:open-website-home/);
   assert.match(dashboardRenderer, /api\.openWebsiteHome/);
   assert.match(electronMain, /const websiteHomeUrl = "https:\/\/native-media-agent\.vercel\.app\/"/);
@@ -536,6 +537,11 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.doesNotMatch(dashboardPreload, /copy-device-id/);
   assert.match(dashboardRenderer, /el\("run-self-test"\)/);
   assert.match(dashboardHtml, /id="agent-update-panel"/);
+  assert.match(dashboardHtml, /id="mandatory-update-overlay"/);
+  assert.match(dashboardRenderer, /renderMandatoryUpdate/);
+  assert.match(dashboardRenderer, /mandatory-update-active/);
+  assert.match(dashboardRenderer, /api\.downloadUpdate/);
+  assert.match(agentAuth, /MANDATORY_UPDATE_GRACE_MS/);
   assert.match(dashboardRenderer, /Restart and install/);
   assert.match(dashboardRenderer, /status === "up-to-date"/);
   assert.match(dashboardRenderer, /Agent is up to date/);
@@ -549,6 +555,8 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(dashboardRenderer, /open-release/);
   assert.match(dashboardRenderer, /download-installer/);
   assert.match(dashboardRenderer, /api\.downloadFullInstaller/);
+  assert.match(dashboardRenderer, /renderUpdateReleaseList/);
+  assert.match(dashboardRenderer, /data-release-version/);
   assert.match(dashboardRenderer, /Update manually from GitHub Releases/);
   assert.match(electronMain, /hasDeveloperIdSignature/);
   assert.match(electronMain, /net\.fetch/);
@@ -565,6 +573,8 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(electronMain, /const installerPlatform = \{ darwin: "macos", win32: "windows", linux: "linux" \}\[process\.platform\]/);
   assert.match(electronMain, /const installerDownloadUrl = installerPlatform \? `\$\{websiteHomeUrl\}downloads\/\$\{installerPlatform\}` : latestReleaseUrl/);
   assert.match(electronMain, /agent:download-full-installer/);
+  assert.match(electronMain, /agent:open-release-version/);
+  assert.match(electronMain, /fullBoundaryRequiresInstaller/);
   assert.match(electronMain, /updateType: "full"/);
   assert.match(electronMain, /readInstalledRuntime/);
   assert.match(electronMain, /compareVersions\(app\.getVersion\(\), installedRuntime\.manifest\.version\)/);
@@ -1821,6 +1831,47 @@ test("agent persists Admin authorization across restarts and rejects bad credent
   // Logging out removes the Admin override and returns to the still-running
   // installation trial; it must not reset or silently extend that trial.
   assert.equal(agent.getAgentState().authorization.mode, "trial");
+});
+
+test("mandatory updates lock every agent mode after the grace period", async () => {
+  const auth = await import("../agent/auth.js");
+  auth.clearMandatoryUpdateIfSatisfied("99.0.0");
+  const now = Date.now();
+  const extension = 2 * 24 * 60 * 60 * 1000;
+  const observed = auth.observeMandatoryUpdate({
+    available: true,
+    targetVersion: "9.9.9",
+    licenseRemainingMs: extension,
+    currentVersion: "1.0.0",
+    now,
+  });
+  assert.equal(observed.required, false);
+  assert.equal(observed.graceMs, 5 * 60 * 1000 + extension);
+  assert.equal(observed.licenseExtensionMs, extension);
+
+  const expiredAt = now + observed.graceMs + 1;
+  const expired = auth.getAuthorizationState(expiredAt);
+  assert.equal(expired.mode, "locked");
+  assert.equal(expired.reason, "mandatory_update");
+  assert.equal(expired.mandatoryUpdateRequired, true);
+  assert.deepEqual(expired.trustedOrigins, []);
+  assert.equal(auth.authorizeProcessing("http://localhost:3000", expiredAt).code, "mandatory_update");
+
+  auth.clearMandatoryUpdateIfSatisfied("99.0.0");
+  auth.observeMandatoryUpdate({
+    available: true,
+    targetVersion: "9.9.9",
+    licenseRemainingMs: extension,
+    currentVersion: "1.0.0",
+    now: Date.now() - observed.graceMs - 1,
+  });
+  assert.throws(() => auth.loginAdmin("Admin", "Aman"), /Update the app to continue/);
+
+  const cleared = auth.clearMandatoryUpdateIfSatisfied("9.9.9", Date.now() + 1);
+  assert.equal(cleared.required, false);
+  auth.loginAdmin("Admin", "Aman");
+  assert.equal(auth.getAuthorizationState().reason, "authorized");
+  auth.logoutAdmin();
 });
 
 test("agent accepts only a signed, device-bound, one-use activation code", () => {

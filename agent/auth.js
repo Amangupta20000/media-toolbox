@@ -22,6 +22,9 @@ export const TESTER_ACTIVATION_DURATION_MS = 10 * 60 * 1000;
 export const ACTIVATION_FREE_SESSION_LIMIT = 2;
 export const ACTIVATION_SESSION_TIME_FACTOR = 2 / 3;
 export const LEGAL_VERSION = "1.0.0";
+// Temporary rollout setting: use five minutes while this feature is being
+// verified locally. Restore this to 15 days before the production release.
+export const MANDATORY_UPDATE_GRACE_MS = 5 * 60 * 1000;
 
 const DEFAULT_ORIGINS = [
   "https://native-media-agent.vercel.app",
@@ -180,6 +183,98 @@ function hasLegalConsent(record) {
   );
 }
 
+function normalizedAgentVersion(value) {
+  const normalized = String(value || "").trim().replace(/^v/i, "");
+  return /^\d+(?:\.\d+){0,3}(?:-[0-9A-Za-z.-]+)?$/.test(normalized) ? normalized : "0.0.0";
+}
+
+function compareAgentVersions(left, right) {
+  const [leftCore, leftPre = ""] = normalizedAgentVersion(left).split("-", 2);
+  const [rightCore, rightPre = ""] = normalizedAgentVersion(right).split("-", 2);
+  const leftParts = leftCore.split(".").map((value) => Number(value) || 0);
+  const rightParts = rightCore.split(".").map((value) => Number(value) || 0);
+  for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
+    const difference = (leftParts[index] || 0) - (rightParts[index] || 0);
+    if (difference) return difference > 0 ? 1 : -1;
+  }
+  if (!leftPre && rightPre) return 1;
+  if (leftPre && !rightPre) return -1;
+  return leftPre.localeCompare(rightPre);
+}
+
+function mandatoryUpdateTiming(record, now) {
+  const availableAt = Number(record?.mandatory_update_available_at) > 0 ? Number(record.mandatory_update_available_at) : null;
+  const deadlineAt = Number(record?.mandatory_update_deadline_at) > 0 ? Number(record.mandatory_update_deadline_at) : null;
+  const targetVersion = normalizedAgentVersion(record?.mandatory_update_target_version);
+  const configured = Boolean(availableAt && deadlineAt && targetVersion !== "0.0.0");
+  const graceMs = configured ? Math.max(0, Number(record.mandatory_update_grace_ms) || (deadlineAt - availableAt)) : 0;
+  const licenseExtensionMs = configured ? Math.max(0, Number(record.mandatory_update_license_extension_ms) || 0) : 0;
+  const required = configured && deadlineAt <= now;
+  return {
+    required,
+    active: configured && !required,
+    status: required ? "required" : configured ? "grace" : "none",
+    availableAt: configured ? availableAt : null,
+    deadlineAt: configured ? deadlineAt : null,
+    targetVersion: configured ? targetVersion : null,
+    graceMs,
+    licenseExtensionMs,
+    remainingMs: configured ? Math.max(0, deadlineAt - now) : null,
+  };
+}
+
+function clearMandatoryUpdateState() {
+  return updateAgentAuth({
+    mandatoryUpdateAvailableAt: null,
+    mandatoryUpdateDeadlineAt: null,
+    mandatoryUpdateTargetVersion: null,
+    mandatoryUpdateGraceMs: null,
+    mandatoryUpdateLicenseExtensionMs: null,
+  });
+}
+
+export function getMandatoryUpdateState(now = Date.now()) {
+  return mandatoryUpdateTiming(ensureAgentAuth(), now);
+}
+
+export function clearMandatoryUpdateIfSatisfied(currentVersion, now = Date.now()) {
+  const record = ensureAgentAuth();
+  const targetVersion = normalizedAgentVersion(record.mandatory_update_target_version);
+  if (targetVersion !== "0.0.0" && compareAgentVersions(currentVersion, targetVersion) >= 0) clearMandatoryUpdateState();
+  return getMandatoryUpdateState(now);
+}
+
+export function observeMandatoryUpdate({ available = false, targetVersion = "", licenseRemainingMs = 0, currentVersion = "", now = Date.now() } = {}) {
+  let record = ensureAgentAuth();
+  const normalizedTarget = normalizedAgentVersion(targetVersion);
+  const existingTarget = normalizedAgentVersion(record.mandatory_update_target_version);
+  if (existingTarget !== "0.0.0" && currentVersion && compareAgentVersions(currentVersion, existingTarget) >= 0) record = clearMandatoryUpdateState();
+  if (!available || normalizedTarget === "0.0.0") return mandatoryUpdateTiming(record, now);
+  const alreadyTracked = Number(record.mandatory_update_available_at) > 0 && Number(record.mandatory_update_deadline_at) > 0;
+  if (!alreadyTracked) {
+    const extension = Number.isFinite(Number(licenseRemainingMs)) ? Math.max(0, Math.min(Number(licenseRemainingMs), 366 * 24 * 60 * 60 * 1000)) : 0;
+    const graceMs = MANDATORY_UPDATE_GRACE_MS + extension;
+    record = updateAgentAuth({
+      mandatoryUpdateAvailableAt: now,
+      mandatoryUpdateDeadlineAt: now + graceMs,
+      mandatoryUpdateTargetVersion: normalizedTarget,
+      mandatoryUpdateGraceMs: graceMs,
+      mandatoryUpdateLicenseExtensionMs: extension,
+    });
+  } else if (existingTarget === "0.0.0" || compareAgentVersions(normalizedTarget, existingTarget) > 0) {
+    record = updateAgentAuth({ mandatoryUpdateTargetVersion: normalizedTarget });
+  }
+  return mandatoryUpdateTiming(record, now);
+}
+
+function throwIfMandatoryUpdateRequired(state = getAuthorizationState()) {
+  if (!state.mandatoryUpdateRequired) return state;
+  const error = new Error(`Update the app to continue${state.mandatoryUpdate?.targetVersion ? ` (v${state.mandatoryUpdate.targetVersion})` : ""}.`);
+  error.code = "mandatory_update";
+  error.authorization = state;
+  throw error;
+}
+
 function activationTiming(record, now, sessionCount = 0) {
   const originalExpiresAt = record.activation_expires_at || null;
   const available = Boolean(record.activation_id && originalExpiresAt && originalExpiresAt > now);
@@ -214,13 +309,15 @@ export function getAuthorizationState(now = Date.now(), sessionCount = 0) {
   let record = ensureAgentAuth();
   record = clearExpiredAuthorization(record, now);
   const legalAccepted = hasLegalConsent(record);
-  const mode = authorizationMode(record, now, legalAccepted, sessionCount);
+  const mandatoryUpdate = mandatoryUpdateTiming(record, now);
+  const mandatoryUpdateRequired = mandatoryUpdate.required;
+  const mode = mandatoryUpdateRequired ? "locked" : authorizationMode(record, now, legalAccepted, sessionCount);
   const trialExpiresAt = record.trial_started_at ? record.trial_started_at + TRIAL_DURATION_MS : null;
   const activation = activationTiming(record, now, sessionCount);
   const activationAvailable = activation.available;
   const activationLoggedOut = activationAvailable && record.activation_session_active === 0;
   const activationOrigins = JSON.parse(record.activation_origins_json || "[]").filter(Boolean);
-  const trustedOrigins = activationAvailable ? activationOrigins : defaultTrustedOrigins();
+  const trustedOrigins = mandatoryUpdateRequired ? [] : activationAvailable ? activationOrigins : defaultTrustedOrigins();
   const activationSessionLimitReached = activationAvailable && record.activation_session_active !== 0 && activation.effectiveRemainingMs <= 0;
   const expiresAt = mode === "trial"
     ? trialExpiresAt
@@ -231,17 +328,17 @@ export function getAuthorizationState(now = Date.now(), sessionCount = 0) {
         : activationSessionLimitReached
           ? activation.effectiveExpiresAt
           : null;
-  const trialAvailable = !record.trial_started_at && !record.trial_consumed;
+  const trialAvailable = !mandatoryUpdateRequired && !record.trial_started_at && !record.trial_consumed;
   return {
     mode,
     authorized: mode !== "locked",
-    reason: mode === "locked" ? (!legalAccepted ? "legal_consent_required" : activationLoggedOut ? "activation_logged_out" : activationSessionLimitReached ? "activation_session_limit" : record.trial_consumed || record.trial_started_at ? "trial_expired" : "authorization_required") : "authorized",
+    reason: mandatoryUpdateRequired ? "mandatory_update" : mode === "locked" ? (!legalAccepted ? "legal_consent_required" : activationLoggedOut ? "activation_logged_out" : activationSessionLimitReached ? "activation_session_limit" : record.trial_consumed || record.trial_started_at ? "trial_expired" : "authorization_required") : "authorized",
     legalAccepted,
     legalVersion: legalAccepted ? LEGAL_VERSION : null,
     legalAcceptedAt: legalAccepted ? Math.min(record.privacy_accepted_at, record.terms_accepted_at) : null,
     deviceId: record.device_id,
     username: record.username,
-    adminUnlocked: Boolean(record.admin_unlocked),
+    adminUnlocked: Boolean(record.admin_unlocked) && !mandatoryUpdateRequired,
     trustedOrigins,
     trialStartedAt: record.trial_started_at || null,
     trialExpiresAt,
@@ -258,12 +355,15 @@ export function getAuthorizationState(now = Date.now(), sessionCount = 0) {
     activationSessionLimitReached,
     expiresAt,
     remainingMs: expiresAt ? Math.max(0, expiresAt - now) : null,
+    mandatoryUpdateRequired,
+    mandatoryUpdate,
   };
 }
 
 export function acceptLegalConsent(now = Date.now()) {
   // The desktop dashboard can be opened before the first health request, so
   // initialize the persistent auth row before recording consent.
+  throwIfMandatoryUpdateRequired();
   ensureAgentAuth();
   updateAgentAuth({
     privacyAcceptedAt: now,
@@ -289,6 +389,7 @@ export function startTrial(now = Date.now()) {
 
 function requireLegalConsent() {
   const state = getAuthorizationState();
+  throwIfMandatoryUpdateRequired(state);
   if (state.legalAccepted) return state;
   const error = new Error("Accept the Privacy Policy and Terms & Conditions in the local agent dashboard before continuing.");
   error.code = "legal_consent_required";
@@ -303,6 +404,7 @@ export function isTrustedOrigin(origin, state = getAuthorizationState()) {
 
 export function authorizeProcessing(origin, now = Date.now(), sessionCount = 0) {
   let state = getAuthorizationState(now, sessionCount);
+  if (state.mandatoryUpdateRequired) return { ok: false, code: "mandatory_update", state };
   if (!isTrustedOrigin(origin, state)) return { ok: false, code: "origin_not_trusted", state };
   if (!state.legalAccepted) return { ok: false, code: "legal_consent_required", state };
   if (state.authorized) return { ok: true, state };
