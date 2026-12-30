@@ -5,7 +5,7 @@ import { DEFAULT_ADMIN_PASSWORD, licenseConfig } from "./config.js";
 import { createLicenseStore } from "./store.js";
 import { loadPrivateKey, publicKeyFor, encryptText, decryptText } from "./secrets.js";
 import { updateAgentLicenseServerVariable } from "./github.js";
-import { FREE_ACCESS_CODE, FREE_ACCESS_CODE_LIFETIME_MS, FREE_ACCESS_DURATION_MS, FREE_ACCESS_ISSUED_AT_SETTING, FREE_ACCESS_REDEMPTION_WINDOW_MS, isFreeAccessCode } from "../lib/free-access.js";
+import { FREE_ACCESS_CODE, FREE_ACCESS_OFFERS, freeAccessOfferForCode } from "../lib/free-access.js";
 
 const WINDOW_MS = 60 * 60 * 1000;
 
@@ -150,15 +150,11 @@ export class LicenseService {
   }
 
   freeAccessWindow() {
-    let issuedAt = Number(this.store.getSetting?.(FREE_ACCESS_ISSUED_AT_SETTING));
-    if (!Number.isFinite(issuedAt) || issuedAt <= 0) {
-      issuedAt = this.now();
-      this.store.setSetting?.(FREE_ACCESS_ISSUED_AT_SETTING, issuedAt);
-    }
+    const offer = freeAccessOfferForCode(FREE_ACCESS_CODE);
     return {
-      issuedAt,
-      codeExpiresAt: issuedAt + FREE_ACCESS_CODE_LIFETIME_MS,
-      redemptionExpiresAt: issuedAt + FREE_ACCESS_REDEMPTION_WINDOW_MS,
+      issuedAt: offer.startsAt,
+      codeExpiresAt: offer.expiresAt,
+      redemptionExpiresAt: offer.expiresAt,
     };
   }
 
@@ -264,27 +260,29 @@ export class LicenseService {
     if (!deviceId || deviceId.length > 200 || !code) throw new Error("A device ID and activation code are required.");
     const privateKey = await this.signingKey();
 
-    if (isFreeAccessCode(code)) {
+    const freeOffer = freeAccessOfferForCode(code);
+    if (freeOffer) {
       const now = this.now();
-      const window = this.freeAccessWindow();
-      if (window.codeExpiresAt <= now || window.redemptionExpiresAt <= now) throw new Error(`${FREE_ACCESS_CODE} is no longer active.`);
+      if (now < freeOffer.startsAt) throw new Error(`${freeOffer.code} is not active yet.`);
+      if (now >= freeOffer.expiresAt) throw new Error(`${freeOffer.code} is no longer active.`);
       const origin = normalizeOrigin(body.origin || request.headers.origin || this.config.publicOrigins?.[0]);
       if (!origin || !this.config.publicOrigins.includes(origin)) throw new Error("This activation code is not valid for this website origin.");
-      const licenseId = `freeforall-${randomUUID()}`;
+      const expiresAt = Math.min(now + freeOffer.durationMs, freeOffer.expiresAt);
+      const licenseId = `${freeOffer.id}-${randomUUID()}`;
       const payload = {
         v: 1,
         licenseId,
         origins: [...this.config.publicOrigins],
-        issuedAt: window.issuedAt,
-        durationMs: FREE_ACCESS_DURATION_MS,
-        promoCode: FREE_ACCESS_CODE,
-        codeExpiresAt: window.codeExpiresAt,
-        redemptionExpiresAt: window.redemptionExpiresAt,
+        issuedAt: freeOffer.startsAt,
+        durationMs: expiresAt - now,
+        promoCode: freeOffer.code,
+        codeExpiresAt: freeOffer.expiresAt,
+        redemptionExpiresAt: freeOffer.expiresAt,
       };
       const token = createSignedLicenseToken({ ...payload, deviceId, boundAt: now }, privateKey);
-      this.store.audit("license.redeemed", null, origin, { licenseId, promoCode: FREE_ACCESS_CODE, deviceId, unlimited: true, clientIp: clientIp(request), userAgent: clientUserAgent(request) }, now);
-      this.store.audit("device.activity", null, origin, { activity: "license.redeemed", licenseId, promoCode: FREE_ACCESS_CODE, deviceId, clientIp: clientIp(request), userAgent: clientUserAgent(request) }, now);
-      return { ok: true, token, licenseId, deviceId, origin, expiresAt: now + FREE_ACCESS_DURATION_MS, promoCode: FREE_ACCESS_CODE, redemptionExpiresAt: window.redemptionExpiresAt };
+      this.store.audit("license.redeemed", null, origin, { licenseId, promoCode: freeOffer.code, deviceId, unlimited: true, clientIp: clientIp(request), userAgent: clientUserAgent(request) }, now);
+      this.store.audit("device.activity", null, origin, { activity: "license.redeemed", licenseId, promoCode: freeOffer.code, deviceId, clientIp: clientIp(request), userAgent: clientUserAgent(request) }, now);
+      return { ok: true, token, licenseId, deviceId, origin, expiresAt, promoCode: freeOffer.code, redemptionExpiresAt: freeOffer.expiresAt };
     }
 
     const publicKey = publicKeyFor(privateKey);
@@ -326,12 +324,20 @@ export class LicenseService {
         }, origin);
       }
       if (url.pathname === "/v1/free-access" && request.method === "GET") {
-        const window = this.freeAccessWindow();
         const now = this.now();
+        const offers = FREE_ACCESS_OFFERS.map((offer) => ({
+          code: offer.code,
+          startsAt: offer.startsAt,
+          expiresAt: offer.expiresAt,
+          active: now >= offer.startsAt && now < offer.expiresAt,
+        }));
+        const active = offers.find((offer) => offer.active) || null;
         return json(response, 200, {
-          active: window.codeExpiresAt > now && window.redemptionExpiresAt > now,
-          codeExpiresAt: window.codeExpiresAt,
-          redemptionExpiresAt: window.redemptionExpiresAt,
+          active: Boolean(active),
+          code: active?.code || null,
+          codeExpiresAt: active?.expiresAt || 0,
+          redemptionExpiresAt: active?.expiresAt || 0,
+          offers,
         }, origin);
       }
       if (url.pathname === "/v1/license-requests" && request.method === "POST") return json(response, 201, await this.requestLicense(request, await readJson(request, this.config.maxBodyBytes)), origin);

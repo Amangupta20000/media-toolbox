@@ -45,7 +45,7 @@ test("licensing server handles approval, online agent redemption, replay, and wr
   assert.deepEqual(publicKeyFor(restoredKey).export({ type: "spki", format: "der" }), publicKeyFor(keys.privateKey).export({ type: "spki", format: "der" }));
   assert.doesNotMatch(await fs.readFile(path.join(root, "signing-key.enc.json"), "utf8"), /BEGIN PRIVATE KEY/);
   const store = new LicenseStore(root);
-  const service = new LicenseService({ config: serverConfig, store, privateKey: keys.privateKey });
+  const service = new LicenseService({ config: serverConfig, store, privateKey: keys.privateKey, now: () => Date.parse("2026-12-30T00:00:00.000Z") });
   const server = await (await import("../license-server/server.js")).createLicenseServer({ service });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -62,7 +62,12 @@ test("licensing server handles approval, online agent redemption, replay, and wr
     assert.equal(freeAccess.status, 200);
     const freeAccessState = await freeAccess.json();
     assert.equal(freeAccessState.active, true);
-    assert.equal(freeAccessState.codeExpiresAt - freeAccessState.redemptionExpiresAt, 30 * 24 * 60 * 60 * 1000);
+    assert.equal(freeAccessState.code, "FreeForAll");
+    assert.equal(freeAccessState.codeExpiresAt, freeAccessState.redemptionExpiresAt);
+    assert.deepEqual(freeAccessState.offers.map(({ code, active }) => ({ code, active })), [
+      { code: "FreeForAll", active: true },
+      { code: "NewYear27", active: false },
+    ]);
 
     const preflight = await fetch(`${base}/v1/admin/login`, {
       method: "OPTIONS",
@@ -166,10 +171,10 @@ activateOnline(process.env.ACTIVATION_CODE).then(() => { console.log(JSON.string
   }
 });
 
-test("FreeForAll can be redeemed repeatedly for seven days during its launch window", async () => {
+test("scheduled promotional codes enforce their individual activation and offer windows", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "media-toolbox-free-access-test-"));
   const keys = generateKeyPairSync("ed25519", { privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
-  const start = Date.now();
+  const start = Date.parse("2026-12-30T00:00:00.000Z");
   let now = start;
   const serverConfig = {
     host: "127.0.0.1",
@@ -183,16 +188,23 @@ test("FreeForAll can be redeemed repeatedly for seven days during its launch win
   const { LicenseService, createLicenseServer } = await import("../license-server/server.js");
   const { LicenseStore } = await import("../license-server/store.js");
   const { verifyLicenseToken } = await import("../lib/token.js");
-  const { FREE_ACCESS_CODE, FREE_ACCESS_CODE_LIFETIME_MS, FREE_ACCESS_DURATION_MS, FREE_ACCESS_ISSUED_AT_SETTING, FREE_ACCESS_REDEMPTION_WINDOW_MS } = await import("../lib/free-access.js");
+  const {
+    FREE_ACCESS_CODE,
+    FREE_ACCESS_EXPIRY_AT,
+    NEW_YEAR_ACCESS_CODE,
+    NEW_YEAR_ACCESS_DURATION_MS,
+    NEW_YEAR_ACCESS_EXPIRY_AT,
+    NEW_YEAR_ACCESS_START_AT,
+  } = await import("../lib/free-access.js");
   const store = new LicenseStore(root);
   const service = new LicenseService({ config: serverConfig, store, privateKey: keys.privateKey, now: () => now });
   const server = await createLicenseServer({ service, cleanupIntervalMs: 0 });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const redeem = (deviceId) => fetch(`${base}/v1/licenses/redeem`, {
+  const redeem = (deviceId, code = FREE_ACCESS_CODE) => fetch(`${base}/v1/licenses/redeem`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
-    body: JSON.stringify({ code: FREE_ACCESS_CODE, deviceId, origin: "http://localhost:3000" }),
+    body: JSON.stringify({ code, deviceId, origin: "http://localhost:3000" }),
   });
 
   try {
@@ -200,32 +212,55 @@ test("FreeForAll can be redeemed repeatedly for seven days during its launch win
     assert.equal(firstResponse.status, 200);
     const first = await firstResponse.json();
     assert.equal(first.promoCode, FREE_ACCESS_CODE);
-    assert.equal(first.expiresAt - start, FREE_ACCESS_DURATION_MS);
+    assert.equal(first.expiresAt, FREE_ACCESS_EXPIRY_AT);
     const firstPayload = verifyLicenseToken(first.token, keys.publicKey);
     assert.equal(firstPayload.deviceId, "device-one");
-    assert.equal(firstPayload.durationMs, FREE_ACCESS_DURATION_MS);
+    assert.equal(firstPayload.durationMs, FREE_ACCESS_EXPIRY_AT - start);
     assert.equal(firstPayload.promoCode, FREE_ACCESS_CODE);
-    assert.equal(firstPayload.codeExpiresAt - firstPayload.issuedAt, FREE_ACCESS_CODE_LIFETIME_MS);
-    assert.equal(firstPayload.redemptionExpiresAt - firstPayload.issuedAt, FREE_ACCESS_REDEMPTION_WINDOW_MS);
-    assert.equal(Number(store.getSetting(FREE_ACCESS_ISSUED_AT_SETTING)), start);
+    assert.equal(firstPayload.issuedAt, 0);
+    assert.equal(firstPayload.codeExpiresAt, FREE_ACCESS_EXPIRY_AT);
+    assert.equal(firstPayload.redemptionExpiresAt, FREE_ACCESS_EXPIRY_AT);
 
     const childScript = `import { acceptLegalConsent, activateOnline, getAuthorizationState } from "./agent/auth.js";
 acceptLegalConsent();
-activateOnline(process.env.ACTIVATION_CODE).then(() => { console.log(JSON.stringify(getAuthorizationState())); }).catch((error) => { console.error(error.message); process.exit(1); });`;
-    const child = await runAgentChild(childScript, { ...process.env, DATA_DIR: path.join(root, "agent-one"), MEDIA_TOOLBOX_DOWNLOADS_DIR: path.join(root, "Downloads"), AGENT_LICENSE_SERVER_URL: base, AGENT_LICENSE_PUBLIC_KEY: keys.publicKey, ACTIVATION_CODE: FREE_ACCESS_CODE });
+activateOnline(process.env.ACTIVATION_CODE, Number(process.env.ACTIVATION_NOW)).then(() => { console.log(JSON.stringify(getAuthorizationState(Number(process.env.ACTIVATION_NOW)))); }).catch((error) => { console.error(error.message); process.exit(1); });`;
+    const child = await runAgentChild(childScript, { ...process.env, DATA_DIR: path.join(root, "agent-one"), MEDIA_TOOLBOX_DOWNLOADS_DIR: path.join(root, "Downloads"), AGENT_LICENSE_SERVER_URL: base, AGENT_LICENSE_PUBLIC_KEY: keys.publicKey, ACTIVATION_CODE: FREE_ACCESS_CODE, ACTIVATION_NOW: String(start) });
     assert.equal(child.status, 0, `${child.stdout}\n${child.stderr}`);
     assert.match(child.stdout, /"mode":"activation"/);
 
-    now = start + 7 * 24 * 60 * 60 * 1000;
+    now = start + 24 * 60 * 60 * 1000;
     const secondResponse = await redeem("device-two");
     assert.equal(secondResponse.status, 200);
     const second = await secondResponse.json();
     assert.notEqual(second.licenseId, first.licenseId);
+    assert.equal(second.expiresAt, FREE_ACCESS_EXPIRY_AT);
 
-    now = start + FREE_ACCESS_REDEMPTION_WINDOW_MS + 1;
-    const expiredResponse = await redeem("device-three");
+    now = FREE_ACCESS_EXPIRY_AT;
+    const freeExpiredResponse = await redeem("device-three");
+    assert.equal(freeExpiredResponse.status, 409);
+    assert.match((await freeExpiredResponse.json()).error, /FreeForAll is no longer active/i);
+
+    now = NEW_YEAR_ACCESS_START_AT - 1;
+    const newYearEarlyResponse = await redeem("device-four", NEW_YEAR_ACCESS_CODE);
+    assert.equal(newYearEarlyResponse.status, 400);
+    assert.match((await newYearEarlyResponse.json()).error, /NewYear27 is not active yet/i);
+
+    now = NEW_YEAR_ACCESS_START_AT;
+    const newYearResponse = await redeem("device-five", NEW_YEAR_ACCESS_CODE);
+    assert.equal(newYearResponse.status, 200);
+    const newYear = await newYearResponse.json();
+    assert.equal(newYear.promoCode, NEW_YEAR_ACCESS_CODE);
+    assert.equal(newYear.expiresAt - NEW_YEAR_ACCESS_START_AT, NEW_YEAR_ACCESS_DURATION_MS);
+    const newYearPayload = verifyLicenseToken(newYear.token, keys.publicKey);
+    assert.equal(newYearPayload.promoCode, NEW_YEAR_ACCESS_CODE);
+    assert.equal(newYearPayload.durationMs, NEW_YEAR_ACCESS_DURATION_MS);
+    assert.equal(newYearPayload.codeExpiresAt, NEW_YEAR_ACCESS_EXPIRY_AT);
+    assert.equal(newYearPayload.redemptionExpiresAt, NEW_YEAR_ACCESS_EXPIRY_AT);
+
+    now = NEW_YEAR_ACCESS_EXPIRY_AT;
+    const expiredResponse = await redeem("device-six", NEW_YEAR_ACCESS_CODE);
     assert.equal(expiredResponse.status, 409);
-    assert.match((await expiredResponse.json()).error, /no longer active/i);
+    assert.match((await expiredResponse.json()).error, /NewYear27 is no longer active/i);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     store.close();

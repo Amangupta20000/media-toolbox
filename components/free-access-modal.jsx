@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Design2OverlayStyles } from "./design2-page.jsx";
 import { Check, Copy, Gift, X } from "lucide-react";
-import { FREE_ACCESS_ACTIVATION_DURATION_MS, FREE_ACCESS_CODE, FREE_ACCESS_EXPIRY_LABEL, hasActiveAuthorizedLicense } from "../lib/free-access.js";
+import { FREE_ACCESS_OFFERS, activeFreeAccessOffer, hasActiveAuthorizedLicense } from "../lib/free-access.js";
 import { PRODUCT_NAME } from "../lib/site-metadata.js";
 import { pushAnalyticsEvent } from "../lib/analytics.js";
 
@@ -41,15 +41,26 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState("");
+  const [clock, setClock] = useState(() => Date.now());
   const offerViewTrackedRef = useRef(false);
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
   const authorizedLicenseActive = hasActiveAuthorizedLicense(localAgentStatus);
   const localAgentStatusResolved = localAgentStatus !== null;
+  const activeOffer = activeFreeAccessOffer(clock);
+
+  useEffect(() => {
+    const nextBoundary = FREE_ACCESS_OFFERS.flatMap((offer) => [offer.startsAt, offer.expiresAt])
+      .filter((value) => value > clock)
+      .sort((left, right) => left - right)[0];
+    if (!nextBoundary) return undefined;
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(1000, nextBoundary - clock + 50));
+    return () => window.clearTimeout(timer);
+  }, [clock]);
 
   useEffect(() => {
     const suppressedPath = ["/admin", "/license-admin", "/offers"].includes(pathname);
-    if (!localAgentStatusResolved || authorizedLicenseActive || suppressedPath) {
+    if (!localAgentStatusResolved || authorizedLicenseActive || suppressedPath || !activeOffer) {
       setVisible(false);
       return undefined;
     }
@@ -64,13 +75,13 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
     // is known, without ever bypassing the cookie check.
     if (window.scrollY > 0) showOnScroll();
     return () => window.removeEventListener("scroll", showOnScroll);
-  }, [authorizedLicenseActive, localAgentStatusResolved, pathname]);
+  }, [activeOffer?.id, authorizedLicenseActive, localAgentStatusResolved, pathname]);
 
   useEffect(() => {
     if (!visible) return undefined;
     const trackView = () => {
       if (offerViewTrackedRef.current) return;
-      if (pushAnalyticsEvent("offer_viewed", { offer_id: "freeforall" })) offerViewTrackedRef.current = true;
+      if (pushAnalyticsEvent("offer_viewed", { offer_id: activeOffer?.id || "freeforall" })) offerViewTrackedRef.current = true;
     };
     trackView();
     const handleConsent = (event) => {
@@ -109,35 +120,37 @@ export function FreeAccessModal({ pathname, localAgentStatus }) {
       document.body.style.overflow = previousOverflow;
       previousFocusRef.current?.focus?.();
     };
-  }, [visible]);
+  }, [activeOffer?.id, visible]);
 
-  if (!visible || authorizedLicenseActive) return null;
+  if (!visible || authorizedLicenseActive || !activeOffer) return null;
 
   const close = () => setVisible(false);
   const copy = async () => {
     setCopyError("");
     try {
-      await copyText(FREE_ACCESS_CODE);
+      await copyText(activeOffer.code);
       setCopied(true);
       // Redemption happens in the Local agent; the website only knows that
       // the visitor copied the public offer code.
-      pushAnalyticsEvent("offer_redeemed", { offer_id: "freeforall", result: "code_copied" });
+      pushAnalyticsEvent("offer_redeemed", { offer_id: activeOffer.id, result: "code_copied" });
       window.setTimeout(() => setCopied(false), 2200);
     } catch (error) {
       setCopyError(error.message || "The code could not be copied.");
     }
   };
 
-  const expiryText = FREE_ACCESS_EXPIRY_LABEL;
+  const expiryText = activeOffer.expiryLabel;
+  const accessDays = activeOffer.durationMs / (24 * 60 * 60 * 1000);
+  const isNewYearOffer = activeOffer.id === "newyear27";
   return <><Design2OverlayStyles /><div className="free-access-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <section ref={dialogRef} className="free-access-dialog design2-free-access-modal" role="dialog" aria-modal="true" aria-labelledby="free-access-title" aria-describedby="free-access-description">
-      <button className="free-access-close" type="button" aria-label="Close launch offer" title="Close" onClick={close}><X size={18} /></button>
+      <button className="free-access-close" type="button" aria-label="Close offer" title="Close" onClick={close}><X size={18} /></button>
       <div className="free-access-icon"><Gift size={23} /></div>
-      <span className="free-access-kicker">A launch thank-you <span className="free-access-celebration" aria-hidden="true">🎉</span></span>
+      <span className="free-access-kicker">{isNewYearOffer ? "A New Year thank-you" : "A launch thank-you"} <span className="free-access-celebration" aria-hidden="true">🎉</span></span>
       <h2 id="free-access-title">Try {PRODUCT_NAME} free until {expiryText}</h2>
-      <p id="free-access-description">New here? Use our launch code to explore the toolbox on your desktop. No account is needed, and the Local agent keeps your files on your own computer.</p>
-      <div className="free-access-code-row"><code>{FREE_ACCESS_CODE}</code><button className="primary-button" type="button" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy code"}</button></div>
-      <p className="free-access-note">Each activation gives {FREE_ACCESS_ACTIVATION_DURATION_MS / (24 * 60 * 60 * 1000)} days. You can redeem the code unlimited times until {expiryText}.</p>
+      <p id="free-access-description">New here? Use this offer code to explore the toolbox on your desktop. No account is needed, and the Local agent keeps your files on your own computer.</p>
+      <div className="free-access-code-row"><code>{activeOffer.code}</code><button className="primary-button" type="button" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy code"}</button></div>
+      <p className="free-access-note">Each activation gives {accessDays} day{accessDays === 1 ? "" : "s"}. You can redeem the code unlimited times until {expiryText}.</p>
       {copyError && <p className="free-access-copy-error" role="status">{copyError}</p>}
       <div className="free-access-actions"><Link className="text-link" href="/local-agent" onClick={close}>Open Local agent setup</Link><button className="secondary-button" type="button" onClick={close}>Maybe later</button></div>
     </section>

@@ -1888,7 +1888,7 @@ if (getAuthorizationState().activationExpiresAt - getAuthorizationState().activa
   assert.equal(child.status, 0, `Reusable offline tester activation failed: ${child.stdout}\n${child.stderr}`);
 });
 
-test("FreeForAll activation is local, reusable, and expires on December 31, 2026", () => {
+test("scheduled promotional activations are local, reusable, and expire on their offer dates", () => {
   const childRoot = path.join(testRoot, "offline-freeforall-installation");
   const childScript = `import { acceptLegalConsent } from "./agent/auth.js";
 import { activateLicense } from "./agent/server.js";
@@ -1915,6 +1915,31 @@ catch (error) { if (!/no longer active/i.test(error.message)) throw error; }`;
     encoding: "utf8",
   });
   assert.equal(child.status, 0, `Reusable offline FreeForAll activation failed: ${child.stdout}\n${child.stderr}`);
+
+  const newYearRoot = path.join(testRoot, "offline-newyear27-installation");
+  const newYearScript = `import { acceptLegalConsent } from "./agent/auth.js";
+import { activateLicense } from "./agent/server.js";
+acceptLegalConsent();
+const start = Date.parse("2027-01-01T00:00:00.000Z");
+const first = activateLicense("NewYear27", start);
+const second = activateLicense("newyear27", start + 1000);
+if (first.mode !== "activation" || second.mode !== "activation") throw new Error("NewYear27 activation did not authorize processing.");
+if (first.activationExpiresAt - first.activationStartedAt !== 24 * 60 * 60 * 1000) throw new Error("NewYear27 activation did not last one day.");
+if (first.activationId === second.activationId) throw new Error("NewYear27 activation was not reusable.");
+try { activateLicense("NewYear27", Date.parse("2027-02-16T00:00:00.000Z")); throw new Error("Expired NewYear27 code was accepted."); }
+catch (error) { if (!/no longer active/i.test(error.message)) throw error; }`;
+  const newYearChild = spawnSync(process.execPath, ["--input-type=module", "--eval", newYearScript], {
+    cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
+    env: {
+      ...process.env,
+      DATA_DIR: path.join(newYearRoot, "data"),
+      MEDIA_TOOLBOX_DOWNLOADS_DIR: path.join(newYearRoot, "Downloads"),
+      AGENT_LICENSE_SERVER_URL: "http://127.0.0.1:1",
+      AGENT_LICENSE_SERVER_LOCAL_URL: "",
+    },
+    encoding: "utf8",
+  });
+  assert.equal(newYearChild.status, 0, `Reusable offline NewYear27 activation failed: ${newYearChild.stdout}\n${newYearChild.stderr}`);
 });
 
 test("agent reports health, rejects unauthenticated jobs, and pairs with a one-time code", async () => {

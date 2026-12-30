@@ -7,7 +7,7 @@ import { config, paths } from "../lib/config.js";
 import { createAgentAuth, getAgentAuth, hasUsedAgentLicense, recordUsedAgentLicense, updateAgentAuth } from "../lib/db.js";
 import { activationDurationOptions, isAllowedActivationDuration, verifyLicenseToken } from "./token.js";
 import { DEFAULT_LICENSE_PROXY_URL } from "./license-proxy.cjs";
-import { FREE_ACCESS_ACTIVATION_DURATION_MS, FREE_ACCESS_CODE, FREE_ACCESS_DURATION_MS, FREE_ACCESS_EXPIRY_AT, isFreeAccessCode } from "./free-access.js";
+import { freeAccessOfferForCode, isFreeAccessCode } from "./free-access.js";
 
 export const ADMIN_USERNAME = "Admin";
 export const ADMIN_PASSWORD = "Aman";
@@ -104,7 +104,7 @@ function normalizeOrigins(values) {
 
 function isSupportedLicenseDuration(payload) {
   return isAllowedActivationDuration(payload?.durationMs)
-    || (payload?.promoCode === FREE_ACCESS_CODE && Number(payload?.durationMs) === FREE_ACCESS_DURATION_MS);
+    || isFreeAccessCode(payload?.promoCode);
 }
 
 function publicKeyCandidates() {
@@ -398,20 +398,22 @@ export function activateTester(code, now = Date.now()) {
   return getAuthorizationState(now);
 }
 
-// FreeForAll is a public launch code, so it must not depend on the owner's
-// SSD-backed licensing server. Keep its behavior aligned with the reusable
-// tester code, but enforce a fixed promotional cutoff in the local agent.
+// Public promotional codes do not depend on the owner's SSD-backed licensing
+// server. Each offer has its own scheduled window and activation duration.
 export function activateFreeAccess(code, now = Date.now()) {
   requireLegalConsent();
-  if (!isFreeAccessCode(code)) throw new Error("The FreeForAll activation code is invalid.");
-  if (now >= FREE_ACCESS_EXPIRY_AT) throw new Error("FreeForAll is no longer active.");
+  const offer = freeAccessOfferForCode(code);
+  if (!offer) throw new Error("The promotional activation code is invalid.");
+  if (now < offer.startsAt) throw new Error(`${offer.code} is not active yet.`);
+  if (now >= offer.expiresAt) throw new Error(`${offer.code} is no longer active.`);
+  const activationExpiresAt = Math.min(now + offer.durationMs, offer.expiresAt);
   ensureAgentAuth();
   updateAgentAuth({
-    activationId: `freeforall-${randomUUID()}`,
+    activationId: `${offer.id}-${randomUUID()}`,
     activationStartedAt: now,
-    activationExpiresAt: Math.min(now + FREE_ACCESS_ACTIVATION_DURATION_MS, FREE_ACCESS_EXPIRY_AT),
+    activationExpiresAt,
     activationOriginsJson: JSON.stringify(defaultTrustedOrigins()),
-    activationCodeHash: createHash("sha256").update(FREE_ACCESS_CODE.toLowerCase()).digest("hex"),
+    activationCodeHash: createHash("sha256").update(offer.code.toLowerCase()).digest("hex"),
     activationSessionActive: 1,
   });
   return getAuthorizationState(now);
@@ -427,7 +429,7 @@ function activateVerifiedPayload(payload, code, record, now) {
   if (!Array.isArray(payload.origins) || !normalizeOrigins(payload.origins).length) throw new Error("The activation code has no valid trusted website origins.");
   if (hasUsedAgentLicense(payload.licenseId) || record.activation_id === payload.licenseId) throw new Error("This activation code has already been used.");
   if (payload.issuedAt && Number(payload.issuedAt) > now + 5 * 60 * 1000) throw new Error("This activation code is not valid yet.");
-  if (payload.promoCode === FREE_ACCESS_CODE && (!Number.isFinite(Number(payload.redemptionExpiresAt)) || Number(payload.redemptionExpiresAt) <= now)) throw new Error(`${FREE_ACCESS_CODE} is no longer active.`);
+  if (isFreeAccessCode(payload.promoCode) && (!Number.isFinite(Number(payload.redemptionExpiresAt)) || Number(payload.redemptionExpiresAt) <= now)) throw new Error(`${payload.promoCode} is no longer active.`);
   const origins = normalizeOrigins(payload.origins);
   const codeHash = createHash("sha256").update(String(code).replace(/\s+/g, "")).digest("hex");
   recordUsedAgentLicense(payload.licenseId, now);

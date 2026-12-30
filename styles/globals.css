@@ -281,8 +281,10 @@ h1 { margin: 11px 0 9px; color: var(--navy); font-size: clamp(31px, 4vw, 45px); 
 .offer-card-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .offer-badge { display: inline-flex; align-items: center; min-height: 25px; padding: 0 9px; color: #6e6045; background: #d0cbbf; border-radius: 6px; font-size: 9px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
 .offer-status { display: inline-flex; align-items: center; gap: 6px; color: #9ed6bd; font-size: 10px; font-weight: 800; }
+.offer-status.scheduled { color: #d8b46f; }
 .offer-status.expired { color: #aa6e37; }
 .offer-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #25291f; box-shadow: 0 0 0 4px rgba(37, 41, 31, .12); }
+.offer-status.scheduled .offer-status-dot { background: #d8b46f; box-shadow: 0 0 0 4px rgba(216,180,111,.12); }
 .offer-status.expired .offer-status-dot { background: #c58b4f; box-shadow: 0 0 0 4px rgba(197,139,79,.12); }
 .offer-card-heading { display: flex; align-items: center; gap: 13px; margin-top: 18px; }
 .offer-icon { width: 49px; height: 49px; display: grid; place-items: center; flex: 0 0 auto; color: #fff; background: linear-gradient(135deg, #1d211e, #1d211e); border-radius: 14px; box-shadow: 0 8px 18px rgba(29, 33, 30, .18); }
@@ -1771,6 +1773,7 @@ h1 { font-size: clamp(36px, 4.2vw, 50px); }
 [data-theme="dark"] .offer-card, [data-theme="dark"] .offer-policy-guide { background: #101513; border-color: var(--line); box-shadow: 0 12px 28px rgba(0,0,0,.14); }
 [data-theme="dark"] .offer-badge { color: #9ed6bd; background: #101513; }
 [data-theme="dark"] .offer-status { color: #9ed6bd; }
+[data-theme="dark"] .offer-status.scheduled { color: #e0b177; }
 [data-theme="dark"] .offer-status.expired { color: #e0b177; }
 [data-theme="dark"] .offer-card-heading p, [data-theme="dark"] .offer-code-row span, [data-theme="dark"] .offer-facts dt, [data-theme="dark"] .offer-card-actions small { color: #9ed6bd; }
 [data-theme="dark"] .offer-code-row { background: #101513; border-color: #1d211e; }
