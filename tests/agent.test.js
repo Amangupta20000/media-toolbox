@@ -327,6 +327,10 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardHtml, /id="release-builder-update-type"/);
   assert.match(dashboardHtml, /Full installer \(recommended\)/);
   assert.match(dashboardHtml, /Runtime-only/);
+  assert.match(dashboardRenderer, /data-release-step/);
+  assert.match(dashboardRenderer, /releaseBuilderExpandedStep/);
+  assert.match(dashboardRenderer, /release-builder-step-details/);
+  assert.match(dashboardCss, /\.release-builder-step-details/);
   assert.match(dashboardHtml, /id="page-automation-panel"/);
   assert.ok(dashboardHtml.indexOf('class="dashboard-actions"') > dashboardHtml.indexOf('id="page-automation-panel"'), "the bottom actions must wrap the automation screen as well");
   assert.match(dashboardHtml, /id="automation-issue-tabs"/);

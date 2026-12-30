@@ -192,3 +192,12 @@
 .release-builder-status .status-running::before{content:"";width:11px;height:11px;border:2px solid #d8b46f;border-top-color:transparent;border-radius:50%;animation:release-builder-spin .85s linear infinite}
 @keyframes release-builder-spin{to{transform:rotate(360deg)}}
 @media(max-width:680px){.release-builder-step{grid-template-columns:18px 24px minmax(0,1fr) auto;gap:8px}.release-builder-step small{grid-column:3}.release-builder-step time{grid-column:4;grid-row:1 / span 2}}
+.release-builder-step-group{border-bottom:1px solid #252b27}
+.release-builder-step-group:last-child{border-bottom:0}
+.release-builder-step{cursor:pointer;user-select:none}
+.release-builder-step:focus-visible{outline:2px solid #efff59;outline-offset:-2px}
+.release-builder-step[aria-expanded="true"]{background:#111613}
+.release-builder-step-group .release-builder-step{border-bottom:0}
+.release-builder-step-details{padding:0 14px 12px 60px;background:#111613;border-top:1px solid #252b27}
+.release-builder-step-details pre{max-height:220px;margin:10px 0 0;overflow:auto;color:#9ed6bd;font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:680px){.release-builder-step-details{padding-left:48px}}

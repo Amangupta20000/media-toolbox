@@ -3282,7 +3282,9 @@ class PageAutomationRunner {
       }
       const media = (session.media || []).slice().sort((left, right) => {
         const priority = (item) => /manifest/i.test(item.kind) ? 0 : /video file/i.test(item.kind) ? 1 : /stream segment/i.test(item.kind) ? 3 : 2;
-        return priority(left) - priority(right);
+        return priority(left) - priority(right)
+          || (Number(right.lastSeenAt) || 0) - (Number(left.lastSeenAt) || 0)
+          || (Number(right.firstSeenAt) || 0) - (Number(left.firstSeenAt) || 0);
       })[0];
       if (!media) return failure(`${fixture.sourceType}: no media request was observed after automatic playback was attempted.`, { captureSessionId: session.id });
       const probe = await requestAgent(`/v1/video-capture/sessions/${encodeURIComponent(session.id)}/probe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: { mediaId: media.id } }).catch((error) => ({ error: error.message }));

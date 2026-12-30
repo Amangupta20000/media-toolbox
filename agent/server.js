@@ -1111,7 +1111,7 @@ async function handle(request, response) {
     }
   }
 
-  const videoCaptureMatch = url.pathname.match(/^\/v1\/video-capture\/sessions(?:\/([^/]+)(?:\/(jobs|probe))?)?$/);
+  const videoCaptureMatch = url.pathname.match(/^\/v1\/video-capture\/sessions(?:\/([^/]+)(?:\/(jobs|probe|select))?)?$/);
   if (videoCaptureMatch) {
     if (!videoCaptureHost) return json(response, 503, { error: "Video capture windows are available in the Local Agent desktop app only.", code: "video_capture_unavailable" }, request, origin);
     const grant = String(request.headers["x-media-toolbox-admin-grant"] || "").trim();
@@ -1123,8 +1123,12 @@ async function handle(request, response) {
     const action = videoCaptureMatch[2] || "";
     const jobsAction = action === "jobs";
     const probeAction = action === "probe";
+    const selectAction = action === "select";
     try {
-      if (!sessionId && request.method === "GET") return json(response, 200, { sessions: videoCaptureHost.list() }, request, origin);
+      if (!sessionId && request.method === "GET") {
+        const sessions = await Promise.all(videoCaptureHost.list().map(async (entry) => await videoCaptureHost.describe(entry.id) || entry));
+        return json(response, 200, { sessions }, request, origin);
+      }
       if (!sessionId && request.method === "POST") {
         const body = await readJson(request);
         const sourceUrl = validateVideoUrlSource(body.sourceUrl);
@@ -1132,13 +1136,21 @@ async function handle(request, response) {
       }
       if (sessionId && probeAction && request.method === "POST") {
         const body = await readJson(request);
-        const source = await videoCaptureHost.source(sessionId, body.mediaId, { preferManifest: true });
+        const source = await videoCaptureHost.source(sessionId, body.mediaId, { preferManifest: false });
         return json(response, 200, await probeVideoUrl(source.url, { headers: source.headers, cookies: source.cookies }), request, origin);
+      }
+      if (sessionId && selectAction && request.method === "POST") {
+        const body = await readJson(request);
+        return json(response, 200, await videoCaptureHost.selectVariant(sessionId, body.label), request, origin);
       }
       if (sessionId && jobsAction && request.method === "POST") {
         const body = await readJson(request);
         const captureMode = ["browser-full", "browser-buffered", "browser-stream"].includes(body.captureMode) ? body.captureMode : "browser-stream";
-        const source = await videoCaptureHost.source(sessionId, body.mediaId, { preferManifest: captureMode !== "browser-buffered" });
+        // The browser has already selected the current media after the user
+        // changes language in the embedded player. Keep that exact media ID;
+        // replacing it with an older/default manifest can change the language
+        // again during the download.
+        const source = await videoCaptureHost.source(sessionId, body.mediaId, { preferManifest: false });
         const id = randomUUID();
         const jobDir = path.join(paths.jobs, id);
         await fsp.mkdir(jobDir, { recursive: true });
@@ -1159,7 +1171,7 @@ async function handle(request, response) {
         }
       }
       if (sessionId && !jobsAction && request.method === "GET") {
-        const session = videoCaptureHost.list().find((entry) => entry.id === sessionId);
+        const session = await videoCaptureHost.describe(sessionId);
         return session ? json(response, 200, { session }, request, origin) : json(response, 404, { error: "The Local Agent capture window is no longer open." }, request, origin);
       }
       if (sessionId && !jobsAction && request.method === "DELETE") {

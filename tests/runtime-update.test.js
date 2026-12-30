@@ -337,7 +337,7 @@ test("runtime packaging declares the update type and validates its value", async
 
 test("runtime package dependency discovery supports Windows npm shims", async () => {
   const source = await fs.readFile(new URL("../scripts/package-agent-runtime.mjs", import.meta.url), "utf8");
-  assert.match(source, /const npmCommand = process\.platform === "win32" \? "npm\.cmd" : "npm"/);
+  assert.match(source, /process\.platform === "win32" \? "npm\.cmd" : "npm"/);
   assert.match(source, /shell: process\.platform === "win32"/);
   assert.match(source, /String\(npmTree\.stdout \|\| ""\)/);
 });

@@ -25,6 +25,7 @@
   let releaseBuilderTabActive = false;
   let releaseBuilderState = {};
   let releaseBuilderTicker = null;
+  let releaseBuilderExpandedStep = "";
   let automationRunning = false;
   let automationView = "run";
   let automationRunView = "health";
@@ -329,6 +330,31 @@
     return `${Math.floor(milliseconds / 1000)}s`;
   }
 
+  const releaseBuilderStepLogPatterns = {
+    "license-key": /license public key/i,
+    "server-url": /licensing server URL/i,
+    "runtime-key": /runtime update public key/i,
+    "stage-package": /priming|bundled Untrunc|installed yt-dlp|installed Deno|staged the prod agent-only package|npm ci|native rebuild/i,
+    installer: /packaging NativeMedia Agent|electron-builder|building\s+(?:target|block map)|agent package created|created macOS installer files/i,
+    "runtime-manifest": /runtime update (?:manifest|runtime)|signed runtime/i,
+    cache: /mac build cache|cache/i,
+    upload: /upload|queued for upload|uploaded .*release asset/i,
+  };
+
+  function releaseBuilderStepLog(state, step) {
+    const lines = String(state.log || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const pattern = releaseBuilderStepLogPatterns[step.id];
+    const matches = pattern ? lines.filter((line) => pattern.test(line)) : [];
+    if (matches.length) return matches.join("\n");
+    if (step.status === "pending") return "Waiting for this step to start.";
+    return "This step did not emit a detailed log line.";
+  }
+
+  function toggleReleaseBuilderStep(stepId) {
+    releaseBuilderExpandedStep = releaseBuilderExpandedStep === stepId ? "" : stepId;
+    renderReleaseBuilderSteps(releaseBuilderState);
+  }
+
   function renderReleaseBuilderSteps(state = {}) {
     const target = el("release-builder-steps");
     if (!target) return;
@@ -337,8 +363,18 @@
       const status = ["complete", "running", "failed", "skipped"].includes(step.status) ? step.status : "pending";
       const icon = status === "complete" ? "✓" : status === "failed" ? "×" : status === "skipped" ? "–" : "";
       const statusLabel = status === "complete" ? "Complete" : status === "running" ? "Working" : status === "failed" ? "Failed" : status === "skipped" ? "Skipped" : "Waiting";
-      return `<div class="release-builder-step ${status}" role="listitem"${status === "running" ? ' aria-current="step"' : ""}><span class="release-builder-step-chevron" aria-hidden="true">›</span><span class="release-builder-step-icon" aria-hidden="true">${icon}</span><strong>${escapeHtml(step.label)}</strong><small>${statusLabel}</small><time>${releaseStepDuration(step)}</time></div>`;
+      const expanded = releaseBuilderExpandedStep === step.id;
+      const details = expanded ? `<div class="release-builder-step-details" role="region" aria-label="${escapeHtml(`${step.label} log`)}"><pre>${escapeHtml(releaseBuilderStepLog(state, step))}</pre></div>` : "";
+      return `<div class="release-builder-step-group" role="listitem"><div class="release-builder-step ${status}" role="button" tabindex="0" data-release-step="${escapeHtml(step.id)}" aria-expanded="${expanded}"${status === "running" ? ' aria-current="step"' : ""}><span class="release-builder-step-chevron" aria-hidden="true">${expanded ? "⌄" : "›"}</span><span class="release-builder-step-icon" aria-hidden="true">${icon}</span><strong>${escapeHtml(step.label)}</strong><small>${statusLabel}</small><time>${releaseStepDuration(step)}</time></div>${details}</div>`;
     }).join("");
+    target.querySelectorAll("[data-release-step]").forEach((row) => {
+      row.addEventListener("click", () => toggleReleaseBuilderStep(row.dataset.releaseStep));
+      row.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        toggleReleaseBuilderStep(row.dataset.releaseStep);
+      });
+    });
   }
 
   function renderReleaseBuilderState(state = {}) {

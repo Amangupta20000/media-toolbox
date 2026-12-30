@@ -16,6 +16,26 @@ import styles from "../styles/admin-video-url-to-mp4.module.css";
 const TOOL_ID = "video-url-to-mp4";
 const CAPTURE_SESSION_PATH = "/video-capture/sessions";
 
+function capturedMediaPriority(item) {
+  return /manifest/i.test(item?.kind) ? 0 : /video file/i.test(item?.kind) ? 1 : /stream segment/i.test(item?.kind) ? 3 : 2;
+}
+
+function compareCapturedMedia(left, right) {
+  return capturedMediaPriority(left) - capturedMediaPriority(right)
+    || (Number(right?.lastSeenAt) || 0) - (Number(left?.lastSeenAt) || 0)
+    || (Number(right?.firstSeenAt) || 0) - (Number(left?.firstSeenAt) || 0);
+}
+
+function uniqueCapturedMedia(media) {
+  const labels = new Set();
+  return media.filter((item) => {
+    const label = String(item?.label || item?.kind || "Preview stream");
+    if (labels.has(label)) return false;
+    labels.add(label);
+    return true;
+  });
+}
+
 function durationLabel(milliseconds) {
   const seconds = Math.max(0, Math.round(Number(milliseconds || 0) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -109,6 +129,7 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
   const [captureSessions, setCaptureSessions] = useState([]);
   const [captureSessionId, setCaptureSessionId] = useState("");
   const [captureMediaId, setCaptureMediaId] = useState("");
+  const [captureVariantLabel, setCaptureVariantLabel] = useState("");
   const [captureBusy, setCaptureBusy] = useState(false);
   const [jobFilename, setJobFilename] = useState("");
 
@@ -174,15 +195,18 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
   // website never receives the source URL as a server-side processing job.
   const processingMode = "local";
   const chosenModeReady = localReady;
+  const normalizedSourceUrl = sourceUrl.trim();
   const activeSession = captureSessions.find((session) => session.id === captureSessionId) || captureSessions[0] || null;
-  const activeMedia = (activeSession?.media || []).slice().sort((left, right) => {
-    const priority = (item) => /manifest/i.test(item.kind) ? 0 : /video file/i.test(item.kind) ? 1 : /stream segment/i.test(item.kind) ? 3 : 2;
-    return priority(left) - priority(right);
-  });
-  const selectedMedia = activeMedia.find((item) => item.id === captureMediaId) || activeMedia[0] || null;
+  const activeMedia = (activeSession?.media || []).slice().sort(compareCapturedMedia);
+  const captureMediaChoices = uniqueCapturedMedia(activeMedia.filter((item) => !/stream segment|media request/i.test(item.kind || "")));
+  const captureVariantChoices = Array.isArray(activeSession?.variants) ? activeSession.variants : [];
+  const selectedMedia = captureMediaChoices.find((item) => item.id === captureMediaId) || captureMediaChoices[0] || activeMedia[0] || null;
+  const captureMatchesSource = processingMode === "local"
+    && activeSession
+    && selectedMedia
+    && captureUrl.trim() === normalizedSourceUrl;
   const isWorking = Boolean(job && ["queued", "processing", "cancelled"].includes(job.status));
   const completeFilename = useMemo(() => job?.result ? downloadFilename(filenameStemValue || filenameStem(job.result.filename), job.result.filename) : "", [filenameStemValue, job?.result]);
-  const normalizedSourceUrl = sourceUrl.trim();
   const completedJob = job?.status === "completed";
   const failedJob = job?.status === "failed";
   const cancelledJob = job?.status === "cancelled" && !cancelRequested;
@@ -273,6 +297,7 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
         setCaptureSessions((current) => [opened, ...current.filter((session) => session.id !== opened.id)]);
         setCaptureSessionId(opened.id);
         setCaptureMediaId("");
+        setCaptureVariantLabel("");
         setCaptureUrl(target);
       }
     } catch (captureError) {
@@ -290,10 +315,7 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
       const payload = await requestVideoCaptureJson(CAPTURE_SESSION_PATH, {}, { websiteAdmin });
       const sessions = Array.isArray(payload.sessions) ? payload.sessions : [];
       const session = sessions.find((item) => item.id === captureSessionId) || sessions.find((item) => item.id === activeSession?.id) || sessions[0];
-      const media = (session?.media || []).slice().sort((left, right) => {
-        const priority = (item) => /manifest/i.test(item.kind) ? 0 : /video file/i.test(item.kind) ? 1 : /stream segment/i.test(item.kind) ? 3 : 2;
-        return priority(left) - priority(right);
-      })[0] || null;
+      const media = (session?.media || []).slice().sort(compareCapturedMedia)[0] || null;
       setCaptureSessions(sessions);
       if (!session || !media) {
         setError("No media has been detected yet. Start playback in the open preview, then click Continue again.");
@@ -301,6 +323,7 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
       }
       setCaptureSessionId(session.id);
       setCaptureMediaId(media.id);
+      setCaptureVariantLabel("");
       const value = await probeLocalCapturedVideo(session.id, media.id, { websiteAdmin });
       setSelectedResolution("");
       setSelectedLanguage("");
@@ -318,6 +341,32 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
     setCaptureSessions((current) => current.filter((session) => session.id !== sessionId));
     setCaptureSessionId((current) => current === sessionId ? "" : current);
     setCaptureMediaId("");
+    setCaptureVariantLabel("");
+  };
+
+  const selectCapturedVariant = async (event) => {
+    const label = event.target.value;
+    setCaptureVariantLabel(label);
+    if (!label || !activeSession) return;
+    setCaptureBusy(true);
+    setError("");
+    try {
+      const selected = await requestVideoCaptureJson(`${CAPTURE_SESSION_PATH}/${encodeURIComponent(activeSession.id)}/select`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label }),
+      }, { websiteAdmin });
+      if (!selected.mediaId) throw new Error("The selected preview stream was not detected. Play the video again and retry.");
+      setCaptureMediaId(selected.mediaId);
+      const value = await probeLocalCapturedVideo(activeSession.id, selected.mediaId, { websiteAdmin });
+      setSelectedResolution("");
+      setSelectedLanguage("");
+      setResolutionProbe({ status: "ready", sourceUrl: normalizedSourceUrl, mode: "local", resolutions: Array.isArray(value.resolutions) ? value.resolutions : [], languages: Array.isArray(value.languages) ? value.languages : [], message: `Using ${label} from the preview. The download will use this exact player selection.` });
+    } catch (captureError) {
+      setError(captureError instanceof Error ? captureError.message : "The selected preview version could not be used.");
+    } finally {
+      setCaptureBusy(false);
+    }
   };
 
   const beginJob = (id, selectedMode) => {
@@ -335,10 +384,6 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
     if (!permissionConfirmed) { setError("Confirm that you have permission to download and convert this video."); return; }
     if (!sourceUrl.trim()) { setError("Enter one video URL."); return; }
     if (!processingMode || !chosenModeReady) { setError("Select an available Server or Local Agent processing mode."); return; }
-    const captureMatchesSource = processingMode === "local"
-      && activeSession
-      && selectedMedia
-      && captureUrl.trim() === normalizedSourceUrl;
     if (processingMode === "local" && resolutionProbe.status === "capture" && !captureMatchesSource) {
       setError("The Local Agent capture window is open. Start playback and try again when the media has been detected.");
       return;
@@ -474,8 +519,9 @@ export function AdminVideoUrlToMp4({ websiteAdmin = false, localAgentAdmin = fal
         <p className="admin-video-helper">Single video only. Playlist or collection URLs, private-network addresses, and unsafe redirects are rejected.</p>
         <div className="admin-video-probe-row"><button className="secondary-button" type="button" onClick={() => checkSourceFormats()} disabled={busy || isWorking || resolutionProbe.status === "probing" || !normalizedSourceUrl || !chosenModeReady}>{resolutionProbe.status === "probing" ? <><LoaderCircle className="spin" size={17} /> Checking formats…</> : <><RefreshCw size={17} /> Check formats (optional)</>}</button><span>{chosenModeReady ? "Checked by Local Agent" : "Connect the Local Agent first"}</span></div>
         {resolutionProbe.status === "probing" && <p className="admin-video-helper">Reading the available video formats. Nothing is being downloaded yet.</p>}
-        {resolutionProbe.status === "capture" && <div className="admin-video-capture-fallback"><p className="admin-video-helper">{resolutionProbe.message} Review the open preview, dismiss any prompt, choose the language you want, and then continue here.</p><button className="primary-button" type="button" onClick={continueCapture} disabled={!localCaptureReady || captureBusy || isWorking}>{captureBusy ? <><LoaderCircle className="spin" size={17} /> Checking preview…</> : "Continue"}</button></div>}
-        {resolutionProbeReady && <FormatPicker resolutions={resolutionProbe.resolutions} languages={resolutionProbe.languages} selectedResolution={selectedResolution} setSelectedResolution={setSelectedResolution} selectedLanguage={selectedLanguage} setSelectedLanguage={setSelectedLanguage} disabled={busy || isWorking} message={resolutionProbe.message} />}
+        {resolutionProbeReady && captureMatchesSource && captureVariantChoices.length > 0 && <CapturedVariantPicker variants={captureVariantChoices} selectedLabel={captureVariantLabel} onChange={selectCapturedVariant} disabled={busy || captureBusy || isWorking} />}
+        {resolutionProbe.status === "capture" && <div className="admin-video-capture-fallback"><p className="admin-video-helper">{resolutionProbe.message} Use the existing preview window to choose the language and resolution, then click Continue here.</p><button className="secondary-button" type="button" onClick={continueCapture} disabled={!localCaptureReady || captureBusy || isWorking}>{captureBusy ? <><LoaderCircle className="spin" size={17} /> Checking preview…</> : <><RefreshCw size={17} /> Continue</>}</button></div>}
+        {resolutionProbeReady && !(captureMatchesSource && captureVariantChoices.length > 0) && <FormatPicker resolutions={resolutionProbe.resolutions} languages={resolutionProbe.languages} selectedResolution={selectedResolution} setSelectedResolution={setSelectedResolution} selectedLanguage={selectedLanguage} setSelectedLanguage={setSelectedLanguage} disabled={busy || isWorking} message={resolutionProbe.message} />}
         <label className="field-label" htmlFor="admin-video-filename">MP4 file name</label>
         <div className="admin-video-filename"><input id="admin-video-filename" className="url-input" value={filenameStemValue} onChange={(event) => setFilenameStemValue(event.target.value)} disabled={busy || isWorking} /><strong>.mp4</strong></div>
         <label className="consent-checkbox"><input type="checkbox" checked={permissionConfirmed} onChange={(event) => setPermissionConfirmed(event.target.checked)} disabled={busy || isWorking} /><span>I own this content or have permission to download and convert it.</span></label>
@@ -511,6 +557,17 @@ function FormatPicker({ resolutions = [], languages = [], selectedResolution, se
     {resolutions.length > 0 && <div className="admin-video-resolution-picker"><label className="field-label" htmlFor="admin-video-resolution">Video resolution <small>(optional)</small></label><select id="admin-video-resolution" className="select-input" value={selectedResolution} onChange={(event) => setSelectedResolution(event.target.value)} disabled={disabled}><option value="">Use source default</option>{resolutions.map((resolution) => <option key={resolution.key} value={resolution.key} data-estimated-size-bytes={resolution.estimatedSizeBytes || 0}>{resolution.label}{resolutionSizeLabel(resolution.estimatedSizeBytes)}</option>)}</select></div>}
     {languages.length > 0 && <div className="admin-video-language-picker"><label className="field-label" htmlFor="admin-video-language">Audio language <small>(optional)</small></label><select id="admin-video-language" className="select-input" value={selectedLanguage} onChange={(event) => setSelectedLanguage(event.target.value)} disabled={disabled}><option value="">Use source default</option>{languages.map((language) => <option key={language.key} value={language.value}>{language.label}</option>)}</select></div>}
     <p className="admin-video-helper">{message}</p>
+  </div>;
+}
+
+function CapturedVariantPicker({ variants = [], selectedLabel, onChange, disabled }) {
+  return <div className="admin-video-capture-row">
+    <label className="field-label" htmlFor="admin-video-capture-variant">Preview language and resolution</label>
+    <select id="admin-video-capture-variant" className="select-input" value={selectedLabel} onChange={onChange} disabled={disabled}>
+      <option value="">Use the current preview selection</option>
+      {variants.map((variant) => <option key={variant.label} value={variant.label}>{variant.label}</option>)}
+    </select>
+    <p className="admin-video-helper">Choose the same language and resolution shown in the embedded player. The Local Agent will select that player option and download the resulting stream.</p>
   </div>;
 }
 

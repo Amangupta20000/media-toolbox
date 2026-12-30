@@ -428,6 +428,11 @@
   min-width: 0;
 }
 
+.page :global(.admin-video-capture-row .admin-video-helper) {
+  grid-column: 1 / -1;
+  margin: -2px 0 0;
+}
+
 .page :global(.admin-video-capture-mode) {
   display: grid;
   gap: 9px;

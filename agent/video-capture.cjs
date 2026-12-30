@@ -29,6 +29,79 @@ function contentTypeKind(contentType) {
   return "Media stream";
 }
 
+const previewLanguageNames = new Map([
+  ["en", "English"], ["eng", "English"], ["english", "English"],
+  ["hi", "Hindi"], ["hin", "Hindi"], ["hindi", "Hindi"],
+  ["bn", "Bengali"], ["ben", "Bengali"], ["bengali", "Bengali"],
+  ["ta", "Tamil"], ["tam", "Tamil"], ["tamil", "Tamil"],
+  ["te", "Telugu"], ["tel", "Telugu"], ["telugu", "Telugu"],
+  ["ml", "Malayalam"], ["mal", "Malayalam"], ["malayalam", "Malayalam"],
+  ["kn", "Kannada"], ["kan", "Kannada"], ["kannada", "Kannada"],
+  ["mr", "Marathi"], ["mar", "Marathi"], ["marathi", "Marathi"],
+  ["gu", "Gujarati"], ["guj", "Gujarati"], ["gujarati", "Gujarati"],
+  ["pa", "Punjabi"], ["pan", "Punjabi"], ["punjabi", "Punjabi"],
+]);
+
+function previewMediaLabel(rawUrl, kind) {
+  const fallback = kind === "HLS manifest"
+    ? "Current HLS preview"
+    : kind === "DASH manifest"
+      ? "Current DASH preview"
+      : kind === "Video file"
+        ? "Current video preview"
+        : "Current preview stream";
+  let text = "";
+  try {
+    const parsed = new URL(rawUrl);
+    text = `${parsed.pathname} ${[...parsed.searchParams.values()].join(" ")}`.toLowerCase();
+  } catch {
+    text = String(rawUrl || "").toLowerCase();
+  }
+  const language = [...previewLanguageNames.entries()]
+    .sort((left, right) => right[0].length - left[0].length)
+    .find(([value]) => new RegExp(`(?:^|[^a-z])${value.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}(?:$|[^a-z])`, "i").test(text))?.[1];
+  const resolution = text.match(/(?:^|[^0-9])((?:144|240|360|480|540|576|720|1080|1440|2160)p)(?:$|[^a-z0-9])/i)?.[1]
+    || text.match(/(?:^|[^0-9])(?:height|quality|resolution)[=_-]?(144|240|360|480|540|576|720|1080|1440|2160)(?:$|[^0-9])/i)?.[1] && `${text.match(/(?:^|[^0-9])(?:height|quality|resolution)[=_-]?(144|240|360|480|540|576|720|1080|1440|2160)(?:$|[^0-9])/i)[1]}p`;
+  return [language, resolution].filter(Boolean).join(" · ") || fallback;
+}
+
+function latestManifest(media) {
+  return media
+    .filter((item) => /^(?:HLS|DASH) manifest$/i.test(item.kind))
+    .sort((left, right) => (Number(right.lastSeenAt) || 0) - (Number(left.lastSeenAt) || 0)
+      || (Number(right.firstSeenAt) || 0) - (Number(left.firstSeenAt) || 0))[0] || null;
+}
+
+async function readPreviewVariants(entry) {
+  const frames = entry?.window?.webContents?.mainFrame?.framesInSubtree || [];
+  const variants = new Set();
+  for (const frame of frames) {
+    try {
+      const labels = await frame.executeJavaScript(`(()=>{
+        const languages="English|Hindi|Bengali|Tamil|Telugu|Malayalam|Kannada|Marathi|Gujarati|Punjabi|Urdu|Spanish|French|German|Japanese|Korean";
+        const languagePattern=new RegExp("\\\\b("+languages+")\\\\b","i");
+        const resolutionPattern=/\\b(144|240|360|480|540|576|720|1080|1440|2160)p\\b/i;
+        const labels=new Set();
+        for(const node of document.querySelectorAll("body *")){
+          const text=String(node.innerText||node.textContent||"").replace(/\\s+/g," ").trim();
+          if(!text||text.length>80)continue;
+          const language=text.match(languagePattern);
+          const resolution=text.match(resolutionPattern);
+          if(language&&resolution){
+            const name=language[1][0].toUpperCase()+language[1].slice(1).toLowerCase();
+            labels.add(name+" · "+resolution[1]+"p");
+          }
+        }
+        return [...labels];
+      })()`, false);
+      for (const label of Array.isArray(labels) ? labels : []) variants.add(String(label));
+    } catch {
+      // A frame may disappear while the embedded player navigates.
+    }
+  }
+  return [...variants].map((label) => ({ label }));
+}
+
 function safeOrigin(value) {
   try {
     const parsed = new URL(String(value || ""));
@@ -50,8 +123,10 @@ function createVideoCaptureHost({ BrowserWindow, session, validatePublicUrl, cre
   idleTimer.unref?.();
 
   async function open(rawUrl) {
-    if (windows.size >= 20) throw new Error("Close an unused capture window before opening another.");
     const parsed = await validatePublicUrl(rawUrl);
+    const existing = [...windows.values()].find((entry) => entry.initialUrl === parsed.toString() && entry.window && !entry.window.isDestroyed());
+    if (existing) return { ...describe(existing), variants: await readPreviewVariants(existing) };
+    if (windows.size >= 20) throw new Error("Close an unused capture window before opening another.");
     const id = randomUUID();
     const partition = `video-capture-${id}`;
     const browserSession = session.fromPartition(partition);
@@ -167,7 +242,7 @@ function createVideoCaptureHost({ BrowserWindow, session, validatePublicUrl, cre
       id: entry.id,
       title,
       origin,
-      media: entry.media.map(({ id, kind, resourceType, firstSeenAt, lastSeenAt }) => ({ id, kind, resourceType, firstSeenAt, lastSeenAt })),
+      media: entry.media.map(({ id, url, kind, resourceType, firstSeenAt, lastSeenAt }) => ({ id, kind, label: previewMediaLabel(url, kind), resourceType, firstSeenAt, lastSeenAt })),
     };
   }
 
@@ -190,6 +265,48 @@ function createVideoCaptureHost({ BrowserWindow, session, validatePublicUrl, cre
       })()`, true);
     },
     list() { return [...windows.values()].map(describe).filter(Boolean); },
+    async describe(windowId) {
+      const entry = windows.get(String(windowId || ""));
+      if (!entry || entry.window.isDestroyed()) return null;
+      return { ...describe(entry), variants: await readPreviewVariants(entry) };
+    },
+    async selectVariant(windowId, label) {
+      const entry = windows.get(String(windowId || ""));
+      if (!entry || entry.window.isDestroyed()) throw new Error("The Local Agent capture window is no longer open.");
+      const wanted = String(label || "").trim();
+      if (!wanted || wanted.length > 80) throw new Error("Choose a valid language and resolution from the preview list.");
+      const frames = entry.window.webContents.mainFrame.framesInSubtree || [];
+      let clicked = false;
+      for (const frame of frames) {
+        try {
+          const result = await frame.executeJavaScript(`(()=>{
+            const wanted=${JSON.stringify(wanted)};
+            const normalize=(value)=>String(value||"").replace(/[^a-z0-9]+/gi," ").replace(/\\s+/g," ").trim().toLowerCase();
+            const target=normalize(wanted);
+            const nodes=[...document.querySelectorAll("button,[role=option],option,li,body *")]
+              .map((node)=>({node,text:normalize(node.innerText||node.textContent)}))
+              .filter((item)=>item.text===target||item.text.includes(target))
+              .sort((left,right)=>left.text.length-right.text.length);
+            const match=nodes[0]?.node;
+            if(!match)return false;
+            match.click();
+            return true;
+          })()`, true);
+          if (result) { clicked = true; break; }
+        } catch {
+          // Try the next player frame.
+        }
+      }
+      if (!clicked) throw new Error("That language and resolution is not available in the open preview.");
+      const before = Math.max(...entry.media.map((item) => Number(item.lastSeenAt) || 0), 0);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const selected = entry.media
+        .filter((item) => /^(?:HLS|DASH) manifest$/i.test(item.kind) && (Number(item.lastSeenAt) || 0) >= before)
+        .sort((left, right) => (Number(right.lastSeenAt) || 0) - (Number(left.lastSeenAt) || 0))[0]
+        || latestManifest(entry.media);
+      if (!selected) throw new Error("The selected preview stream was not detected. Play the video again and retry.");
+      return { mediaId: selected.id, variants: await readPreviewVariants(entry) };
+    },
     async source(windowId, mediaId, { preferManifest = false } = {}) {
       const entry = windows.get(String(windowId || ""));
       if (!entry || entry.window.isDestroyed()) throw new Error("The Local Agent capture window is no longer open.");
@@ -197,7 +314,7 @@ function createVideoCaptureHost({ BrowserWindow, session, validatePublicUrl, cre
       let found = entry.media.find((item) => item.id === String(mediaId || ""));
       if (!found) throw new Error("That media stream is no longer available. Play the video again and refresh the detected sources.");
       if (preferManifest && /stream segment|media request/i.test(found.kind)) {
-        const manifest = entry.media.find((item) => /^(?:HLS|DASH) manifest$/i.test(item.kind));
+        const manifest = latestManifest(entry.media);
         if (manifest) found = manifest;
       }
       const cookies = await entry.session.cookies.get({ url: found.url });

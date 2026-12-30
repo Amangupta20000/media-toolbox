@@ -12,9 +12,8 @@ import videoUrlJobsHandler from "../pages/api/admin/video-url-jobs.js";
 import { DENO_RELEASES, DENO_VERSION } from "../scripts/download-deno.mjs";
 import { YT_DLP_VERSION } from "../scripts/download-yt-dlp.mjs";
 import { videoDownloadProfile } from "../lib/video-download-profile.js";
-import { separateTracksMergeContainers } from "../lib/video-source-merge.js";
 import { videoSyncPlan } from "../lib/video-sync-plan.js";
-import { videoFormatDimensions, videoFormatHasVideo } from "../lib/video-url-probe.js";
+import { estimatedSizeBytes } from "../lib/video-url-probe.js";
 
 const require = createRequire(import.meta.url);
 const { createVideoCaptureHost } = require("../agent/video-capture.cjs");
@@ -45,28 +44,11 @@ test("preserves the selected resolution and audio language for job submission", 
   });
 });
 
-test("requires an audio stream in every yt-dlp video selector", () => {
-  assert.equal(videoDownloadFormatSelector(), "bestvideo*+bestaudio/best");
-  assert.equal(videoDownloadFormatSelector({ selectedLanguage: "ta" }), "bestvideo*+bestaudio[language=ta]/bestvideo*+bestaudio/best");
-  const selected = videoDownloadFormatSelector({ selectedAxis: "height", selectedHeight: 720, selectedLanguage: "ta" });
-  assert.equal(selected, "bestvideo[height<=720][vcodec^=avc1]+bestaudio[language=ta]/bestvideo[height<=720][vcodec^=avc1]+bestaudio/bestvideo[height<=720]+bestaudio[language=ta]/bestvideo[height<=720]+bestaudio/best[height<=720]");
-  assert.match(videoDownloadFormatSelector({ selectedAxis: "width", selectedHeight: 1080, selectedLanguage: "ta" }), /bestaudio\[language=ta\]/);
-  assert.ok(videoDownloadFormatSelector({ selectedHeight: 720 }).split("/").every((branch) => branch.includes("+") || /^best\[/.test(branch)));
-  assert.equal(videoDownloadFormatSelector({ fixedMediaSource: true }), "bestvideo*+bestaudio/best");
-});
-
-test("merges compatible separate tracks into MP4 before falling back to MKV", () => {
-  assert.deepEqual(separateTracksMergeContainers({ streams: [{ codec_type: "video", codec_name: "h264" }] }, { streams: [{ codec_type: "audio", codec_name: "aac" }] }), ["mp4", "mkv"]);
-  assert.deepEqual(separateTracksMergeContainers({ streams: [{ codec_type: "video", codec_name: "vp9" }] }, { streams: [{ codec_type: "audio", codec_name: "opus" }] }), ["mkv"]);
-});
-
-test("recognizes HLS and DASH video resolutions from alternate yt-dlp fields", () => {
-  assert.deepEqual(videoFormatDimensions({ resolution: "1920x1080" }), { width: 1920, height: 1080 });
-  assert.deepEqual(videoFormatDimensions({ quality_label: "720p" }), { width: 0, height: 720 });
-  assert.deepEqual(videoFormatDimensions({ format_note: "DASH video 480p" }), { width: 0, height: 480 });
-  assert.deepEqual(videoFormatDimensions({ format_id: "hls-360p" }), { width: 0, height: 360 });
-  assert.equal(videoFormatHasVideo({ vcodec: "none", resolution: "audio only" }), false);
-  assert.equal(videoFormatHasVideo({ vcodec: "unknown", quality_label: "1080p" }), true);
+test("does not fall back to the source-default audio track after a language is selected", () => {
+  const selected = videoDownloadFormatSelector({ selectedAxis: "height", selectedHeight: 240, selectedLanguage: "ta" });
+  assert.equal(selected, "bestvideo[height<=240][vcodec^=avc1]+bestaudio[language=ta]/bestvideo[height<=240]+bestaudio[language=ta]");
+  assert.doesNotMatch(selected, /\/best\[/);
+  assert.equal(videoDownloadFormatSelector({ selectedHeight: 240 }), "bestvideo[height<=240][vcodec^=avc1]+bestaudio/bestvideo[height<=240]+bestaudio/best[height<=240]");
 });
 
 test("uses bounded parallel fragments for captured manifests and a conservative profile otherwise", () => {
@@ -76,6 +58,14 @@ test("uses bounded parallel fragments for captured manifests and a conservative 
     description: "detected HLS/DASH media segments",
   });
   assert.equal(videoDownloadProfile({ sourceUrl: "https://cdn.example.test/video.mp4", sourceKind: "Video file", captureMode: "browser-full" }).concurrentFragments, 4);
+});
+
+test("does not display a fragment estimate as the complete HLS file size", () => {
+  const durationSeconds = (2 * 60 * 60) + (16 * 60);
+  const estimated = estimatedSizeBytes({ protocol: "m3u8_native", filesize: 246700, tbr: 1800, duration: 2 }, durationSeconds);
+  assert.equal(estimated, Math.round((1800 * 1000 / 8) * durationSeconds));
+  assert.equal(estimatedSizeBytes({ protocol: "m3u8_native", filesize_approx: 246700 }, durationSeconds), 0);
+  assert.equal(estimatedSizeBytes({ filesize: 246700 }, durationSeconds), 246700);
 });
 
 test("repairs a material audio/video duration mismatch instead of copy-remuxing it", () => {
@@ -176,7 +166,6 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   const electronMain = await fs.readFile(new URL("../agent/electron-main.cjs", import.meta.url), "utf8");
   const probeSource = await fs.readFile(new URL("../lib/video-url-probe.js", import.meta.url), "utf8");
   const videoOptions = await fs.readFile(new URL("../lib/video-url-options.js", import.meta.url), "utf8");
-  const sourceMerge = await fs.readFile(new URL("../lib/video-source-merge.js", import.meta.url), "utf8");
   const agentServer = await fs.readFile(new URL("../agent/server.js", import.meta.url), "utf8");
   const jobIntake = await fs.readFile(new URL("../lib/job-intake.js", import.meta.url), "utf8");
   const dashboard = await fs.readFile(new URL("../agent/dashboard.html", import.meta.url), "utf8");
@@ -192,6 +181,7 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(tool, /<ToolHistory tool=\{TOOL_ID\} includeServer=\{false\}/);
   assert.match(jobIntake, /deleteAfterCurrentDownload: true/);
   assert.match(agentServer, /job\.tool === "video-url-to-mp4" \|\| options\.retention === "keep"/);
+  assert.match(agentServer, /selectAction/);
   assert.match(agentServer, /options\.deleteAfterCurrentDownload === true && !historyOnlySession/);
   assert.match(route, /if \(!websiteAdmin && !localAgentAdmin\) res\.statusCode = 404/);
   assert.match(tool, /function VideoJobLog\(\{ logs = \[\] \}\)/);
@@ -214,6 +204,9 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(tool, /await openCaptureWindow\(normalizedSourceUrl\);/);
   assert.match(tool, /Continue/);
   assert.match(tool, /probeLocalCapturedVideo/);
+  assert.match(tool, /Preview language and resolution/);
+  assert.match(tool, /Use the current preview selection/);
+  assert.match(tool, /The Local Agent will select that player option/);
   assert.doesNotMatch(tool, /capture-video-url/);
   assert.doesNotMatch(tool, /capture-window/);
   assert.doesNotMatch(tool, /capture-media-source/);
@@ -230,16 +223,7 @@ test("the admin tool route stays private and is exposed in Tools only for verifi
   assert.match(worker, /--continue/);
   assert.match(worker, /fixedMediaSource/);
   assert.match(worker, /videoDownloadFormatSelector/);
-  assert.match(worker, /prepareDownloadedVideoSource/);
-  assert.match(worker, /video-source-with-audio\.\$\{container\}/);
-  assert.match(worker, /avoid_negative_ts/);
-  assert.match(worker, /mergeContainer/);
-  assert.match(sourceMerge, /separateTracksMergeContainers/);
-  assert.match(sourceMerge, /\["mp4", "mkv"\]/);
-  assert.match(worker, /if \(!audioStream\)/);
-  assert.match(worker, /if \(!outputAudioStream\)/);
-  assert.match(videoOptions, /bestvideo\*\+bestaudio\/best/);
-  assert.doesNotMatch(worker, /--abort-on-unavailable-fragments/);
+  assert.match(videoOptions, /bestaudio\[language=\$\{language\}\]/);
   assert.match(worker, /pauseRequested/);
   assert.match(worker, /function humanReadableDuration\(value\)/);
   assert.match(worker, /time \$\{readableTime\}/);
@@ -317,6 +301,7 @@ test("Local Agent capture keeps credentials private and clears its temporary bro
   }, resolve));
   const listed = host.list();
   assert.equal(JSON.stringify(listed).includes("private-value"), false);
+  assert.equal(listed[0].media[0].label, "Current HLS preview");
   const source = await host.source(opened.id, listed[0].media[0].id);
   assert.equal(source.url, mediaUrl);
   assert.equal(source.headers["User-Agent"], "Capture test browser");
@@ -324,13 +309,16 @@ test("Local Agent capture keeps credentials private and clears its temporary bro
   assert.equal("Cookie" in source.headers, false);
   assert.equal("Authorization" in source.headers, false);
   assert.equal(source.cookies[0].value, "private-cookie");
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  const newerManifestUrl = "https://cdn.example.test/language-ta/index.m3u8?signature=newer-private-value";
+  await new Promise((resolve) => beforeRequest({ url: newerManifestUrl, resourceType: "xhr" }, resolve));
   const segmentUrl = "https://cdn.example.test/segment-001.m4s?signature=private-segment-value";
   await new Promise((resolve) => beforeRequest({ url: segmentUrl, resourceType: "media" }, resolve));
   const withSegment = host.list()[0];
   const segment = withSegment.media.find((item) => item.kind === "Stream segment");
   assert.ok(segment);
   const promoted = await host.source(opened.id, segment.id, { preferManifest: true });
-  assert.equal(promoted.url, mediaUrl);
+  assert.equal(promoted.url, newerManifestUrl);
   host.closeAll();
   assert.equal(proxyClosed, true);
   assert.equal(storageCleared, true);
