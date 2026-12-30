@@ -1846,7 +1846,7 @@ test("mandatory updates lock every agent mode after the grace period", async () 
     now,
   });
   assert.equal(observed.required, false);
-  assert.equal(observed.graceMs, 5 * 60 * 1000 + extension);
+  assert.equal(observed.graceMs, 15 * 24 * 60 * 60 * 1000 + extension);
   assert.equal(observed.licenseExtensionMs, extension);
 
   const expiredAt = now + observed.graceMs + 1;

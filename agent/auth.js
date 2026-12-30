@@ -22,9 +22,7 @@ export const TESTER_ACTIVATION_DURATION_MS = 10 * 60 * 1000;
 export const ACTIVATION_FREE_SESSION_LIMIT = 2;
 export const ACTIVATION_SESSION_TIME_FACTOR = 2 / 3;
 export const LEGAL_VERSION = "1.0.0";
-// Temporary rollout setting: use five minutes while this feature is being
-// verified locally. Restore this to 15 days before the production release.
-export const MANDATORY_UPDATE_GRACE_MS = 5 * 60 * 1000;
+export const MANDATORY_UPDATE_GRACE_MS = 15 * 24 * 60 * 60 * 1000;
 
 const DEFAULT_ORIGINS = [
   "https://native-media-agent.vercel.app",
