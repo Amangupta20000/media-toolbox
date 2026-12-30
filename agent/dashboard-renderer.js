@@ -328,7 +328,13 @@
 
   function releaseStepDuration(step) {
     const milliseconds = Number(step.durationMs) || (step.status === "running" && step.startedAt ? Math.max(0, Date.now() - Number(step.startedAt)) : 0);
-    return `${Math.floor(milliseconds / 1000)}s`;
+    const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+    const seconds = totalSeconds % 60;
+    const minutes = Math.floor(totalSeconds / 60) % 60;
+    const hours = Math.floor(totalSeconds / 3600);
+    if (hours) return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
+    if (minutes) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+    return `${seconds}s`;
   }
 
   const releaseBuilderStepLogPatterns = {
@@ -1156,9 +1162,10 @@
     const releases = Array.isArray(value.releaseList) ? value.releaseList.filter((release) => release?.version && release?.url) : [];
     container.classList.toggle("hidden", !releases.length);
     container.innerHTML = releases.map((release) => {
-      const updateType = release.updateType === "full" ? "Full installer" : "Runtime-only";
-      const followupNote = release.followsFullRelease ? "Marked full because it follows a full installer release." : release.declaredUpdateType === "runtime" ? "The signed runtime package can update processing without replacing the app." : "This release includes the complete agent installer.";
-      return `<article class="update-release"><div class="update-release-details"><button class="update-release-version" type="button" data-release-version="${escapeHtml(release.version)}">v${escapeHtml(release.version)}</button><div class="update-release-meta"><strong>${updateType}</strong>${release.releaseDate ? ` · ${escapeHtml(new Date(release.releaseDate).toLocaleDateString())}` : ""}<small>${escapeHtml(followupNote)}</small></div></div><button class="button secondary" type="button" data-release-version="${escapeHtml(release.version)}">Download full installer</button></article>`;
+      const updateType = release.updateType === "full" ? "Full installer" : "In-app installer";
+      const followupNote = release.followsFullRelease ? "Marked full because it follows a full installer release." : release.declaredUpdateType === "runtime" ? "The in-app installer updates processing without replacing the app." : "";
+      const note = followupNote ? `<small>${escapeHtml(followupNote)}</small>` : "";
+      return `<article class="update-release"><div class="update-release-details"><button class="update-release-version" type="button" data-release-version="${escapeHtml(release.version)}">v${escapeHtml(release.version)}</button><div class="update-release-meta"><strong>${updateType}</strong>${release.releaseDate ? ` · ${escapeHtml(new Date(release.releaseDate).toLocaleDateString())}` : ""}${note}</div></div><button class="button secondary" type="button" data-release-version="${escapeHtml(release.version)}">Download full installer</button></article>`;
     }).join("");
   }
 
@@ -1168,7 +1175,8 @@
     const message = el("mandatory-update-message");
     const deadline = el("mandatory-update-deadline");
     const action = el("mandatory-update-action");
-    if (!overlay || !title || !message || !deadline || !action) return;
+    const check = el("mandatory-update-check");
+    if (!overlay || !title || !message || !deadline || !action || !check) return;
     const authorization = currentState?.authorization || {};
     const state = mandatory || authorization.mandatoryUpdate || null;
     const required = Boolean(state?.required || authorization.mandatoryUpdateRequired);
@@ -1179,6 +1187,7 @@
     document.body.classList.toggle("mandatory-update-active", required);
     if (!required) {
       action.dataset.mandatoryAction = "";
+      check.disabled = true;
       return;
     }
     const targetRelease = Array.isArray(updateValue?.releaseList)
@@ -1194,12 +1203,14 @@
     message.textContent = installReady
       ? "The update is ready. Restart the agent now to install it and unlock the dashboard."
       : fullRequired
-        ? "A full agent installer is required. Download and install the latest release before using the agent again."
+        ? "Download and install the latest release before using the agent again."
         : "This update is required before local processing, login, or Admin access can continue.";
     deadline.textContent = state?.deadlineAt ? `The update grace period ended on ${new Date(state.deadlineAt).toLocaleString()}.` : "The update grace period has ended.";
     action.textContent = installReady ? "Restart and install" : fullRequired ? "Download full installer" : "Update now";
     action.dataset.mandatoryAction = installReady ? "install" : fullRequired ? "download-installer" : "download";
     action.disabled = false;
+    check.disabled = false;
+    check.textContent = "Check for new update";
   }
 
   function renderUpdate(value = {}) {
@@ -2440,6 +2451,20 @@
     } catch (error) {
       showNotice(error.message || "macOS Privacy & Security could not be opened.");
     } finally { button.disabled = false; }
+  });
+  el("mandatory-update-check")?.addEventListener("click", async () => {
+    const button = el("mandatory-update-check");
+    if (!button || typeof api.checkForUpdates !== "function") return;
+    button.disabled = true;
+    button.textContent = "Checking…";
+    try {
+      const nextState = await api.checkForUpdates();
+      renderUpdate(nextState);
+    } catch (error) {
+      showNotice(error.message || "The latest update could not be checked.");
+    } finally {
+      renderMandatoryUpdate(lastUpdateState.mandatoryUpdate, lastUpdateState);
+    }
   });
   el("check-updates-bottom")?.addEventListener("click", async () => {
     const button = el("check-updates-bottom");

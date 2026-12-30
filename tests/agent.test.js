@@ -326,7 +326,7 @@ test("dashboard exposes the trial, update, and admin actions in the bottom bar",
   assert.match(dashboardHtml, /id="release-builder-upload"/);
   assert.match(dashboardHtml, /id="release-builder-update-type"/);
   assert.match(dashboardHtml, /Full installer \(recommended\)/);
-  assert.match(dashboardHtml, /Runtime-only/);
+  assert.match(dashboardHtml, /In-app installer/);
   assert.match(dashboardRenderer, /data-release-step/);
   assert.match(dashboardRenderer, /releaseBuilderExpandedStep/);
   assert.match(dashboardRenderer, /release-builder-step-details/);
@@ -538,6 +538,8 @@ assert.match(dashboardRenderer, /\.\.\.\(step\.warnings \|\| \[\]\)\.map/);
   assert.match(dashboardRenderer, /el\("run-self-test"\)/);
   assert.match(dashboardHtml, /id="agent-update-panel"/);
   assert.match(dashboardHtml, /id="mandatory-update-overlay"/);
+  assert.match(dashboardHtml, /id="mandatory-update-check"/);
+  assert.match(dashboardHtml, /<\/div>\s*<section id="mandatory-update-overlay"/);
   assert.match(dashboardRenderer, /renderMandatoryUpdate/);
   assert.match(dashboardRenderer, /mandatory-update-active/);
   assert.match(dashboardRenderer, /api\.downloadUpdate/);
@@ -1846,7 +1848,7 @@ test("mandatory updates lock every agent mode after the grace period", async () 
     now,
   });
   assert.equal(observed.required, false);
-  assert.equal(observed.graceMs, 15 * 24 * 60 * 60 * 1000 + extension);
+  assert.equal(observed.graceMs, 5 * 60 * 1000 + extension);
   assert.equal(observed.licenseExtensionMs, extension);
 
   const expiredAt = now + observed.graceMs + 1;
